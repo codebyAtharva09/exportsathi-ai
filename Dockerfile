@@ -16,6 +16,8 @@ COPY backend/ .
 COPY --from=web /web/dist ./web
 RUN python scripts/make_samples.py && python scripts/make_samples_2.py && useradd -m appuser && mkdir -p data && chown -R appuser /app
 USER appuser
+# Index the official PDFs (includes OCR) at build time, so the service starts quickly on a small instance.
+RUN python -c "from app.services import rag; print(rag.build_index())"
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/health')"
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 2"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1"]

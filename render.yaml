@@ -1,0 +1,15 @@
+# One-click deploy on Render: New > Blueprint > pick this repository.
+# SQLite and uploads live on the instance disk, so demo data resets when the service restarts.
+# For permanent data add a PostgreSQL database and set DATABASE_URL.
+services:
+  - type: web
+    name: exportsathi
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - {key: ENVIRONMENT, value: demo}
+      - {key: LLM_PROVIDER, value: none}
+      - {key: MAX_UPLOAD_MB, value: "10"}
