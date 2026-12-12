@@ -20,9 +20,9 @@ import NewShipment from "./pages/NewShipment";
 
 /** Tiny hash router: #/ , #/shipments , #/shipments/12 , #/repository , #/hs */
 function useRoute() {
-  const [hash, setHash] = useState(window.location.hash || "#/");
+  const [hash, setHash] = useState(window.location.hash || "#/welcome");
   useEffect(() => {
-    const on = () => setHash(window.location.hash || "#/");
+    const on = () => setHash(window.location.hash || "#/welcome");
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
