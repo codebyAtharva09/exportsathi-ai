@@ -9,6 +9,7 @@ Rules decide, retrieval proves, the text explains:
 """
 from __future__ import annotations
 
+import csv
 import re
 from datetime import date, datetime
 from functools import lru_cache
@@ -82,8 +83,45 @@ def tariff_status(hs: str) -> dict | None:
     return out
 
 
+ITC2023_DOC = "itchs2023_schedule2_ch01_39_notification60_2023"
+ITC2023_CAVEAT = ("Read from ITC(HS) 2023 Schedule-2 Export Policy (Notification 60/2023). Later DGFT notifications may have amended this "
+                  "policy; check the current DGFT notification before shipping.")
+
+
+@lru_cache
+def _itc2023() -> dict[str, dict]:
+    """Export policy per 8-digit line of chapters 01-39, built from the 2023 schedule by scripts/build_export_policy.py."""
+    path = KFILE.parent / "export_policy.csv"
+    if not path.exists():
+        return {}
+    with open(path, encoding="utf-8") as fh:
+        return {r["hs_code"]: r for r in csv.DictReader(fh)}
+
+
+@lru_cache(maxsize=None)
+def _itc2023_policy(hs: str) -> dict | None:
+    """The 2023 schedule's policy for a line, shown as verified only when the code and its policy word are found together on the
+    cited page of the indexed PDF. Rice (heading 1006) is never taken from here: later notifications govern it."""
+    row = _itc2023().get(hs)
+    if not row or hs.startswith("1006"):
+        return None
+    cond = row["condition"]
+    tokens = [hs, row["policy"]] + ([cond[:40]] if cond else [])
+    c = rag.verify(ITC2023_DOC, int(row["page"]), tokens, 2500)
+    ok = c["verification"] == "verified_on_page"
+    parts = [f"{row['policy']}." if not cond else f"{row['policy']} - {cond}."]
+    if row["chapter_condition"]:
+        parts.append(f"Chapter policy condition {row['chapter_condition']}")
+    return {"statement": " ".join(parts), "citations": [c], "caveat": ITC2023_CAVEAT, "verification": c["verification"], "verified": ok,
+            "policy": row["policy"], "condition": cond, "note": " ".join(x for x in (cond, row["chapter_condition"]) if x), "source_schedule": "ITC(HS) 2023 Schedule 2"}
+
+
 def policy(hs: str) -> dict | None:
-    return _claim((register().get("lines") or {}).get(hs, {}).get("policy"))
+    blk = (register().get("lines") or {}).get(hs, {}).get("policy")
+    if blk:
+        return _claim(blk)
+    got = _itc2023_policy(hs)
+    return got if got and got["verified"] else None
 
 
 CATEGORIES = {"DTA": "4R", "AA": "4RE", "EOU": "4RE", "SEZ": "4RE"}

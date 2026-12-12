@@ -35,15 +35,31 @@ def rules() -> dict:
         return yaml.safe_load(fh)
 
 
+def with_itc2023_policy(row: dict | None) -> dict | None:
+    """Replace the policy fields of a chapter 01-39 line with the ITC(HS) 2023 Schedule 2 entry, when that entry was found on its
+    cited page of the official PDF. Lines with their own evidence entry (rice) and all other lines are returned unchanged."""
+    from . import evidence
+
+    if not row or len(row["hs_code"]) != 8:
+        return row
+    ev = evidence.policy(row["hs_code"])
+    if not ev or "source_schedule" not in ev:
+        return row
+    cite = ev["citations"][0]
+    kept = row["policy_note"] if row["policy"] != "Not reviewed" else ""  # a curated practical note (e.g. health certificate) is kept, labelled
+    return dict(row, policy=ev["policy"], policy_note=ev["note"], policy_verified="yes", curated_note=kept,
+                policy_source=f"{cite['title']}, p.{cite['page']}", policy_caveat=ev["caveat"])
+
+
 def hs_lookup(code: str | None) -> dict | None:
     if not code:
         return None
     m = hs_master()
     if code in m:
-        return m[code]
+        return with_itc2023_policy(m[code])
     line = tariff.get(code)
     if line:
-        return _from_tariff(line)
+        return with_itc2023_policy(_from_tariff(line))
     # Only an incomplete code may fall back to a line that starts with it; a full but unknown code is unknown.
     return next((r for k, r in m.items() if k.startswith(code[:6])), None) if len(code) < 8 else None
 
@@ -93,7 +109,7 @@ def hs_search(query: str, limit: int = 5) -> list[dict]:
         for k, ln in tariff.lines().items():
             if k.startswith(code) and k not in found and ln["status"] == "current":
                 found[k] = _from_tariff(ln)
-        return [dict(r, score=100) for r in found.values()][:limit]
+        return [dict(with_itc2023_policy(r), score=100) for r in found.values()][:limit]
     out = []
     for r in tariff.search(q, limit + 8, _supplement()):
         row = hs_master().get(r["hs_code"])
@@ -104,9 +120,9 @@ def hs_search(query: str, limit: int = 5) -> list[dict]:
                 score = min(99, score + 10 * min(hits, 2))
             if row.get("line_status", "").startswith("omitted") or "legacy line" in row["description"]:
                 continue  # a line the tariff has dropped is never offered as a candidate (look it up by code instead)
-            out.append(dict(row, score=max(1, score), matched=r["matched"], heading_only=r["heading_only"]))
+            out.append(dict(with_itc2023_policy(row), score=max(1, score), matched=r["matched"], heading_only=r["heading_only"]))
         else:
-            out.append(dict(_from_tariff(r), score=score, heading=r["heading"], heading_only=r["heading_only"], matched=r["matched"]))
+            out.append(dict(with_itc2023_policy(_from_tariff(r)), score=score, heading=r["heading"], heading_only=r["heading_only"], matched=r["matched"]))
     return sorted((r for r in out if r["score"] >= MIN_MATCH), key=lambda r: (-r["score"], r["hs_code"]))[:limit]
 
 
@@ -132,13 +148,14 @@ def compliance_plan(hs_codes: list[str], destination: str | None) -> dict:
                 docs.append(dict(d, scope=f"HS chapter {ch}"))
         if row:
             ev = evidence.policy(hs)
-            policies.append({"hs_code": hs, "description": row["description"], "policy": row["policy"],
-                             "note": (ev or {}).get("statement") or row["policy_note"], "epc": row["epc"],
+            policies.append({"hs_code": hs, "description": row["description"], "policy": (ev or {}).get("policy") or row["policy"],
+                             "note": ((ev or {}).get("statement") or row["policy_note"])
+                                     + (f" Practical note (not from the schedule): {row['curated_note']}" if row.get("curated_note") else ""), "epc": row["epc"],
                              "source": (f"{ev['citations'][0]['title']}, p.{ev['citations'][0]['page']}" if ev and ev["citations"] else "ITC(HS) Schedule 2 (DGFT) - not verified"),
                              "citations": (ev or {}).get("citations", []), "caveat": (ev or {}).get("caveat"),
                              "verified": bool(ev and ev["verified"]),
                              "verification": (ev or {}).get("verification", "no_source"),
-                             "severity": "action" if row["policy"] != "Free" or row["policy_note"] else "ok"})
+                             "severity": "action" if row["policy"] != "Free" or row["policy_note"] or (ev or {}).get("condition") else "ok"})
             for dc in evidence.destination_conditions(hs, destination):
                 policies.append({"hs_code": hs, "name": dc["name"] if dc["applies"] else None, "title": dc["name"], "description": row["description"],
                                  "policy": "Condition (" + ("applies" if dc["applies"] else "not applicable" if dc["applies"] is False else "check") + ")",
