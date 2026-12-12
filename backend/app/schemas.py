@@ -53,6 +53,10 @@ class ShipmentOut(BaseModel):
     updated_at: datetime
     document_count: int = 0
     open_issues: int = 0
+    product: str = ""
+    approval_status: str = "not_approved"
+    step: str = "details"
+    next_action: str = ""
 
 
 class ShipmentDetail(ShipmentOut):
@@ -61,6 +65,7 @@ class ShipmentDetail(ShipmentOut):
     confirmed_hs: str = ""
     golden_record: dict[str, Any] = Field(default_factory=dict)
     analysis: dict[str, Any] = Field(default_factory=dict)
+    approval: dict[str, Any] = Field(default_factory=dict)
     documents: list[DocumentOut] = Field(default_factory=list)
     discrepancies: list[DiscrepancyOut] = Field(default_factory=list)
 
@@ -83,6 +88,11 @@ class IntakeUpdate(BaseModel):
     fields: dict[str, Any]
 
 
+class ApprovalIn(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    role: str = Field(default="", max_length=100)
+
+
 class ExporterCategory(BaseModel):
     category: Literal["DTA", "AA", "EOU", "SEZ"]
 
@@ -94,3 +104,9 @@ class HsConfirm(BaseModel):
 class ActionToggle(BaseModel):
     name: str
     done: bool = True
+
+
+class RegistrationIn(BaseModel):
+    kind: str = Field(min_length=2, max_length=128)
+    number: str = Field(default="", max_length=128)
+    valid_to: str | None = None

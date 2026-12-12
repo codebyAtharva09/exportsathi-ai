@@ -1,10 +1,19 @@
 """ORM models: shipments group documents; analysis produces discrepancies and generated documents."""
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text, TypeDecorator
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .core.db import Base
+
+
+class UTCDateTime(TypeDecorator):
+    """SQLite drops the time zone; put UTC back so clients can show local time."""
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_result_value(self, value, dialect):
+        return value.replace(tzinfo=timezone.utc) if value is not None and value.tzinfo is None else value
 
 
 def now() -> datetime:
@@ -26,11 +35,13 @@ class Shipment(Base):
     confirmed_hs: Mapped[str] = mapped_column(String(16), default="")  # set only by the exporter
     golden_record: Mapped[dict] = mapped_column(JSON, default=dict)  # reconciled, verified shipment data
     analysis: Mapped[dict] = mapped_column(JSON, default=dict)  # last analysis summary
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+    approval: Mapped[dict] = mapped_column(JSON, default=dict)  # {by, role, at, fingerprint}; see services/approval.py
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now, onupdate=now)
 
     documents: Mapped[list["Document"]] = relationship(back_populates="shipment", cascade="all, delete-orphan")
     discrepancies: Mapped[list["Discrepancy"]] = relationship(back_populates="shipment", cascade="all, delete-orphan")
+    generated: Mapped[list["GeneratedDocument"]] = relationship(back_populates="shipment", cascade="all, delete-orphan")
 
 
 class Document(Base):
@@ -49,7 +60,7 @@ class Document(Base):
     extraction_method: Mapped[str] = mapped_column(String(32), default="rules")  # rules | rules+llm | ocr+rules
     status: Mapped[str] = mapped_column(String(32), default="processed")
     parent_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # email attachments point to the email
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
 
     shipment: Mapped[Shipment] = relationship(back_populates="documents")
 
@@ -66,7 +77,7 @@ class Discrepancy(Base):
     values: Mapped[dict] = mapped_column(JSON, default=dict)  # {doc_type: value}
     suggestion: Mapped[dict] = mapped_column(JSON, default=dict)  # {value, reason, apply_to:[doc_ids]}
     status: Mapped[str] = mapped_column(String(16), default="open")  # open | resolved | ignored
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
 
     shipment: Mapped[Shipment] = relationship(back_populates="discrepancies")
 
@@ -77,18 +88,29 @@ class AuditLog(Base):
     shipment_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
     action: Mapped[str] = mapped_column(String(64))
     detail: Mapped[dict] = mapped_column(JSON, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
 
 
-class IntegrationSync(Base):
-    """Every exchange with XportPRO (outbound push, inbound webhook, callback), kept for audit and retry."""
-    __tablename__ = "integration_sync"
+class GeneratedDocument(Base):
+    """Every generated version is kept. `fingerprint` is the shipment data it was built from."""
+    __tablename__ = "generated_documents"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    shipment_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
-    system: Mapped[str] = mapped_column(String(32), default="xportpro")
-    direction: Mapped[str] = mapped_column(String(16))  # outbound | inbound | callback
-    external_ref: Mapped[str] = mapped_column(String(128), default="")
-    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending | sent | failed | received
-    payload: Mapped[dict] = mapped_column(JSON, default=dict)
-    response: Mapped[dict] = mapped_column(JSON, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    shipment_id: Mapped[int] = mapped_column(ForeignKey("shipments.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    fingerprint: Mapped[str] = mapped_column(String(16))
+    approved_by: Mapped[str] = mapped_column(String(128), default="")  # empty = draft
+    stored_path: Mapped[str] = mapped_column(String(512))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+
+    shipment: Mapped[Shipment] = relationship(back_populates="generated")
+
+
+class Registration(Base):
+    """An exporter's registration on file (IEC, RCMC, ...). One per kind; used to mark plan registrations as done."""
+    __tablename__ = "registrations"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(128), index=True)
+    number: Mapped[str] = mapped_column(String(128), default="")
+    valid_to: Mapped[str] = mapped_column(String(10), default="")  # ISO date, empty = no expiry
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)

@@ -13,7 +13,7 @@ from ..core.config import get_settings
 from ..core.db import is_sqlite
 from ..models import AuditLog, Discrepancy, Document, Shipment
 from . import extractor, knowledge, llm
-from .ingest import ingest
+from .ingest import check_file, ingest
 from rapidfuzz import fuzz
 
 from .reconcile import DOC_LABELS, Doc, Finding, fmt, reconcile
@@ -62,8 +62,42 @@ def process_file(db: Session, shipment: Shipment, filename: str, data: bytes, mi
     audit(db, shipment.id, "document_processed", document_id=d.id, filename=filename, doc_type=doc_type, method=method)
     out = [d]
     for att in res.attachments:  # email attachments become their own documents
+        why = check_file(att.filename, att.data)
+        if why:
+            audit(db, shipment.id, "attachment_skipped", filename=att.filename, reason=why, email_document_id=d.id)
+            continue
         out += process_file(db, shipment, att.filename, att.data, parent_id=d.id)
     return out
+
+
+def _diff(old, new, path: str = "") -> list[tuple[str, object, object]]:
+    """Changed leaf values between two field dicts, as (path, from, to). Paths: 'incoterm', 'totals.qty', 'items.1.qty', 'buyer'."""
+    out = []
+    if isinstance(new, dict) and old in (None, ""):
+        old = {}
+    if isinstance(new, list) and old is None:
+        old = []
+    if isinstance(old, dict) and isinstance(new, dict):
+        for k in new:
+            if k.startswith("_"):
+                continue
+            sub = k if not path else f"{path}.{k}"
+            if path in ("buyer", "seller") and k == "name":
+                sub = path
+            out += _diff(old.get(k), new[k], sub)
+    elif isinstance(old, list) and isinstance(new, list) and all(isinstance(x, dict) for x in old + new):
+        for i, it in enumerate(new):
+            out += _diff(old[i] if i < len(old) else {}, it, f"{path}.{i}")
+    elif old != new:
+        out.append((path, old, new))
+    return out
+
+
+def record_corrections(doc: Document, old: dict, new: dict, reason: str) -> None:
+    """Append every changed value to fields['_corrections']. The stored original file is never modified."""
+    changes = [{"path": p, "from": a, "to": b, "reason": reason} for p, a, b in _diff(old or {}, new or {})]
+    if changes:
+        new["_corrections"] = [*(old.get("_corrections") or []), *changes]
 
 
 def _intake_item(s: Shipment) -> dict | None:
@@ -154,15 +188,16 @@ def _omitted_lines(chosen: dict, confirmed_hs: str | None) -> list[Finding]:
     return out
 
 
-def readiness(s: Shipment, findings: list[Finding], plan: dict, docs: dict) -> dict:
+def readiness(s: Shipment, findings: list[Finding], plan: dict, docs: dict, on_file: set[str] | None = None) -> dict:
     """Transparent 0-100 score: every deduction is listed with its reason and the points it would restore (what-if)."""
+    on_file = on_file or set()
     done_actions = set((s.intake or {}).get("completed_actions") or [])
     f = (s.intake or {}).get("fields") or {}
     open_f = [x for x in findings]
     crit = [x for x in open_f if x.severity == "critical"]
     warn = [x for x in open_f if x.severity == "warning"]
     actions = [r for r in plan.get("registrations", []) + plan.get("destination_rules", []) + [p for p in plan.get("policies", []) if p.get("name")]
-               if r.get("severity") == "action" and r.get("name") not in done_actions]
+               if r.get("severity") == "action" and r.get("name") not in done_actions | on_file]
     missing_fields = [k for k in ("product", "quantity", "fob_value", "destination_country", "transport_mode", "incoterm") if f and not f.get(k)]
     factors = [
         {"key": "hs", "label": "HS code not confirmed by the exporter", "points": 15 if not s.confirmed_hs else 0,
@@ -189,7 +224,8 @@ def readiness(s: Shipment, findings: list[Finding], plan: dict, docs: dict) -> d
                         + [{"action": x["fix"], "key": x["key"], "gain": x["points"], "score_after": min(100, score + x["points"])}
                            for x in factors if x["fix"] and x["key"] != "actions"]),
             "blocking": [x.message for x in crit] + ([] if s.confirmed_hs else ["HS code not confirmed"]) + [f"Pending: {a.get('name')}" for a in actions],
-            "completed_checks": completed, "pending_actions": [a.get("name") for a in actions], "completed_actions": sorted(done_actions)}
+            "completed_checks": completed, "pending_actions": [a.get("name") for a in actions], "completed_actions": sorted(done_actions),
+            "registrations_on_file": sorted(on_file)}
 
 
 def analyze(db: Session, shipment: Shipment) -> dict:
@@ -213,16 +249,25 @@ def analyze(db: Session, shipment: Shipment) -> dict:
                            "port_discharge": intake_f.get("port_discharge"), "totals": {"amount": item.get("amount"), "qty": item.get("qty")},
                            "sources": {"all": "declared shipment details"}})
 
+    first = next((i.get("description") for i in golden.get("items", []) if i.get("description")), None)
+    if chosen and first and not shipment.hs_recommendation:  # a shipment that starts from documents gets suggestions too
+        from .intake import hs_recommend
+
+        shipment.hs_recommendation = hs_recommend(first)
     hs_codes = sorted({shipment.confirmed_hs} if shipment.confirmed_hs else {i.get("hs_code") for i in golden.get("items", []) if i.get("hs_code")})
     plan = knowledge.compliance_plan(hs_codes, golden.get("destination_country") or (shipment.intake or {}).get("fields", {}).get("destination_country"))
     inc_items = [dict(i, hs_code=shipment.confirmed_hs or i.get("hs_code")) if len(golden.get("items", [])) == 1 else i for i in golden.get("items", [])]
     ship_date = golden.get("commercial_invoice_date") or golden.get("purchase_order_date")
     inc = knowledge.incentives(inc_items, golden.get("currency"), on=ship_date, golden=golden,
                                exporter_category=(shipment.intake or {}).get("exporter_category"))
-    ready = readiness(shipment, findings, plan, chosen)
+    from . import approval, radar
 
-    # keep status of previously resolved/ignored findings with the same code+field+item
+    on_file = radar.valid_kinds(db)
+    for r in plan.get("registrations", []):
+        r["on_file"] = r["name"] in on_file
+    # keep status of previously resolved/ignored findings with the same code+field+item; ignored ones cost no readiness points
     old = {(x.code, x.field, x.item_index): x.status for x in shipment.discrepancies}
+    ready = readiness(shipment, [f for f in findings if old.get((f.code, f.field, f.item_index)) != "ignored"], plan, chosen, on_file)
     shipment.discrepancies.clear()
     db.flush()
     for f in findings:
@@ -241,6 +286,10 @@ def analyze(db: Session, shipment: Shipment) -> dict:
     shipment.analysis = {"counts": counts, "documents_used": {k: v.id for k, v in chosen.items()}, "compliance": plan,
                          "incentives": inc, "readiness": ready["score"], "readiness_detail": ready}
     audit(db, shipment.id, "shipment_analyzed", readiness=ready["score"], **counts)
+    a = shipment.approval or {}
+    if a and a.get("fingerprint") != approval.reviewed(shipment) and not a.get("superseded_logged"):
+        shipment.approval = {**a, "superseded_logged": True}
+        audit(db, shipment.id, "approval_superseded", approved_by=a.get("by"), approved_at=a.get("at"))
     return shipment.analysis
 
 
@@ -255,7 +304,8 @@ def apply_suggestion(db: Session, shipment: Shipment, disc: Discrepancy) -> list
     for doc in shipment.documents:
         if doc.id not in sug.get("apply_to", []):
             continue
-        f = dict(doc.fields or {})
+        before = doc.fields or {}
+        f = dict(before)
         if disc.item_index is not None and sug.get("item_positions"):
             pos = sug["item_positions"].get(str(doc.id))
             if pos is not None and pos < len(f.get("items") or []):
@@ -269,6 +319,7 @@ def apply_suggestion(db: Session, shipment: Shipment, disc: Discrepancy) -> list
             f[a] = {**(f.get(a) or {}), b: sug["value"]}
         else:
             f[disc.field] = sug["value"]
+        record_corrections(doc, before, f, sug.get("reason") or disc.message)
         doc.fields = f
         changed.append(doc.id)
     disc.status = "resolved"

@@ -1,0 +1,59 @@
+"""Human approval of shipment data, and what depends on it.
+
+A named person approves the reconciled data. The approval is tied to a fingerprint of that data, so any later change
+(a new document, a correction, another HS code) supersedes it. Generated documents are marked DRAFT until approved,
+and earlier versions are kept and reported as superseded when the data behind them changed.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+
+from ..models import Shipment, now
+
+
+def _digest(*parts) -> str:
+    return hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+def fingerprint(s: Shipment) -> str:
+    """The data that generated documents are built from."""
+    g = {k: v for k, v in (s.golden_record or {}).items() if k != "sources"}
+    return _digest(g, s.confirmed_hs)
+
+
+def reviewed(s: Shipment) -> str:
+    """Everything the approver looked at: the data, the set of documents, the declared details and the exporter category."""
+    i = s.intake or {}
+    docs = sorted((d.filename, d.doc_type, _digest({k: v for k, v in (d.fields or {}).items() if not k.startswith("_")})) for d in s.documents)
+    return _digest(fingerprint(s), docs, i.get("fields"), i.get("exporter_category"))
+
+
+def blockers(s: Shipment) -> list[str]:
+    out = []
+    if not s.documents:
+        out.append("No documents have been uploaded")
+    n = sum(1 for d in s.discrepancies if d.status == "open" and d.severity == "critical")
+    if n:
+        out.append(f"{n} critical discrepanc{'y is' if n == 1 else 'ies are'} still open")
+    items = (s.golden_record or {}).get("items") or []
+    if not s.confirmed_hs and any(len(i.get("hs_code") or "") != 8 for i in items):
+        out.append("An 8-digit HS code is missing on at least one line")
+    return out
+
+
+def state(s: Shipment) -> dict:
+    a = s.approval or {}
+    if not a:
+        return {"status": "not_approved", "by": None, "role": None, "at": None, "blockers": blockers(s)}
+    ok = a.get("fingerprint") == reviewed(s)
+    return {"status": "approved" if ok else "superseded", "by": a["by"], "role": a.get("role"), "at": a["at"], "blockers": blockers(s)}
+
+
+def approve(s: Shipment, by: str, role: str) -> dict:
+    s.approval = {"by": by, "role": role, "at": now().isoformat(), "fingerprint": reviewed(s)}
+    return state(s)
+
+
+def is_approved(s: Shipment) -> bool:
+    return state(s)["status"] == "approved"

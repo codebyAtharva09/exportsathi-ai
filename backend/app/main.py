@@ -11,9 +11,8 @@ from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 
 from .api.demo import router as demo_router
-from .api.integrations import router as integrations_router
 from .api.routes import router
-from .integrations.sandbox import router as sandbox_router
+from .api.v1 import router as v1_router
 from .core.config import get_settings
 from .core.db import init_db
 
@@ -50,8 +49,7 @@ def _startup() -> None:
 
 app.include_router(router)
 app.include_router(demo_router)
-app.include_router(integrations_router)
-app.include_router(sandbox_router)
+app.include_router(v1_router)
 
 # Serve the built web app (frontend/dist) from the same origin when present: one deployable unit.
 WEB = Path(__file__).resolve().parents[2] / "frontend" / "dist"
