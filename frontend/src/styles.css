@@ -541,3 +541,8 @@ table.t a.mono, table.t td .mono { white-space: nowrap; }
   .btn:active:not(:disabled), .steps button:active { transform: none; }
   .toast, .steps .n.pop, .disc, .disc.flash-ok::before, .disc.flash-grey::before, .pop-in, .doc-new, .doc-new .badge-blue, .skel, .skel-row { animation: none; }
 }
+
+/* Comparison table: keep the verified value in view without sideways scrolling */
+.t.matrix { width: 100%; table-layout: fixed; }
+.t.matrix th, .t.matrix td { padding: 8px 8px; font-size: 13px; overflow-wrap: anywhere; }
+.t.matrix th { font-size: 11px; letter-spacing: 0; white-space: normal; }

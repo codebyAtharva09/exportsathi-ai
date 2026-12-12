@@ -12,12 +12,16 @@ const ONLY: Record<string, string[]> = {
 };
 const takesPart = (d: DocumentT, key: string) => !ONLY[d.doc_type] || ONLY[d.doc_type].includes(key);
 /* ------------------------------------------------------------------ Cross-check matrix */
-const norm = (v: unknown) => String(v ?? "").toLowerCase().replace(/\b(pvt|private|ltd|limited|llc|l l c|co|inc|the|port|of)\b/g, " ").replace(/[^a-z0-9]/g, "");
-const tokens = (v: unknown) => new Set(String(v ?? "").toLowerCase().replace(/\(.*?\)/g, " ").replace(/\b([a-z])\.(?=[a-z]\.)/g, "$1")
+const country = (v: unknown) => String(v ?? "").toLowerCase().replace(/united kingdom|great britain/g, "uk").replace(/united arab emirates|\bu\.a\.e\.?/g, "uae").replace(/united states( of america)?/g, "usa");
+const norm = (v: unknown) => country(v).replace(/\b(pvt|private|ltd|limited|llc|l l c|co|inc|the|port|of)\b/g, " ").replace(/[^a-z0-9]/g, "");
+const tokens = (v: unknown) => new Set(country(v).replace(/\(.*?\)/g, " ").replace(/\b([a-z])\.(?=[a-z]\.)/g, "$1")
   .split(/[^a-z0-9]+/).map((t) => t.replace(/s$/, "")).filter((t) => t.length > 1 && !["pvt", "private", "ltd", "limited", "llc", "co", "inc", "the", "port", "of"].includes(t)));
-function agree(a: unknown, b: unknown) {
+// Codes must match exactly: a 6-digit HS code does not agree with the 8-digit one.
+const EXACT = ["hs_code", "currency", "incoterm"];
+function agree(a: unknown, b: unknown, key = "") {
   if (a == null || b == null || a === "" || b === "") return null;
   if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) <= Math.max(0.005 * Math.max(Math.abs(a), Math.abs(b)), 0.01);
+  if (EXACT.includes(key)) return String(a).trim().toUpperCase() === String(b).trim().toUpperCase();
   const x = norm(a), y = norm(b);
   if (x === y || x.includes(y) || y.includes(x)) return true;
   const A = tokens(a), B = tokens(b);
@@ -65,17 +69,17 @@ export function CrossCheck({ s }: { s: Shipment }) {
     <>
       <p className="muted" style={{ marginTop: 0 }}>Every field of every document, side by side. <Badge tone="red">red</Badge> = disagrees with the verified value, <Badge tone="green">green</Badge> = agrees. The last column is the verified value ExportSathi will use.</p>
       <div style={{ overflowX: "auto" }}>
-        <table className="t matrix">
+        <table className="t matrix" style={{ minWidth: docs.length > 4 ? (docs.length + 3) * 104 : undefined }}>
           <thead><tr><th>Field</th>{docs.map((d) => <th key={d.id}>{DOC_SHORT[d.doc_type] ?? d.doc_type}<div className="faint" style={{ textTransform: "none", letterSpacing: 0 }}>{d.source_format}</div></th>)}<th>Status</th><th>Verified value</th></tr></thead>
           <tbody>
             {rows.map((r, i) => "section" in r
               ? <tr key={i} className="section"><td colSpan={docs.length + 3}>{r.section}</td></tr>
               : <tr key={i}><td className="muted">{r.label}</td>
                   {docs.map((d) => { if (!takesPart(d, r.key)) return <td key={d.id} className="cell"><span className="faint">n/a</span></td>;
-                    const v = r.get(d); const ok = agree(v, r.gold);
+                    const v = r.get(d); const ok = agree(v, r.gold, r.key);
                     return <td key={d.id} className={`cell ${ok === false ? "bad" : ok ? "good" : ""}`}>{v == null || v === "" ? <span className="faint">—</span> : num(v)}</td>; })}
-                  <td>{(() => { const vs = docs.filter((d) => takesPart(d, r.key)).map((d) => r.get(d)); const bad = vs.some((v) => agree(v, r.gold) === false); const have = vs.filter((v) => v != null && v !== "").length;
-                    return bad ? <Badge tone="red">Mismatch</Badge> : have === 0 ? <Badge tone="warning">Not found</Badge> : have < vs.length ? <Badge tone="neutral">Agrees · {vs.length - have} blank</Badge> : <Badge tone="green">Agrees</Badge>; })()}</td>
+                  <td>{(() => { const vs = docs.filter((d) => takesPart(d, r.key)).map((d) => r.get(d)); const bad = vs.some((v) => agree(v, r.gold, r.key) === false); const have = vs.filter((v) => v != null && v !== "").length;
+                    return bad ? <Badge tone="red">Mismatch</Badge> : have === 0 ? <Badge tone="warning">Not found</Badge> : <Badge tone="green">Agrees</Badge>; })()}</td>
                   <td className="cell gold">{num(r.gold)}</td></tr>)}
           </tbody>
         </table>

@@ -37,4 +37,4 @@ def priority(s: Shipment) -> dict:
         level = "done"
     else:
         level = "high" if score >= 40 else "medium" if score >= 20 else "low"
-    return {"score": score, "level": level, "reasons": [r for _, r in sorted(reasons, reverse=True)]}
+    return {"score": score, "level": level, "reasons": [r for _, r in sorted(reasons, key=lambda x: ("removed from the tariff" not in x[1], -x[0]))]}  # a removed code blocks everything else, so it is named first

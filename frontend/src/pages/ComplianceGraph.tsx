@@ -6,11 +6,12 @@ type Status = "ok" | "action" | "unv" | "bad";
 const GROUPS: { key: string; title: string; types: string[] }[] = [
   { key: "policy", title: "Export policy", types: ["policy"] },
   { key: "registration", title: "Registrations", types: ["registration"] },
-  { key: "document", title: "Mandatory documents", types: ["document"] },
+  { key: "document", title: "Documents to prepare", types: ["document"] },
   { key: "market", title: "Destination rules", types: ["market_rule"] },
   { key: "incentive", title: "Incentives", types: ["scheme"] },
 ];
-const ACTION = new Set(["registration", "document", "market_rule"]);
+// Same rule as the requirements list: an unchecked rule says "Not verified"; documents are things still to prepare.
+const ACTION = new Set(["document"]);
 const clip = (t: string, n: number) => (t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t);
 const curve = (x1: number, y1: number, x2: number, y2: number) => { const m = (x1 + x2) / 2; return `M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}`; };
 
