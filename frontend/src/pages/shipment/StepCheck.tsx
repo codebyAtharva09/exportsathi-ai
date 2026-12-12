@@ -162,7 +162,7 @@ export function StepCheck({ s, reload, onToast, setErr }: { s: Shipment; reload:
                       {d.impact.basis && <details><summary className="faint" style={{ cursor: "pointer" }}>How this is worked out</summary><div className="faint">{d.impact.basis}</div></details>}
                     </div>
                   )}
-                  {vals.length > 0 && (
+                  {vals.length > 0 && !d.code.startsWith("lc_") && (
                     <div style={{ overflowX: "auto", margin: "8px 0" }}>
                       <table className="t" style={{ width: "auto" }}>
                         <thead><tr>{vals.map(([k]) => <th key={k}>{DOC_SHORT[k] ?? k.replace(/_/g, " ")}</th>)}</tr></thead>

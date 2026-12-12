@@ -78,8 +78,10 @@ def explain(docs: list[Doc], findings: list[Finding], golden: dict) -> dict:
         return its[pos] if pos is not None and pos < len(its) else {}
 
     # 1. HS code removed from the tariff: every other HS difference that only moves between the old and the new code is the same mistake
+    removed: set[str] = set()
     for f in find("hs_line_omitted"):
         old = {str(v) for k, v in f.values.items() if k != "replaced_by"}
+        removed |= old
         c = cause(f"HS code {', '.join(sorted(old))} no longer exists", f, None, "It was removed from the tariff, so every document that carries it is wrong even though they agree with each other.")
         for g in find("item_hs_code_mismatch"):
             if {str(v) for v in g.values.values()} <= old | {str(g.suggestion.get("value"))} and str(g.suggestion.get("value")) not in old:
@@ -163,7 +165,7 @@ def explain(docs: list[Doc], findings: list[Finding], golden: dict) -> dict:
         same = next((x for x in todo if x.code == "item_hs_code_mismatch" and str((x.values or {}).get(doc_type)) == val), None)
         if same is not None and id(same) not in used:
             right = str(same.suggestion.get("value"))
-            c = cause(f"HS code on the {DOC_LABELS.get(doc_type, 'document').lower()}: {val} should be {right}", same, None, (slip(val, right) or "").capitalize())
+            c = cause(f"HS code on the {DOC_LABELS.get(doc_type, 'document').lower()}: {val} " + ("is not a full 8-digit code" if right in removed else f"should be {right}"), same, None, (slip(val, right) or "").capitalize())
             take(c, f)
 
     # 6. everything else stands on its own

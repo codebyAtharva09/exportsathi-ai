@@ -27,7 +27,7 @@ export function RootCauses({ s }: { s: Shipment }) {
 }
 
 const TONE: Record<string, string> = { ok: "ok", problem: "critical", unknown: "neutral" };
-const SAY: Record<string, string> = { ok: "Complies", problem: "Would be refused", unknown: "Not checked" };
+const SAY: Record<string, string> = { ok: "Complies", problem: "May be refused", unknown: "Not checked" };
 
 /** Would the bank accept these documents? Every check against the letter of credit, with the rule behind it. */
 export function BankCheck({ s, reload, onToast }: { s: Shipment; reload: () => Promise<unknown> | void; onToast: (m: string) => void }) {
@@ -52,20 +52,20 @@ export function BankCheck({ s, reload, onToast }: { s: Shipment; reload: () => P
         <div className="faint">Latest shipment {r.latest_shipment ?? "not read"} · Credit expires {r.expiry ?? "not read"} · Present documents by {r.present_by ?? "not known"}{r.days_to_present != null && r.days_to_present >= 0 ? ` (${r.days_to_present} days left)` : ""}</div>
         {r.unread.length > 0 && <div className="warn-text">Could not read: {r.unread.join(", ")}. Check these by hand.</div>}
       </div>
-      <div style={{ overflowX: "auto" }}>
-        <table className="t">
-          <thead><tr><th>Check</th><th>The credit says</th><th>Your documents</th><th>Result</th><th>What to do</th></tr></thead>
+      {rows.length > 0 && <div style={{ overflowX: "auto" }}>
+        <table className="t" style={{ width: "100%" }}>
+          <thead><tr><th style={{ width: "20%" }}>Check</th><th>The credit says</th><th>Your documents</th><th>What to do</th></tr></thead>
           <tbody>{rows.map((c) => (
             <tr key={c.key}>
-              <td><b>{c.label}</b><div className="faint">{c.basis}</div></td><td>{c.credit}</td><td>{c.document}</td><td><Badge tone={TONE[c.status]}>{SAY[c.status]}</Badge></td>
-              <td>{c.amend && <Badge tone="warning">Credit must be amended</Badge>} {c.action || "Nothing"}
+              <td><b>{c.label}</b><div className="faint">{c.basis}</div><Badge tone={TONE[c.status]}>{SAY[c.status]}</Badge></td><td style={{ overflowWrap: "anywhere" }}>{c.credit.length > 90 ? c.credit.slice(0, 88) + "…" : c.credit}</td><td>{c.document}</td>
+              <td>{c.amend && <div><Badge tone="warning">Needs a credit amendment</Badge></div>}{c.action || "Nothing"}
                 {c.key === "documents" && c.status === "problem" && <div className="form-row" style={{ marginTop: 6 }}>{r.documents.filter((d) => d.status === "to obtain").map((d) =>
                   <button key={d.wording} className="btn sm" disabled={busy === d.name} onClick={() => obtained(d.name)}>{d.name} obtained</button>)}</div>}
               </td>
             </tr>
           ))}</tbody>
         </table>
-      </div>
+      </div>}
       <div className="panel-body form-row">
         <button className="btn sm" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show problems only" : `Show all ${r.checks.length} checks (${r.passed} comply)`}</button>
         <span className="faint">{r.note}</span>

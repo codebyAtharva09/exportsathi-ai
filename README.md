@@ -18,6 +18,8 @@ any filing system. It then surfaces compliance actions and export incentives for
 | AI suggestions to correct errors | majority vote + source-of-truth rules (PO for price, Packing List for weights, SI for logistics), one-click apply or fix-all |
 | Generate export documents from verified data | `services/docgen.py`: Commercial Invoice, Packing List, Shipping Bill draft (PDF) + JSON hand-off |
 | Searchable repository with history | SQLite FTS5 full-text search, similar past shipments, full audit trail |
+| Beyond the brief: will the bank pay? | `services/credit.py`: reads a letter of credit (SWIFT MT700) and tests the documents with UCP 600; says whether to correct a document or request an amendment |
+| Beyond the brief: which mistake caused it? | `services/rootcause.py`: traces the differences back to the few mistakes behind them, linked only when the arithmetic adds up |
 | Schemes and incentives | `services/knowledge.py`: ITC(HS) policy, registrations, destination/FTA rules, RoDTEP/RoSCTL + Drawback estimate |
 
 ## Architecture
@@ -54,7 +56,8 @@ Document Repository, HS Code & Compliance.
 ```bash
 cd backend
 pip install -r requirements.txt
-python scripts/make_samples.py          # demo documents with planted errors
+python scripts/make_samples.py          # demo documents with planted errors (samples 2 to 4: make_samples_2.py ... _4.py)
+python eval/inject.py                   # fault injection, results in eval/INJECT.md
 uvicorn app.main:app --reload           # http://localhost:8000/docs
 python -m pytest -q                     # end-to-end tests
 ```

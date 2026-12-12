@@ -200,6 +200,7 @@ def test_basmati_thirteen_differences_five_mistakes(client):
     r = s["analysis"]["root_causes"]
     assert r["differences"] == 13 == sum(len(c["covers"]) for c in r["causes"]) and len(r["causes"]) == 5
     assert "2,000 + 550" in r["proofs"][0]
+    assert not any("should be 10063020" in c["title"] for c in r["causes"])  # never advise a code that was removed from the tariff
 
 
 def test_price_basis_explains_the_gap():
