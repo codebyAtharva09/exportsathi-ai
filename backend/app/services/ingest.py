@@ -7,6 +7,7 @@ from __future__ import annotations
 import csv
 import email
 import io
+import math
 import re
 import logging
 from dataclasses import dataclass, field
@@ -292,8 +293,34 @@ def _engine():
     return _ocr_engine
 
 
+def _read(img):
+    """Text boxes of a picture that may be tilted, sideways or upside down: straighten it first when the text lines say so."""
+    import numpy as np
+
+    result, _ = _engine()(np.asarray(img))
+    wide = [pts for pts, txt, *_ in result or [] if len(str(txt)) >= 6]
+    if len(wide) < 3:
+        return img, result or []
+    side = lambda a, b: ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5  # noqa: E731
+    if sorted(side(p[0], p[1]) / max(side(p[1], p[2]), 1) for p in wide)[len(wide) // 2] < 0.7:  # text runs down the page
+        img = img.rotate(90, expand=True)
+        result, _ = _engine()(np.asarray(img))
+    else:
+        tilt = sorted(math.degrees(math.atan2(p[1][1] - p[0][1], p[1][0] - p[0][0])) for p in wide)[len(wide) // 2]
+        if 0.8 < abs(tilt) < 30:
+            img = img.rotate(tilt, expand=True, fillcolor="white")
+            result, _ = _engine()(np.asarray(img))
+    heads = [pts[0][1] / img.height for pts, txt, *_ in result or [] if _title(str(txt))]
+    if heads and min(heads) > 0.6:  # the document's own title is at the bottom
+        img = img.rotate(180)
+        result, _ = _engine()(np.asarray(img))
+    return img, result or []
+
+
 def _ocr_bytes(img: bytes) -> str:
-    result, _ = _engine()(img)
+    from PIL import Image, ImageOps
+
+    _, result = _read(ImageOps.exif_transpose(Image.open(io.BytesIO(img))).convert("RGB"))
     if not result:
         return ""
     # cluster boxes into rows by vertical centre, then read each row left-to-right

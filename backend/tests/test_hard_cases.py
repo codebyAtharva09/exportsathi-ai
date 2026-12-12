@@ -187,3 +187,13 @@ def test_shipment_made_from_files_is_named_after_them(client):
     client.post(f"/api/shipments/{sid}/documents", files=[("files", PO)])
     assert client.get(f"/api/shipments/{sid}").json()["title"] == "1121 Basmati Rice · Nhava Sheva → Jebel Ali"
     client.delete(f"/api/shipments/{sid}")
+
+
+@pytest.mark.parametrize("turn", [4, 90, 180])
+def test_tilted_sideways_and_upside_down_scans_keep_their_lines(ship, turn):
+    from PIL import Image
+    img = Image.open(Path(__file__).parents[1] / "sample_docs" / "13_Packing_List_scan.png").convert("RGB").rotate(turn, expand=True, fillcolor="white")
+    b = io.BytesIO()
+    img.save(b, "PNG")
+    s = ship(("scan.png", b.getvalue()))
+    assert [(i["qty"], i["packages"]) for i in s["documents"][0]["fields"]["items"]] == [(3000, 250), (2500, 160)]
