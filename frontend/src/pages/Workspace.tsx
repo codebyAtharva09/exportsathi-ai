@@ -99,7 +99,9 @@ export default function Workspace({ id }: { id: number }) {
             <ol className="steps">
               {STEPS.map((x, i) => {
                 const done = stepDone(s, x.key), cur = !history && x.key === step;
-                const word = cur ? (done ? "Current, done" : "Current") : done ? "Done" : "To do";
+                const pend = (s.analysis?.readiness_detail?.pending_actions ?? []).length;
+                const open = x.key === "requirements" && !done && !!s.confirmed_hs && pend > 0 ? `${pend} action${pend === 1 ? "" : "s"} open` : null;
+                const word = cur ? (done ? "Current, done" : open ?? "Current") : done ? "Done" : open ?? "To do";
                 return (
                   <li key={x.key} className={`${cur ? "cur" : ""} ${done ? "done" : ""}`}>
                     <button onClick={() => goStep(x.key)} aria-current={cur ? "step" : undefined}>

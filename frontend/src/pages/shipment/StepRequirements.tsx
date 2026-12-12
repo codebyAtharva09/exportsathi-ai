@@ -6,7 +6,7 @@ import { Badge, Cites, Heading, Panel } from "../../ui";
 import WhatIf from "../WhatIf";
 import { prettyDates } from "../../text";
 
-type Status = "Done" | "Action needed" | "Not applicable" | "Not verified";
+type Status = "Done" | "Action needed" | "No action needed" | "Not verified";
 interface Row { key: string; group: string; title: string; status: Status; reason: string; next: string; source?: string; cites?: Citation[]; caveat?: string | null; toggle?: string; done?: boolean }
 const GROUPS = ["Export policy", "Registrations", "Destination", "Documents", "Incentives"];
 const tone = (s: Status) => (s === "Done" ? "ok" : s === "Action needed" ? "warning" : s === "Not verified" ? "red" : "neutral");
@@ -17,14 +17,14 @@ export function buildRows(s: Shipment): Row[] {
   const doneSet = new Set(rd?.completed_actions ?? []);
   const rows: Row[] = [];
   const decide = (verified: boolean, severity: string, completed: boolean): Status =>
-    !verified ? "Not verified" : completed ? "Done" : severity === "ok" ? "Not applicable" : "Action needed";
+    !verified ? "Not verified" : completed ? "Done" : severity === "ok" ? "No action needed" : "Action needed";
 
   c.policies.forEach((p, i) => {
     const name = p.name ?? undefined, completed = !!name && doneSet.has(name);
     const st = decide(p.verified === true, p.severity, completed);
     rows.push({ key: `p${i}`, group: "Export policy", title: p.title ?? p.name ?? p.description, status: st, toggle: name, done: completed,
       reason: `${p.policy}${p.note ? `. ${p.note}` : ""}${st === "Not verified" ? ". This rule has not been checked against the official document." : ""}`,
-      next: st === "Done" ? "None" : st === "Not applicable" ? "None" : st === "Not verified" ? "Confirm with your CHA or the source before relying on it" : "Complete this before shipping",
+      next: st === "Done" ? "None" : st === "No action needed" ? "None" : st === "Not verified" ? "Confirm with your CHA or the source before relying on it" : "Complete this before shipping",
       source: p.source ? `${p.source}${p.epc ? `, EPC: ${p.epc}` : ""}` : undefined, cites: p.citations, caveat: p.caveat });
   });
   c.registrations.forEach((r, i) => {
@@ -32,11 +32,11 @@ export function buildRows(s: Shipment): Row[] {
     const st = decide(r.verified === true, r.severity, completed);
     rows.push({ key: `r${i}`, group: "Registrations", title: r.name, status: st, toggle: r.name, done: completed,
       reason: `${r.scope}${r.on_file ? ". On file in your registrations." : ""}${st === "Not verified" ? ". This requirement has not been checked against the official document." : ""}`,
-      next: st === "Done" || st === "Not applicable" ? "None" : st === "Not verified" ? "Confirm with your CHA or the source" : "Register, or add it under Registrations", source: r.source });
+      next: st === "Done" || st === "No action needed" ? "None" : st === "Not verified" ? "Confirm with your CHA or the source" : "Register, or add it under Registrations", source: r.source });
   });
   c.destination_rules.forEach((r, i) => {
     const completed = doneSet.has(r.name);
-    const st: Status = completed ? "Done" : r.severity === "ok" ? "Not applicable" : "Action needed";
+    const st: Status = completed ? "Done" : r.severity === "ok" ? "No action needed" : "Action needed";
     rows.push({ key: `d${i}`, group: "Destination", title: r.name, status: st, toggle: r.name, done: completed, reason: r.severity === "ok" ? "No action for this destination." : "Applies to this destination.",
       next: st === "Action needed" ? "Complete this before shipping" : "None", source: r.source });
   });
