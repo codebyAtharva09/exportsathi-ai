@@ -315,7 +315,7 @@ def main():
           f"Recall {out['recall']:.1%}, precision {out['precision']:.1%}. {out['part_a']['not_checkable']} more errors were planted in values that no other document states; nothing can be compared there, so they are not counted.", "",
           f"One planted error raised {out['part_a']['differences_shown'] / max(1, len(ra)):.1f} differences on average; the cause analysis named exactly one mistake in {out['part_a']['single_cause']} of {out['part_a']['found']} cases.",
            f"The document to correct was named rightly in {out['part_a']['right_document']} of {out['part_a']['found']} cases. Of the {out['part_a']['order_changed']} errors planted in the buyer's order it named the order in only "
-           f"{out['part_a']['order_right']}: when just two documents state a value, the order is taken as right by rule. That is why a person confirms every correction.", "",
+           f"{out['part_a']['order_right']}: the order is the buyer's contract, so by rule the other documents are asked to follow it, and the reason says to ask the buyer if the order itself is wrong. That is why a person confirms every correction.", "",
            "Limits: the same team wrote the checks and the planted errors, so a high score is expected. The invoice in the letter of credit part is given as data, not read from a file; the credit is read from text.", ""]
     for title, rows, extra in (("Cross-document checks", [r for r in a if not r["real"] or r["checkable"]], False), ("Letter of credit checks", b, True)):
         md += [f"## {title}", "", "| Change | Cases | Reported |", "|---|---|---|"]

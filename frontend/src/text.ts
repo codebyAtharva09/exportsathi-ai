@@ -38,7 +38,7 @@ export function describeActivity(rows: Activity[]): ActivityLine[] {
         const k = str(d.kind).replace(/_/g, " ");
         one = `Generated ${k || "a document"}${d.version ? `, version ${str(d.version)}` : ""}${d.approved === false ? ", draft" : ""}`; many = (n) => `${n} documents generated`; break;
       }
-      case "hs_confirmed_by_exporter": one = `Confirmed HS code ${str(d.hs_code)}`.trim(); break;
+      case "hs_confirmed_by_exporter": one = `Confirmed HS code ${str(d.hs_code)}${d.line ? ` for ${str(d.line)}` : ""}`.trim(); break;
       case "suggestion_applied": one = "Applied a suggested correction"; many = (n) => `${n} corrections applied`; break;
       case "shipment_created": case "shipment_created_from_request": one = "Shipment created"; break;
       case "data_approved": one = `Data approved${str(d.by ?? d.name) ? ` by ${str(d.by ?? d.name)}` : ""}`; break;

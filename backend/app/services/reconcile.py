@@ -176,6 +176,20 @@ def _pick(values: dict[str, Any], canon: dict[str, Any], authority: str, kind: s
     order = AUTHORITY[authority]
     rank = lambda dt: order.index(dt) if dt in order else 99  # noqa: E731
     groups.sort(key=lambda g: (-len(g), min(rank(d) for d in g)))
+    if authority == "commercial" and CONTRACT in values:
+        # The buyer's order is the contract: price, quantity, terms and currency follow it, however many documents say otherwise.
+        # Agreement is reported as support; disagreement is reported so a person can check for an amended order.
+        mine = next(g for g in groups if CONTRACT in g)
+        others = [g for g in groups if g is not mine]
+        if len(mine) > 1:
+            reason = f"The Purchase Order is the buyer's contract; agreed by {len(mine)} of {len(values)} documents ({', '.join(DOC_LABELS.get(d, d) for d in mine)})"
+        else:
+            reason = "The Purchase Order is the buyer's contract, so its value is used"
+        if others and max(len(g) for g in others) > 1:
+            big = max(others, key=len)
+            reason += (f". {len(big)} other documents agree on {fmt(values[big[0]])} instead: if the order was amended, upload the amended order; "
+                       "if the order itself is wrong, ask the buyer to correct it")
+        return CONTRACT, values[CONTRACT], reason
     winner = groups[0]
     source = min(winner, key=rank)
     labels = [DOC_LABELS.get(d, d) for d in winner]
@@ -184,6 +198,9 @@ def _pick(values: dict[str, Any], canon: dict[str, Any], authority: str, kind: s
     else:
         reason = f"{DOC_LABELS.get(source, source)} is the source of truth for {authority} details"
     return source, values[source], reason
+
+
+CONTRACT = "purchase_order"
 
 
 def _half_step(price: float) -> float:
@@ -266,10 +283,21 @@ for _order in AUTHORITY.values():
     _order.insert(1, DECLARED)  # the exporter's own declaration ranks right after the buyer's PO
 
 
-def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, confirmed_hs: str | None = None) -> tuple[dict, list[Finding]]:
+def _line_code(lines: dict[str, str], desc: str | None) -> str | None:
+    """The code the exporter confirmed for this goods line, matched by its description."""
+    d = _canon(desc, "text") or ""
+    best = max(lines, key=lambda k: fuzz.token_sort_ratio(_canon(k, "text") or "", d), default=None)
+    return lines[best] if best is not None and fuzz.token_sort_ratio(_canon(best, "text") or "", d) >= 90 else None
+
+
+def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, confirmed_hs: str | None = None,
+              confirmed_lines: dict[str, str] | None = None) -> tuple[dict, list[Finding]]:
     """declared: header/total values the exporter stated (a vote, not an override).
-    confirmed_hs: the 8-digit code the exporter confirmed (overrides document HS codes in the same heading)."""
+    confirmed_hs: the 8-digit code the exporter confirmed for every line in its heading.
+    confirmed_lines: {goods line description: code} confirmed line by line. When given, a line in the same heading
+    with no code of its own is not given another line's code: it is reported for the exporter to confirm."""
     declared = declared or {}
+    confirmed_lines = confirmed_lines or {}
     docs, conv = _unify_units(docs)
     findings: list[Finding] = []
     golden: dict[str, Any] = {"sources": {}}
@@ -343,8 +371,11 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
 
     # -- line items
     golden_items = []
+    line_headings = {c[:4] for c in confirmed_lines.values()}
     for gi, group in enumerate(_match_items(sorted((d for d in docs if d.doc_type != SUPPLIER), key=lambda d: d.doc_type == "shipping_bill"))):
         item_out = {"description": next(iter(group.values()))[1].get("description")}
+        own = _line_code(confirmed_lines, item_out["description"]) if confirmed_lines else None
+        line_hs = own or (None if confirmed_lines else confirmed_hs)
         for fname, kind, authority, sev in ITEM_FIELDS:
             vals = {dt: it.get(fname) for dt, (_, it) in group.items() if it.get(fname) not in (None, "") and _takes_part(dt, fname)}
             if not vals:
@@ -358,16 +389,22 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
                     source = consistent[0]
                     value = vals[source]
                     reason = f"{DOC_LABELS.get(source)} lines add up to the agreed total quantity {fmt(golden_totals['qty'])}"
-            if fname == "hs_code" and confirmed_hs and any(str(v)[:4] == confirmed_hs[:4] for v in vals.values()):
-                value, reason = confirmed_hs, f"HS code {confirmed_hs} confirmed by the exporter"
-                canon = {**canon, "_confirmed": confirmed_hs}
+            if fname == "hs_code" and confirmed_lines and not own and any(str(v)[:4] in line_headings for v in vals.values()):
+                findings.append(Finding("hs_line_unconfirmed", "critical", "hs_code",
+                                        f"HS code for '{item_out['description'] or f'item {gi + 1}'}' is not confirmed. A code was confirmed for another line "
+                                        "in the same heading; this line may be a different product.",
+                                        values={dt: v for dt, v in vals.items()}, item_index=gi,
+                                        suggestion={"reason": "Confirm the code for this line in the HS code step. Another line's code is never copied to it."}))
+            if fname == "hs_code" and line_hs and (own or any(str(v)[:4] == line_hs[:4] for v in vals.values())):
+                value, reason = line_hs, f"HS code {line_hs} confirmed by the exporter" + (" for this line" if own else "")
+                canon = {**canon, "_confirmed": line_hs}
                 source = "_confirmed"
             item_out[fname] = value
             wrong = [dt for dt in vals if not _same(canon[dt], canon[source], kind)]
             if wrong:
                 desc = item_out["description"] or f"item {gi + 1}"
                 if source == "_confirmed":
-                    vals = {**vals, "confirmed by exporter": confirmed_hs}
+                    vals = {**vals, "confirmed by exporter": line_hs}
                 findings.append(Finding(f"item_{fname}_mismatch", sev, fname,
                                         f"{FIELD_LABELS[fname]} for '{desc}' differs: " + "; ".join(f"{DOC_LABELS.get(dt)} {fmt(vals[dt])}" for dt in vals),
                                         values=vals, item_index=gi,

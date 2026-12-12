@@ -73,7 +73,7 @@ export interface Golden {
 export interface Approval { status: "not_approved" | "approved" | "superseded"; by?: string | null; role?: string | null; at?: string | null; blockers: string[] }
 export interface Shipment extends ShipmentSummary {
   approval?: Approval;
-  intake: { raw_text?: string; fields?: IntakeFields; source?: Record<string, string>; completed_actions?: string[] };
+  intake: { raw_text?: string; fields?: IntakeFields; source?: Record<string, string>; completed_actions?: string[]; hs_lines?: Record<string, string> };
   hs_recommendation: HsRecommendation; confirmed_hs: string;
   golden_record: Golden;
   analysis: { counts?: Record<string, number>; documents_used?: Record<string, number>; compliance?: Compliance; incentives?: Incentives; readiness?: number; readiness_detail?: Readiness; credit?: CreditReport | null; root_causes?: RootCauseReport | null };
@@ -175,7 +175,7 @@ export const api = {
   parseIntake: (text: string) => post<IntakeParse>("/api/intake/parse", { text }),
   fromIntake: (text: string) => post<Shipment>("/api/shipments/from-intake", { text }),
   updateIntake: (sid: number, fields: Partial<IntakeFields>) => req<Shipment>(`/api/shipments/${sid}/intake`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fields }) }),
-  confirmHs: (sid: number, hs_code: string) => post<Shipment>(`/api/shipments/${sid}/hs/confirm`, { hs_code }),
+  confirmHs: (sid: number, hs_code: string, line?: string) => post<Shipment>(`/api/shipments/${sid}/hs/confirm`, line ? { hs_code, line } : { hs_code }),
   setFx: (sid: number, currency: string, rate: number, reference: string) => post<Shipment>(`/api/shipments/${sid}/exchange-rate`, { currency, rate, reference }),
   setCategory: (sid: number, category: string) => post<Shipment>(`/api/shipments/${sid}/exporter-category`, { category }),
   toggleAction: (sid: number, name: string, done: boolean) => post<Shipment>(`/api/shipments/${sid}/actions`, { name, done }),

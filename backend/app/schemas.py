@@ -110,6 +110,8 @@ class ExporterCategory(BaseModel):
 
 class HsConfirm(BaseModel):
     hs_code: str = Field(pattern=r"^\d{8}$")
+    line: str | None = Field(default=None, max_length=300, description="Goods line description. Given: the code is confirmed for that line only. "
+                             "Left out: it is confirmed for every line in its heading.")
 
 
 class ActionToggle(BaseModel):

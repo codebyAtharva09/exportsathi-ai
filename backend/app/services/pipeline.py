@@ -176,6 +176,21 @@ def _compare_intake(s: Shipment, golden: dict, docs: dict[str, Document]) -> lis
     return out
 
 
+def _no_removed_codes(findings: list[Finding]) -> None:
+    """Never suggest an HS code that was removed from the tariff, even when most documents agree on it."""
+    from . import evidence
+
+    for f in findings:
+        v = f.suggestion.get("value")
+        if f.field != "hs_code" or not v:
+            continue
+        ts = evidence.tariff_status(str(v))
+        if ts and ts["status"] == "omitted":
+            f.suggestion = {k: x for k, x in f.suggestion.items() if k not in ("value", "item_positions")}
+            f.suggestion["reason"] = (f"The documents mostly say {v}, but that code was removed from the tariff w.e.f. {ts['effective']}. "
+                                      f"Confirm the current code ({' or '.join(ts['replaced_by'])}) in the HS code step; it is then offered here.")
+
+
 def _omitted_lines(chosen: dict, confirmed_hs: str | None) -> list[Finding]:
     """Flag document HS codes that no longer exist in the tariff (one finding per code, listing every document
     that uses it), citing the official page that records the omission."""
@@ -271,7 +286,9 @@ def analyze(db: Session, shipment: Shipment) -> dict:
     lc, lc_report, causes = used.get(credit.LC), None, None
     if chosen:
         golden, findings = reconcile([Doc(d.id, d.doc_type, d.fields) for d in chosen.values()], hs_lookup=knowledge.hs_lookup,
-                                     declared=_declared(shipment, chosen), confirmed_hs=shipment.confirmed_hs or None)
+                                     declared=_declared(shipment, chosen), confirmed_hs=shipment.confirmed_hs or None,
+                                     confirmed_lines=(shipment.intake or {}).get("hs_lines") or None)
+        _no_removed_codes(findings)
         findings += _compare_intake(shipment, golden, chosen)
         findings += _omitted_lines(chosen, shipment.confirmed_hs)
         several = {f.item_index for f in set_findings if f.code == "several_documents"}

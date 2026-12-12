@@ -556,8 +556,16 @@ def confirm_hs(sid: int, body: HsConfirm, db: Session = Depends(get_db)):
         c = ts["citations"][0]
         raise HTTPException(422, f"{body.hs_code} was omitted from the tariff w.e.f. {ts['effective']} ({c['title']}, p.{c['page']}). "
                                  f"Choose a current line: {', '.join(ts['replaced_by'])}.")
+    data = dict(s.intake or {})
+    lines = dict(data.get("hs_lines") or {})
+    if body.line:
+        lines[body.line] = body.hs_code
+    else:
+        lines = {}  # one code for every line in the heading, chosen as such
+    data["hs_lines"] = lines
+    s.intake = data
     s.confirmed_hs = body.hs_code
-    pipeline.audit(db, sid, "hs_confirmed_by_exporter", hs_code=body.hs_code)
+    pipeline.audit(db, sid, "hs_confirmed_by_exporter", hs_code=body.hs_code, **({"line": body.line} if body.line else {}))
     pipeline.analyze(db, s)
     db.commit()
     return get_shipment(sid, db)

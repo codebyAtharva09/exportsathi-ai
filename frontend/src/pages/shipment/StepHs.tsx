@@ -14,10 +14,19 @@ export function StepHs({ s, onChange, onToast }: { s: Shipment; onChange: (x: Sh
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const docCodes = [...new Set(s.documents.flatMap((d) => d.fields.hs_codes ?? []))];
+  // Several goods lines in one heading: each line gets its own confirmed code, never a copy of another line's.
+  const items = s.golden_record?.items ?? [];
+  const lineHeads = items.map((i) => (i.hs_code ?? "").slice(0, 4)).filter(Boolean);
+  const multi = items.length > 1 && lineHeads.length > 1 && new Set(lineHeads).size < lineHeads.length;
+  const hsLines = s.intake?.hs_lines ?? {};
+  const unconfirmed = new Set(s.discrepancies.filter((d) => d.code === "hs_line_unconfirmed" && d.status === "open").map((d) => d.item_index));
+  const replacements = [...new Set(allOmitted.flatMap((d) => (Array.isArray(d.values?.replaced_by) ? (d.values.replaced_by as string[]) : [])))];
+  const lineOptions = [...new Set([...replacements, ...cands.map((c) => c.hs_code), ...(pick ? [pick] : [])])].slice(0, 4);
+  const lineCode = (desc: string, idx: number) => hsLines[desc] ?? (Object.keys(hsLines).length === 0 && s.confirmed_hs && !unconfirmed.has(idx) ? s.confirmed_hs : "");
 
-  const confirm = async (code: string) => {
+  const confirm = async (code: string, line?: string) => {
     setBusy(true); setErr("");
-    try { onChange(await api.confirmHs(s.id, code)); onToast(`HS ${code} confirmed`); }
+    try { onChange(await api.confirmHs(s.id, code, line)); onToast(line ? `HS ${code} confirmed for ${line}` : `HS ${code} confirmed`); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
 
@@ -34,16 +43,43 @@ export function StepHs({ s, onChange, onToast }: { s: Shipment; onChange: (x: Sh
         {repl.length > 0 && (
           <div className="form-row">
             <span>Current codes to choose from:</span>
-            {repl.map((c) => <button key={c} className="btn success sm" disabled={busy} onClick={() => confirm(c)}>{s.confirmed_hs === c ? `${c} (confirmed)` : `Confirm ${c}`}</button>)}
+            {repl.map((c) => <button key={c} className="btn success sm" disabled={busy} onClick={() => confirm(c)}>{multi ? `Use ${c} for every line` : s.confirmed_hs === c ? `${c} (confirmed)` : `Confirm ${c}`}</button>)}
           </div>
         )}
       </div>
     );
   });
 
+  const perLine = multi && (
+    <Panel>
+      <Heading title="One code per goods line" sub="These lines share a heading but may be different products. Confirm each one." />
+      <div className="panel-body" style={{ overflowX: "auto" }}>
+        <table className="t">
+          <caption className="sr">HS code for each goods line</caption>
+          <thead><tr><th>Goods line</th><th>Code on the documents</th><th>Confirmed</th><th>Confirm for this line</th></tr></thead>
+          <tbody>{items.map((it, idx) => {
+            const desc = it.description ?? `Line ${idx + 1}`;
+            const done = lineCode(desc, idx);
+            return (
+              <tr key={desc}>
+                <td>{desc}</td>
+                <td className="mono">{it.hs_code ?? "-"}{it.hs_code && omittedCodes.has(it.hs_code) && <span className="warn-text"> (no longer valid)</span>}</td>
+                <td>{done ? <Badge tone="ok">{done}</Badge> : <Badge tone="warning">not confirmed</Badge>}</td>
+                <td><div className="form-row">{lineOptions.map((c) => (
+                  <button key={c} className={`btn sm${done === c ? "" : " success"}`} disabled={busy || done === c} onClick={() => confirm(c, desc)}>{done === c ? `${c} (confirmed)` : `Confirm ${c}`}</button>))}
+                </div></td>
+              </tr>);
+          })}</tbody>
+        </table>
+        <div className="note" style={{ margin: "8px 0 0" }}>Check each line with your CHA. The tariff can split one product by how it is processed (basmati: parboiled in 1006 30 1x, other in 1006 30 9x), so two lines can need two codes.</div>
+      </div>
+    </Panel>
+  );
+
   return (
     <div className="grid">
       {notice}
+      {perLine}
       <Panel>
         <Heading title="HS code" sub={s.confirmed_hs ? "Confirmed by you" : "Not confirmed yet"}
           right={s.confirmed_hs ? <span key={s.confirmed_hs} className="pop-in"><Badge tone="ok">{s.confirmed_hs} confirmed</Badge></span> : <Badge tone="warning">not confirmed</Badge>} />

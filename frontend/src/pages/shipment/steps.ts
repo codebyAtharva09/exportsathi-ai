@@ -32,10 +32,12 @@ export function toStep(v: string | null | undefined): StepKey | null {
 export const hasDocType = (s: Shipment, t: string) => s.documents.some((d) => d.doc_type === t);
 export const openFindings = (s: Shipment) => s.discrepancies.filter((d) => (d.status === "open" || d.status === "review") && d.severity !== "info");
 
+export const unconfirmedLines = (s: Shipment) => s.discrepancies.filter((d) => d.code === "hs_line_unconfirmed" && d.status === "open");
+
 export function stepDone(s: Shipment, k: StepKey): boolean {
   switch (k) {
     case "details": return missingFields(s).length === 0 && (!fromDocuments(s) || s.documents.length > 0);
-    case "hs": return !!s.confirmed_hs;
+    case "hs": return !!s.confirmed_hs && !unconfirmedLines(s).length;
     case "requirements": return !!s.confirmed_hs && (s.analysis?.readiness_detail?.pending_actions ?? []).length === 0 && !!s.analysis?.compliance;
     case "documents": return hasDocType(s, "commercial_invoice") && hasDocType(s, "packing_list");
     case "check": return s.documents.length > 0 && openFindings(s).length === 0;

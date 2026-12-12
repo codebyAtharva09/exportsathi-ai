@@ -61,7 +61,10 @@ def test_fix_all_verifies_shipment(client, shipment):
     # between the two current basmati lines itself, so the shipment stays in review until the exporter confirms one.
     s = client.get(f"/api/shipments/{shipment}").json()
     open_crit = [d for d in s["discrepancies"] if d["severity"] == "critical" and d["status"] == "open"]
-    assert r["status"] == "review" and {d["code"] for d in open_crit} == {"hs_line_omitted"}
+    # A difference whose majority value is the removed code gets no value to apply, so fix-all leaves it open too.
+    assert r["status"] == "review" and {d["code"] for d in open_crit} == {"hs_line_omitted", "item_hs_code_mismatch"}
+    hs_diff = next(d for d in open_crit if d["code"] == "item_hs_code_mismatch")
+    assert "value" not in hs_diff["suggestion"] and "removed from the tariff" in hs_diff["suggestion"]["reason"]
     client.post(f"/api/shipments/{shipment}/hs/confirm", json={"hs_code": "10063012"})
     r = client.post(f"/api/shipments/{shipment}/fix-all").json()
     assert r["status"] == "verified"

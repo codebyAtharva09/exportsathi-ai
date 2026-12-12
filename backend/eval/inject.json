@@ -6,12 +6,12 @@
   "harmless": 100,
   "false_alarms": 0,
   "differences_shown": 753,
-  "causes_named": 479,
-  "right_document": 210,
+  "causes_named": 457,
+  "right_document": 202,
   "order_changed": 116,
-  "order_right": 30,
+  "order_right": 22,
   "single_cause": 241,
-  "median_ms": 0.43
+  "median_ms": 0.45
  },
  "part_b": {
   "planted": 504,
@@ -19,7 +19,7 @@
   "harmless": 157,
   "false_alarms": 0,
   "extra_problems": 0,
-  "median_ms": 0.38
+  "median_ms": 0.42
  },
  "recall": 1.0,
  "precision": 1.0,

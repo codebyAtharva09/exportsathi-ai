@@ -12,7 +12,7 @@ import { StepHs } from "./shipment/StepHs";
 import { StepRequirements } from "./shipment/StepRequirements";
 import { StepCheck } from "./shipment/StepCheck";
 import { StepApprove } from "./shipment/StepApprove";
-import { currentStep, hasDocType, missingFields, nextAction, openFindings, STEPS, stepDone, toStep } from "./shipment/steps";
+import { currentStep, hasDocType, missingFields, nextAction, openFindings, STEPS, stepDone, toStep, unconfirmedLines } from "./shipment/steps";
 
 const hashParams = () => new URLSearchParams(window.location.hash.split("?")[1] ?? "");
 
@@ -77,7 +77,8 @@ export default function Workspace({ id }: { id: number }) {
   // What stops the user moving on from the current step. "hard" disables Continue.
   const blocker = ((): { hard: boolean; text: string } | null => {
     if (step === "details") { const m = missingFields(s).length; return m ? { hard: false, text: `${m} detail${m === 1 ? " is" : "s are"} still missing. You can continue and fill them in later.` } : null; }
-    if (step === "hs") return s.confirmed_hs ? null : { hard: true, text: "Confirm an HS code to continue. The requirements depend on it." };
+    if (step === "hs") return !s.confirmed_hs ? { hard: true, text: "Confirm an HS code to continue. The requirements depend on it." }
+      : unconfirmedLines(s).length ? { hard: true, text: "Confirm the HS code for each goods line. One line's code is never copied to another." } : null;
     if (step === "requirements") { const p = (s.analysis?.readiness_detail?.pending_actions ?? []).length; return p ? { hard: false, text: `${p} requirement${p === 1 ? " is" : "s are"} still marked as action needed.` } : null; }
     if (step === "documents") {
       if (!s.documents.length) return { hard: true, text: "Upload at least one document to continue." };
