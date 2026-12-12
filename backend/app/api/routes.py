@@ -272,7 +272,10 @@ def document_file(did: int, db: Session = Depends(get_db)):
     d = db.get(Document, did)
     if not d or not Path(d.stored_path).exists():
         raise HTTPException(404, "File not found")
-    return FileResponse(d.stored_path, filename=d.filename)
+    # Shown beside the extracted values, so PDFs and images open in place; everything else downloads.
+    kind = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}.get(Path(d.filename).suffix.lower())
+    return FileResponse(d.stored_path, filename=d.filename, media_type=kind or "application/octet-stream",
+                        content_disposition_type="inline" if kind else "attachment")
 
 
 @router.get("/documents/{did}/provenance", tags=["documents"])
@@ -488,7 +491,7 @@ def sources_file(doc_id: str):
     d = next((x for x in rag.manifest()["documents"] if x["id"] == doc_id), None)
     if not d:
         raise HTTPException(404, "Unknown source")
-    return FileResponse(rag.SRC / d["file"], media_type="application/pdf", filename=d["file"])
+    return FileResponse(rag.SRC / d["file"], media_type="application/pdf", filename=d["file"], content_disposition_type="inline")
 
 
 @router.get("/evidence/{hs}", tags=["sources"])
