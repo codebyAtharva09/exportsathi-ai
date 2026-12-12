@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { api, inr } from "../api";
 import type { ReqMap, ReqNode, Shipment, WhatIf as WhatIfT } from "../api";
+import ComplianceGraph from "./ComplianceGraph";
 import { Badge, Cites, Heading, Panel, Spinner } from "../ui";
 
 const COL_TITLES = ["HS line", "Chapter and market", "Policies, registrations, scheme", "Documents and market rules"];
@@ -68,6 +69,7 @@ function RequirementMap({ s, w, category }: { s: Shipment; w: WhatIfT; category:
   const [map, setMap] = useState<ReqMap | null>(null);
   const [err, setErr] = useState("");
   const [sel, setSel] = useState<string | null>(null);
+  const [view, setView] = useState<"graph" | "list">("graph");
   const refs = useRef<Record<string, SVGGElement | null>>({});
 
   useEffect(() => {
@@ -136,6 +138,7 @@ function RequirementMap({ s, w, category }: { s: Shipment; w: WhatIfT; category:
     <Panel>
       <Heading title="Requirement map" sub="What applies to this HS code in this market, and where each requirement comes from. Select a node to follow its path."
         right={<>
+          <span className="cg-toggle" role="group" aria-label="View">{(["graph", "list"] as const).map((v) => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>{v === "graph" ? "Graph" : "List"}</button>)}</span>
           {hsList.length > 1 && <select className="inp" aria-label="HS code" value={hs} onChange={(e) => setHs(e.target.value)}>{hsList.map((h) => <option key={h}>{h}</option>)}</select>}
           <select className="inp" aria-label="Destination" value={dest} onChange={(e) => setDest(e.target.value)}>{w.markets.map((m) => <option key={m.destination}>{m.destination}</option>)}</select>
         </>} />
@@ -144,6 +147,7 @@ function RequirementMap({ s, w, category }: { s: Shipment; w: WhatIfT; category:
           : err ? <div className="error">{err}</div>
           : !map || !layout ? <div className="empty"><Spinner dark /></div>
           : map.nodes.length === 0 ? <div className="empty">No requirements found for {hs} to {dest}.</div> : (
+            view === "graph" ? <ComplianceGraph map={map} product={s.golden_record?.items?.[0]?.description} /> :
             <div className={`rmap ${sel ? "has-sel" : ""}`}>
               <div className="rmap-scroll">
                 <svg width={layout.W} height={layout.H} role="group" aria-label={`Requirement map for HS ${map.hs_code} to ${map.destination}. Use arrow keys to move between nodes, Enter to select.`}>
