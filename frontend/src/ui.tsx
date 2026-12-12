@@ -73,9 +73,9 @@ export const Cites = ({ cites }: { cites?: { doc_id: string; title: string; page
   cites && cites.length ? (
     <div className="cites">
       {cites.map((c, i) => (
-        <a key={i} className={`cite cite-${c.verification}`} href={`/api/sources/${c.doc_id}/file#page=${c.page}`} target="_blank" rel="noreferrer"
-          title={`${c.title} - page ${c.page}\nOriginal: ${c.url}\n${c.verification === "verified_on_page" ? "Verified: the cited text was found on this page of the official PDF" : c.verification === "not_found_on_page" ? "NOT verified: cited text not found on this page" : "Source unavailable"}`}>
-          {c.verification === "verified_on_page" ? "✓" : "!"} {c.title.length > 48 ? c.title.slice(0, 46) + "…" : c.title}, p.{c.page}
+        <a key={i} className={`cite cite-${c.verification === "verified_absent" ? "verified_on_page" : c.verification}`} href={`/api/sources/${c.doc_id}/file#page=${c.page}`} target="_blank" rel="noreferrer"
+          title={`${c.title} - page ${c.page}\nOriginal: ${c.url}\n${c.verification === "verified_on_page" ? "Verified: the cited text was found on this page of the official PDF" : c.verification === "verified_absent" ? "Checked: this tariff line does not appear anywhere in this amendment" : c.verification === "not_found_on_page" ? "NOT verified: cited text not found on this page" : "Source unavailable"}`}>
+          {c.verification === "verified_on_page" ? "✓" : c.verification === "verified_absent" ? "✓ not listed in:" : "!"} {c.title.length > 48 ? c.title.slice(0, 46) + "…" : c.title}{c.verification === "verified_absent" ? "" : `, p.${c.page}`}
         </a>
       ))}
     </div>

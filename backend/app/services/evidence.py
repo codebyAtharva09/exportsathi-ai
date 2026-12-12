@@ -76,49 +76,128 @@ def policy(hs: str) -> dict | None:
     return _claim((register().get("lines") or {}).get(hs, {}).get("policy"))
 
 
-def scheme_validity() -> dict:
-    blk = register()["schemes"]["rodtep_validity"]
-    out = _claim(blk)
-    out.update(valid_to=blk["valid_to"], beyond=blk.get("beyond"))
+CATEGORIES = {"DTA": "4R", "AA": "4RE", "EOU": "4RE", "SEZ": "4RE"}
+CATEGORY_LABEL = {"DTA": "Domestic Tariff Area unit", "AA": "Advance Authorisation holder", "EOU": "Export Oriented Unit", "SEZ": "Special Economic Zone unit"}
+
+
+def scheme_periods() -> list[dict]:
+    """RoDTEP applicability windows, each with its citation re-verified."""
+    out = []
+    for p in register()["schemes"]["rodtep_periods"]:
+        c = cite(p["cite"])
+        out.append({"id": p["id"], "categories": p["categories"], "from": p["from"], "to": p["to"], "statement": p["statement"],
+                    "citation": c, "verified": c["verification"] == "verified_on_page"})
     return out
 
 
-def rodtep(hs: str, fob_inr: float | None, on: date, appendix: str = "4R") -> dict:
-    """RoDTEP for one line. Returns a scheme entry with status estimated / rate_found_not_applied / rate_unavailable."""
-    key = "rodtep" if appendix == "4R" else "rodtep_4re"
-    blk = (register().get("lines") or {}).get(hs, {}).get(key)
-    base = {"scheme": "RoDTEP", "basis": "% of FOB value for the 8-digit line (Appendix 4R, DTA units)", "benefit_inr": None,
-            "rate_pct": None, "citations": [], "source": None, "effective_date": None}
-    if not blk:
+def scheme_validity(on: date | None = None, category: str | None = None) -> dict:
+    """Is RoDTEP in force on `on` for `category`? Returns the covering period (if any) with its citation."""
+    periods = scheme_periods()
+    last = max((p for p in periods if p["verified"]), key=lambda p: p["to"], default=None)
+    hit = None
+    if on:
+        hit = next((p for p in periods if p["verified"] and _d(p["from"]) <= on <= _d(p["to"])
+                    and (category is None or category in p["categories"])), None)
+    return {"in_force": bool(hit), "period": hit, "valid_to": last["to"] if last else None,
+            "beyond": register()["schemes"].get("rodtep_beyond"), "periods": periods,
+            "verified": bool(last), "citations": [hit["citation"]] if hit else ([last["citation"]] if last else [])}
+
+
+def _modifier(hs: str, on: date) -> tuple[float, list[dict], list[str]]:
+    """Temporary rate changes (e.g. Notification 60/2025-26) in force on `on` for this chapter, with citations.
+    Returns (factor, citations, notes). Superseded or chapter-excluded modifiers return factor 1 with a note."""
+    factor, cites, notes = 1.0, [], []
+    for m in register()["schemes"].get("rodtep_modifiers") or []:
+        if not (_d(m["from"]) <= on <= _d(m["to"])):
+            continue
+        c = cite(m["cite"])
+        if c["verification"] != "verified_on_page":
+            raise ValueError(f"modifier {m['id']} citation not verified")
+        if hs[:2] in (m.get("excluded_chapters") or []):
+            ex = cite(m["exclusion_cite"])
+            cites += [c, ex]
+            notes.append(f"{m['statement']} Not applied: Chapter {hs[:2]} excluded by corrigendum ({ex['verification'].replace('_', ' ')}).")
+            continue
+        factor *= m["factor"]
+        cites.append(c)
+        notes.append(m["statement"])
+    return factor, cites, notes
+
+
+def rodtep(hs: str, fob_inr: float | None, on: date, category: str | None = None) -> dict:
+    """RoDTEP for one line and one exporter category.
+
+    status: estimated | needs_input (exporter category unknown) | rate_found_not_applied | rate_unavailable.
+    The rate is taken ONLY from the appendix that matches the category (DTA -> 4R; AA/EOU/SEZ -> 4RE)."""
+    base = {"scheme": "RoDTEP", "basis": "% of FOB value for the 8-digit line: Appendix 4R (DTA units) or Appendix 4RE (AA/EOU/SEZ)",
+            "benefit_inr": None, "rate_pct": None, "citations": [], "source": None, "effective_date": None, "appendix": None,
+            "exporter_category": category}
+    blocks = ((register().get("lines") or {}).get(hs) or {}).get("rodtep") or {}
+    if not blocks:
         return dict(base, status="rate_unavailable", message=UNAVAILABLE,
                     reason="No official schedule page for this tariff line is in the verified source set.")
-    c = cite(blk["cite"])
-    base.update(citations=[c], source=f"{c['title']}, p.{c['page']}", effective_date=blk.get("valid_from"))
-    if c["verification"] != "verified_on_page":
+    options = []
+    for appx, blk in blocks.items():
+        if appx not in ("4R", "4RE"):
+            continue
+        c = cite(blk["cite"])
+        options.append({"appendix": appx, "categories": blk["categories"], "rate_pct": blk["rate_pct"] if c["verification"] == "verified_on_page" else None,
+                        "valid_from": blk.get("valid_from"), "valid_to": blk.get("valid_to"), "citation": c, "statement": blk.get("statement")})
+    base["options"] = options
+    if not category:
+        listed = "; ".join(f"Appendix {o['appendix']} ({'/'.join(o['categories'])}): {o['rate_pct']}%" for o in options if o["rate_pct"] is not None)
+        return dict(base, status="needs_input", citations=[o["citation"] for o in options],
+                    message=f"Exporter category needed before RoDTEP can be assessed (DTA uses Appendix 4R; AA/EOU/SEZ use Appendix 4RE). Cited rates: {listed or 'none verified'}.")
+    category = category.upper()
+    if category not in CATEGORIES:
+        return dict(base, status="needs_input", message=f"Unknown exporter category '{category}'. Use DTA, AA, EOU or SEZ.")
+    appx = CATEGORIES[category]
+    opt = next((o for o in options if o["appendix"] == appx and category in o["categories"]), None)
+    base["appendix"] = appx
+    if not opt:
         return dict(base, status="rate_unavailable", message=UNAVAILABLE,
-                    reason=f"Cited rate could not be found on {c['title']} p.{c['page']}.")
-    base["rate_pct"] = blk["rate_pct"]
-    vf, vt = _d(blk.get("valid_from")), _d(blk.get("valid_to"))
+                    reason=f"No verified Appendix {appx} entry for {hs} (needed for a {CATEGORY_LABEL[category]}). A rate from the other appendix is never used.")
+    c = opt["citation"]
+    base.update(citations=[c], source=f"{c['title']}, p.{c['page']}", effective_date=opt["valid_from"])
+    if opt["rate_pct"] is None:
+        return dict(base, status="rate_unavailable", message=UNAVAILABLE, reason=f"Cited rate could not be found on {c['title']} p.{c['page']}.")
+    rate = opt["rate_pct"]
+    base["rate_pct"] = rate
+    vf, vt = _d(opt["valid_from"]), _d(opt["valid_to"])
     if vf and on < vf:
-        return dict(base, status="rate_found_not_applied", message=f"{blk['rate_pct']}% applies from {vf:%d.%m.%Y}; shipment date {on:%d.%m.%Y} is earlier.")
+        return dict(base, status="rate_found_not_applied", message=f"Appendix {appx} rate {rate}% applies from {vf:%d.%m.%Y}; shipment date {on:%d.%m.%Y} is earlier.")
     if vt and on > vt:
         ts = tariff_status(hs)
         why = f"line omitted w.e.f. {_d(ts['effective']):%d.%m.%Y}" if ts and ts["status"] == "omitted" else f"rate valid until {vt:%d.%m.%Y}"
         return dict(base, status="rate_found_not_applied",
-                    message=f"{blk['rate_pct']}% was the Appendix 4R rate for {hs} until {vt:%d.%m.%Y} ({why}); it does not apply on {on:%d.%m.%Y}.")
-    sv = scheme_validity()
-    base["citations"].append(sv["citations"][0])
-    if not sv["verified"]:
-        return dict(base, status="rate_found_not_applied", message="Rate found, but the scheme-validity notification could not be verified.")
-    if on > _d(sv["valid_to"]):
-        return dict(base, status="rate_found_not_applied",
-                    message=(f"Rate {blk['rate_pct']}% verified (Appendix {appendix}, w.e.f. {vf:%d.%m.%Y}), but RoDTEP applicability on "
-                             f"{on:%d.%m.%Y} is not confirmed: the latest official notification in the source set runs to "
-                             f"{_d(sv['valid_to']):%d.%m.%Y}. {sv['beyond']} No benefit is calculated."))
+                    message=f"{rate}% was the Appendix {appx} rate for {hs} until {vt:%d.%m.%Y} ({why}); it does not apply on {on:%d.%m.%Y}.")
+    # later schedule changes checked for this line
+    blk = blocks
+    for chk in blk.get("not_amended_by") or []:
+        a = rag.absent(chk["doc"], chk["tokens"])
+        base["citations"].append(a)
+        if a["verification"] != "verified_absent":
+            return dict(base, status="rate_found_not_applied", message=f"A later schedule change may affect {hs} ({a['title']}); review before calculating.")
+    sv = scheme_validity(on, category)
+    if not sv["in_force"]:
+        cov = [p for p in sv["periods"] if p["verified"] and _d(p["from"]) <= on <= _d(p["to"])]
+        why = (f"the RoDTEP period covering {on:%d.%m.%Y} does not include {CATEGORY_LABEL[category]}s" if cov
+               else f"no official notification in the source set covers {on:%d.%m.%Y} (latest verified period ends {_d(sv['valid_to']):%d.%m.%Y}). {sv['beyond'] or ''}")
+        return dict(base, status="rate_found_not_applied", message=f"Appendix {appx} rate {rate}% verified, but {why} No benefit is calculated.")
+    base["citations"].append(sv["period"]["citation"])
+    try:
+        factor, mcites, notes = _modifier(hs, on)
+    except ValueError as exc:
+        return dict(base, status="rate_found_not_applied", message=f"Rate verified, but a temporary rate change could not be verified ({exc}).")
+    base["citations"] += mcites
+    eff = rate * factor
     if fob_inr is None:
         return dict(base, status="rate_found_not_applied", message="Rate verified; FOB value in INR is needed to calculate the benefit.")
-    return dict(base, status="estimated", benefit_inr=round(fob_inr * blk["rate_pct"] / 100),
-                message=f"{blk['rate_pct']}% of FOB, verified on page and in force on {on:%d.%m.%Y}. No per-unit value cap is printed on the cited row.")
+    p = sv["period"]
+    return dict(base, status="estimated", rate_pct=round(eff, 4), benefit_inr=round(fob_inr * eff / 100),
+                message=(f"Appendix {appx} ({CATEGORY_LABEL[category]}): {eff:g}% of FOB, verified on page; scheme in force on {on:%d.%m.%Y} "
+                         f"under {p['statement'].split(':')[0]} ({_d(p['from']):%d.%m.%Y}-{_d(p['to']):%d.%m.%Y}). "
+                         + (" ".join(notes) + " " if notes else "") + "No per-unit value cap is printed on the cited row."))
 
 
 def drawback(hs: str, qty_kg: float | None, bag_kg: float | None, on: date) -> dict:
@@ -159,7 +238,9 @@ def drawback(hs: str, qty_kg: float | None, bag_kg: float | None, on: date) -> d
 def line_evidence(hs: str, on: date | None = None) -> dict:
     on = on or date.today()
     return {"hs_code": hs, "as_of": on.isoformat(), "tariff_status": tariff_status(hs), "policy": policy(hs),
-            "rodtep": rodtep(hs, None, on), "rodtep_validity": scheme_validity(), "drawback": drawback(hs, None, None, on)}
+            "rodtep": {c: rodtep(hs, None, on, c) for c in ("DTA", "AA", "EOU", "SEZ")} | {"unspecified": rodtep(hs, None, on)},
+            "rodtep_validity": scheme_validity(on), "destination_conditions": destination_conditions(hs, None),
+            "drawback": drawback(hs, None, None, on)}
 
 
 def bag_weight(golden: dict | None) -> float | None:
@@ -175,3 +256,30 @@ def bag_weight(golden: dict | None) -> float | None:
         return None
     m = re.search(r"(\d+(?:\.\d+)?)\s*kg", str(golden.get("packing") or ""), re.I)
     return float(m.group(1)) if m else None
+
+
+def destination_conditions(hs: str, destination: str | None) -> list[dict]:
+    """Destination-dependent export-policy conditions for this line (e.g. EIC inspection for rice to Europe)."""
+    reg = register()
+    eu, other = set(reg.get("eu_members") or []), set(reg.get("other_european") or [])
+    out = []
+    for pc in reg.get("policy_conditions") or []:
+        if hs not in pc["hs"]:
+            continue
+        c = cite(pc["cite"])
+        hist = [dict(cite(x["cite"]), statement=x["statement"]) for x in pc.get("supersedes") or []]
+        dest = {"United Kingdom": "UK", "Britain": "UK", "Great Britain": "UK"}.get((destination or "").strip(), (destination or "").strip())
+        bloc = "EU" if dest in eu else dest
+        if not dest:
+            applies, sev, note = None, "check", "Destination not known; condition shown for reference."
+        elif bloc in pc["required_for"]:
+            applies, sev, note = True, "action", f"Required for {dest}."
+        elif dest in other:
+            until = _d(pc["exempt"]["until"])
+            applies, sev, note = False, "ok", f"{dest}: not mandatory till {until:%d.%m.%Y}."
+        else:
+            applies, sev, note = False, "ok", f"Not applicable: {dest} is not a European destination named in the notification."
+        out.append({"id": pc["id"], "name": pc["name"], "statement": pc["statement"], "effective": pc["effective"], "applies": applies,
+                    "severity": sev, "note": note, "citations": [c], "supersedes": hist,
+                    "verified": c["verification"] == "verified_on_page", "verification": c["verification"]})
+    return out

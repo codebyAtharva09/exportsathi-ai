@@ -1,6 +1,6 @@
 """API request/response models."""
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -81,6 +81,10 @@ class IntakeText(BaseModel):
 
 class IntakeUpdate(BaseModel):
     fields: dict[str, Any]
+
+
+class ExporterCategory(BaseModel):
+    category: Literal["DTA", "AA", "EOU", "SEZ"]
 
 
 class HsConfirm(BaseModel):

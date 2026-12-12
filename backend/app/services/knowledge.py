@@ -109,6 +109,13 @@ def compliance_plan(hs_codes: list[str], destination: str | None) -> dict:
                              "verified": bool(ev and ev["verified"]),
                              "verification": (ev or {}).get("verification", "no_source"),
                              "severity": "action" if row["policy"] != "Free" or row["policy_note"] else "ok"})
+            for dc in evidence.destination_conditions(hs, destination):
+                policies.append({"hs_code": hs, "name": dc["name"] if dc["applies"] else None, "title": dc["name"], "description": row["description"],
+                                 "policy": "Condition (" + ("applies" if dc["applies"] else "not applicable" if dc["applies"] is False else "check") + ")",
+                                 "note": f"{dc['statement']} {dc['note']}", "epc": row["epc"],
+                                 "source": f"{dc['citations'][0]['title']}, p.{dc['citations'][0]['page']}",
+                                 "citations": dc["citations"] + dc["supersedes"][:1], "verified": dc["verified"], "verification": dc["verification"],
+                                 "effective": dc["effective"], "severity": dc["severity"]})
             ts = evidence.tariff_status(hs)
             if ts and ts["status"] == "omitted":
                 policies.append({"hs_code": hs, "name": f"Reclassify: tariff line {hs} omitted", "description": row["description"],
@@ -131,7 +138,8 @@ def compliance_plan(hs_codes: list[str], destination: str | None) -> dict:
             "destination_rules": dest_rules, "fta": dest.get("fta"), "action_count": actions}
 
 
-def incentives(items: list[dict], currency: str | None, fx_to_inr: float | None = None, on=None, golden: dict | None = None) -> dict:
+def incentives(items: list[dict], currency: str | None, fx_to_inr: float | None = None, on=None, golden: dict | None = None,
+               exporter_category: str | None = None) -> dict:
     """Assess RoDTEP/RoSCTL and Duty Drawback per HS line from the evidence register (see services/evidence.py).
 
     A ₹ figure is produced ONLY when the rate is verified on its official page and the line and scheme are confirmed
@@ -160,7 +168,7 @@ def incentives(items: list[dict], currency: str | None, fx_to_inr: float | None 
                      "reason": "The RoSCTL schedule is not in the verified source set.", "rate_pct": None, "benefit_inr": None,
                      "citations": [], "source": None, "effective_date": None}
         else:
-            first = evidence.rodtep(hs, fob_inr, on)
+            first = evidence.rodtep(hs, fob_inr, on, exporter_category)
         schemes = [first, evidence.drawback(hs, qty_kg, bag, on)]
         for sc in schemes:
             if sc["status"] == "estimated":
@@ -169,7 +177,9 @@ def incentives(items: list[dict], currency: str | None, fx_to_inr: float | None 
             any_rate_found |= sc["status"] != "rate_unavailable"
         lines.append({"hs_code": hs, "description": it.get("description") or row["description"], "fob_inr": round(fob_inr) if fob_inr else None,
                       "potentially_applicable": True, "tariff_status": evidence.tariff_status(hs), "schemes": schemes})
-    status = "verified" if estimated else "cited_not_calculated" if any_rate_found else "unavailable"
-    return {"status": status, "as_of": on.isoformat(), "fx_rate": fx, "fx_note": FX_NOTE, "currency": currency, "lines": lines,
+    needs = any(sc["status"] == "needs_input" for ln in lines for sc in ln["schemes"])
+    status = "verified" if estimated else "needs_input" if needs else "cited_not_calculated" if any_rate_found else "unavailable"
+    return {"status": status, "as_of": on.isoformat(), "exporter_category": exporter_category,
+            "exporter_categories": evidence.CATEGORY_LABEL, "fx_rate": fx, "fx_note": FX_NOTE, "currency": currency, "lines": lines,
             "total_benefit_inr": round(total) if estimated else None, "note": RATE_NOTE,
             "other_schemes": [s for s in rules()["incentive_schemes"] if s["code"] in {"AA", "EPCG"}]}

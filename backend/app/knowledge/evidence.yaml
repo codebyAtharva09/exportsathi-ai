@@ -8,11 +8,59 @@
 version: "2026-12-12"
 
 schemes:
-  rodtep_validity:
-    statement: "RoDTEP in force for DTA/AA/SEZ/EOU exports up to 31.03.2026 (DGFT Notification 35/2025)."
-    valid_to: "2026-03-31"
-    cite: {doc: rodtep_extension_35_2025, page: 1, tokens: ["Notification No: 35", "up to 31.03.2026"]}
-    beyond: "Continuation after 31.03.2026 is reported (Notification 74/2025-26) but the official document is not in the source set."
+  # RoDTEP applicability windows, per exporter category. A shipment date must fall inside a window that
+  # covers the exporter's category, and every cited page must verify, before any figure is calculated.
+  rodtep_periods:
+    - id: n32_2024
+      categories: [DTA]
+      from: "2024-10-01"
+      to: "2025-09-30"
+      statement: "Notification 32/2024-25: RoDTEP for DTA units extended beyond 30.09.2024 till 30.09.2025."
+      cite: {doc: rodtep_notification_32_2024, page: 1, tokens: ["Notification,No:32/2024-25", "beyond 30.09.2024 till 30.09.2025"]}
+    - id: n32_2024_aa
+      categories: [AA, EOU, SEZ]
+      from: "2024-10-01"
+      to: "2024-12-31"
+      statement: "Notification 32/2024-25: RoDTEP for AA/EOU/SEZ units extended till 31.12.2024."
+      cite: {doc: rodtep_notification_32_2024, page: 1, tokens: ["beyond 30.09.2024 till 31.12.2024"]}
+    - id: n11_2025
+      categories: [AA, EOU, SEZ]
+      from: "2025-06-01"
+      to: "2025-09-30"
+      statement: "Notification 11/2025-26: RoDTEP restored for AA holders, SEZ units and EOUs from 01.06.2025 (rates in Appendix 4RE)."
+      cite: {doc: rodtep_notification_11_2025, page: 1, tokens: ["NotificationNo:11/2025-26", "from 01.06.2025", "Appendix 4RE"]}
+    - id: n35_2025
+      categories: [DTA, AA, EOU, SEZ]
+      from: "2025-10-01"
+      to: "2026-03-31"
+      statement: "Notification 35/2025: RoDTEP in force for DTA, AA, SEZ and EOU exports up to 31.03.2026."
+      cite: {doc: rodtep_extension_35_2025, page: 1, tokens: ["Notification No: 35", "Advance Authorisation (AA) holders", "up to 31.03.2026"]}
+    - id: n74_2025
+      categories: [DTA, AA, EOU, SEZ]
+      from: "2026-04-01"
+      to: "2026-09-30"
+      statement: "Notification 74/2025-26: RoDTEP continues for all eligible export products from 01.04.2026 to 30.09.2026; Appendix 4R and 4RE rates as applicable on 31.03.2026 continue unchanged."
+      cite: {doc: rodtep_notification_74_2025, page: 1, tokens: ["NotificationNo.74/2025-26", "April 01, 2026, to September 30, 2026", "Appendix 4RE"]}
+    - id: n41_2026
+      categories: [DTA, AA, EOU, SEZ]
+      from: "2026-10-01"
+      to: "2026-12-31"
+      statement: "Notification 41/2026-27: RoDTEP continues up to 31.12.2026 for DTA units, AA holders, SEZ units and EOUs; Appendix 4R and 4RE rates and caps as applicable on 30.09.2026 continue unchanged."
+      cite: {doc: rodtep_notification_41_2026, page: 1, tokens: ["Notification No: 41", "up to 31st December 2026", "Advance Authorisation (AA) holders", "as applicable on September 30, 2026"]}
+  rodtep_beyond: "No DGFT notification continuing RoDTEP beyond 31.12.2026 was found (DGFT notifications list read on 12.12.2026)."
+  # Temporary rate changes. Applied only inside [from, to] and only to chapters not excluded.
+  rodtep_modifiers:
+    - id: n60_2026
+      factor: 0.5
+      from: "2026-02-23"
+      to: "2026-03-22"
+      statement: "Notification 60/2025-26 limited RoDTEP rates and caps to 50% from 23.02.2026."
+      cite: {doc: rodtep_notification_60_2026, page: 1, tokens: ["Notification No. 60 /2025-26", "limited to 50% of the existing rates"]}
+      excluded_chapters: ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24"]
+      exclusion_cite: {doc: rodtep_notification_60_corrigendum, page: 1, tokens: ["Corrigendum to Notification No. 60", "not be applicable to the export falling under ITC HS Chapter 01 to 24"]}
+      superseded_by: {statement: "Superseded by Notification 66/2025-26; rates as on 22.02.2026 restored from 23.03.2026 (per its corrigendum).",
+                      cite: {doc: rodtep_notification_66_2026, page: 1, tokens: ["Notification No. 66/2025-26", "supersedes Notification No. 60/2025-26"]},
+                      corrigendum: {doc: rodtep_notification_66_2026, page: 2, tokens: ["restored with effect from March 23, 2026 to March 31, 2026"]}}
   drawback_77_2023:
     statement: "All Industry Rates of Duty Drawback, Notification 77/2023-Customs (N.T.), in force from 30.10.2023."
     valid_from: "2023-10-30"
@@ -34,11 +82,13 @@ lines:
       corroboration: {doc: apeda_basmati_trade_notice_2025, page: 1, tokens: ["Registration of Contracts for Export of Basmati Rice", "registration of contracts with the APEDA"]}
       caveat: "ITC(HS) 2018 schedule as hosted by DGFT; later amendments (e.g. DGFT Notification 19/2024-25) are not in the source set."
     rodtep:
-      appendix: "4R (DTA)"
-      rate_pct: 0.9
-      valid_from: "2024-10-10"
-      valid_to: "2025-04-30"
-      cite: {doc: rodtep_appendix4r_2024, page: 21, tokens: ["832", "10063020", "Basmati rice", "0.9%"], window: 60}
+      "4R":
+        categories: [DTA]
+        rate_pct: 0.9
+        valid_from: "2024-10-10"
+        valid_to: "2025-04-30"
+        statement: "Appendix 4R (DTA units) w.e.f. 10.10.2024: 10063020 Basmati rice, 0.9%."
+        cite: {doc: rodtep_appendix4r_2024, page: 21, tokens: ["832", "10063020", "Basmati rice", "0.9%"], window: 60}
   "10063012":
     tariff_status:
       status: current
@@ -50,17 +100,23 @@ lines:
       statement: "Export of basmati rice is allowed subject to registration of contracts with APEDA prior to shipment."
       cite: {doc: apeda_basmati_trade_notice_2025, page: 1, tokens: ["Registration of Contracts for Export of Basmati Rice", "registration of contracts with the APEDA", "prior to the shipment"]}
       corroboration: {doc: itchs_schedule2_export_policy, page: 27, tokens: ["Basmati", "registration of contracts with the APEDA"]}
-      caveat: "The ITC(HS) 2018 entry is listed under the legacy code 1006 30 20; mapping to the 01.05.2025 lines is via the APEDA notice, which applies to basmati rice generally."
+      caveat: "The ITC(HS) 2018 entry is listed under the legacy code 1006 30 20; mapping to the 01.05.2025 lines is via the APEDA notice, which applies to basmati rice generally. The later rice notifications in the source set (19/2024-25, 62/2024-25, 39/2025-26, 07/2026-27, 47/2026-27) amend only the European inspection condition; that the APEDA condition is still in force is inferred from their silence (base notification 52/2023 not retrieved)."
     rodtep:
-      appendix: "4R (DTA)"
-      rate_pct: 0.9
-      valid_from: "2025-05-01"
-      cite: {doc: rodtep_tariff_changes_2025, page: 1, tokens: ["10063012", "Basmati rice", "kg", "0.9%"], window: 40}
-    rodtep_4re:
-      appendix: "4RE (AA/EOU/SEZ)"
-      rate_pct: 0.5
-      valid_from: "2025-06-01"
-      cite: {doc: rodtep_tariff_changes_2025, page: 9, tokens: ["10063012", "Basmati rice", "kg", "0.5%"], window: 40}
+      "4R":
+        categories: [DTA]
+        rate_pct: 0.9
+        valid_from: "2025-05-01"
+        statement: "Appendix 4R (DTA units): 10063012 Basmati rice, 0.9% of FOB, w.e.f. 01.05.2025 (Notification 10/2025-26)."
+        cite: {doc: rodtep_tariff_changes_2025, page: 1, tokens: ["10063012", "Basmati rice", "kg", "0.9%"], window: 40}
+      "4RE":
+        categories: [AA, EOU, SEZ]
+        rate_pct: 0.5
+        valid_from: "2025-06-01"
+        statement: "Appendix 4RE (AA/EOU/SEZ units): 10063012 Basmati rice, 0.5% of FOB, w.e.f. 01.06.2025 (Notification 11/2025-26)."
+        cite: {doc: rodtep_tariff_changes_2025, page: 9, tokens: ["10063012", "Basmati rice", "kg", "0.5%"], window: 40}
+      # Later schedule changes checked for this line: the 01.05.2026 alignment list has no rice lines.
+      not_amended_by:
+        - {doc: rodtep_changes_2026, tokens: ["10063012", "Basmati"], statement: "Not in the 01.05.2026 alignment (Notification 15/2026-27)."}
   "10063092":
     tariff_status:
       status: current
@@ -70,15 +126,21 @@ lines:
       corroboration: {doc: rodtep_appendix4r_2024, page: 21, tokens: ["10063090", "Other"], window: 30}
     policy: *basmati_policy
     rodtep:
-      appendix: "4R (DTA)"
-      rate_pct: 0.9
-      valid_from: "2025-05-01"
-      cite: {doc: rodtep_tariff_changes_2025, page: 1, tokens: ["10063092", "Basmati rice", "kg", "0.9%"], window: 40}
-    rodtep_4re:
-      appendix: "4RE (AA/EOU/SEZ)"
-      rate_pct: 0.5
-      valid_from: "2025-06-01"
-      cite: {doc: rodtep_tariff_changes_2025, page: 9, tokens: ["10063092", "Basmati rice", "kg", "0.5%"], window: 40}
+      "4R":
+        categories: [DTA]
+        rate_pct: 0.9
+        valid_from: "2025-05-01"
+        statement: "Appendix 4R (DTA units): 10063092 Basmati rice, 0.9% of FOB, w.e.f. 01.05.2025 (Notification 10/2025-26)."
+        cite: {doc: rodtep_tariff_changes_2025, page: 1, tokens: ["10063092", "Basmati rice", "kg", "0.9%"], window: 40}
+      "4RE":
+        categories: [AA, EOU, SEZ]
+        rate_pct: 0.5
+        valid_from: "2025-06-01"
+        statement: "Appendix 4RE (AA/EOU/SEZ units): 10063092 Basmati rice, 0.5% of FOB, w.e.f. 01.06.2025 (Notification 11/2025-26)."
+        cite: {doc: rodtep_tariff_changes_2025, page: 9, tokens: ["10063092", "Basmati rice", "kg", "0.5%"], window: 40}
+      # Later schedule changes checked for this line: the 01.05.2026 alignment list has no rice lines.
+      not_amended_by:
+        - {doc: rodtep_changes_2026, tokens: ["10063092", "Basmati"], statement: "Not in the 01.05.2026 alignment (Notification 15/2026-27)."}
   "10063090":
     tariff_status:
       status: omitted
@@ -86,6 +148,26 @@ lines:
       statement: "Tariff item 10063090 is omitted w.e.f. 01.05.2025; replaced by 10063091 / 10063092 / 10063099."
       replaced_by: ["10063099"]
       cite: {doc: rodtep_tariff_changes_2025, page: 1, tokens: ["10063090", "Omitted", "10063099"]}
+
+# Export-policy conditions that depend on the destination. Checked against the shipment's destination;
+# never applied from the HS code alone.
+policy_conditions:
+  - id: rice_european_inspection
+    hs: ["10062000", "10063011", "10063012", "10063019", "10063091", "10063092", "10063099", "10064000"]
+    name: "EIC/EIA Certificate of Inspection (rice to EU/UK/Iceland/Liechtenstein/Norway/Switzerland)"
+    required_for: ["EU", "UK", "Iceland", "Liechtenstein", "Norway", "Switzerland"]
+    exempt: {region: "other European countries", until: "2027-04-01"}
+    statement: "Export of basmati and non-basmati rice to EU member states, the UK, Iceland, Liechtenstein, Norway and Switzerland is permitted subject to a Certificate of Inspection by EIC/EIA; for other European countries it is not mandatory till 01.04.2027."
+    effective: "2026-11-09"
+    cite: {doc: dgft_notification_47_2026, page: 1, tokens: ["Notification No.47/2026-27", "10063012", "10063092", "01.04.2027"]}
+    supersedes:
+      - {statement: "07/2026-27: exemption for other European countries till 01.10.2026", cite: {doc: dgft_notification_07_2026, page: 1, tokens: ["Notification No.07/2026-27", "01.10.2026"]}}
+      - {statement: "39/2025-26: exemption till 02.04.2026", cite: {doc: dgft_notification_39_2025, page: 1, tokens: ["Notification No.39 /2025-26", "02.04.2026"]}}
+      - {statement: "62/2024-25: exemption till 09.09.2025 (legacy codes incl. 10063020)", cite: {doc: dgft_notification_62_2024, page: 1, tokens: ["62 /2024-25", "09.09.2025"]}}
+      - {statement: "19/2024-25: amended S.No. 55 & 57 (rice), six-month exemption", cite: {doc: dgft_notification_19_2024, page: 1, tokens: ["Sl.No. 55 & 57"]}}
+
+eu_members: ["Austria", "Belgium", "Bulgaria", "Croatia", "Cyprus", "Czech Republic", "Czechia", "Denmark", "Estonia", "Finland", "France", "Germany", "Greece", "Hungary", "Ireland", "Italy", "Latvia", "Lithuania", "Luxembourg", "Malta", "Netherlands", "Poland", "Portugal", "Romania", "Slovakia", "Slovenia", "Spain", "Sweden"]
+other_european: ["Albania", "Andorra", "Bosnia and Herzegovina", "Kosovo", "Moldova", "Monaco", "Montenegro", "North Macedonia", "San Marino", "Serbia", "Ukraine", "Vatican City"]
 
 # Duty Drawback schedule entries are by 6-digit drawback tariff item and depend on packing, so they are
 # keyed by 4-digit heading and matched on packing. Rates are as originally notified in 77/2023.

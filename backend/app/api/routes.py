@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from ..core.config import get_settings
 from ..core.db import get_db, is_sqlite
 from ..models import AuditLog, Discrepancy, Document, Shipment
-from ..schemas import (ActionToggle, DiscrepancyAction, DocumentOut, FieldsUpdate, HsConfirm, IntakeText, IntakeUpdate, ShipmentCreate,
+from ..schemas import (ActionToggle, DiscrepancyAction, ExporterCategory, DocumentOut, FieldsUpdate, HsConfirm, IntakeText, IntakeUpdate, ShipmentCreate,
                        ShipmentDetail, ShipmentOut)
 from ..services import docgen, evidence, extractor, intake, knowledge, llm, pipeline, rag
 
@@ -319,6 +319,19 @@ def confirm_hs(sid: int, body: HsConfirm, db: Session = Depends(get_db)):
                                  f"Choose a current line: {', '.join(ts['replaced_by'])}.")
     s.confirmed_hs = body.hs_code
     pipeline.audit(db, sid, "hs_confirmed_by_exporter", hs_code=body.hs_code)
+    pipeline.analyze(db, s)
+    db.commit()
+    return get_shipment(sid, db)
+
+
+@router.post("/shipments/{sid}/exporter-category", response_model=ShipmentDetail, tags=["intake"])
+def set_exporter_category(sid: int, body: ExporterCategory, db: Session = Depends(get_db)):
+    """Declared by the exporter (DTA, AA, EOU or SEZ). Selects Appendix 4R vs 4RE; never inferred from the HS code."""
+    s = _shipment(db, sid)
+    data = dict(s.intake or {})
+    data["exporter_category"] = body.category
+    s.intake = data
+    pipeline.audit(db, sid, "exporter_category_declared", category=body.category)
     pipeline.analyze(db, s)
     db.commit()
     return get_shipment(sid, db)

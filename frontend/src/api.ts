@@ -21,19 +21,19 @@ export interface Discrepancy {
 }
 export interface Compliance {
   rule_version: string; fta: string | null; action_count: number;
-  policies: { hs_code: string; name?: string; description: string; policy: string; note: string; epc: string; source: string; severity: string; verified?: boolean; verification?: string; citations?: Citation[]; caveat?: string | null; replaced_by?: string[] }[];
+  policies: { hs_code: string; name?: string | null; title?: string; description: string; policy: string; note: string; epc: string; source: string; severity: string; verified?: boolean; verification?: string; citations?: Citation[]; caveat?: string | null; replaced_by?: string[] }[];
   documents: { name: string; note?: string; scope: string }[];
   registrations: { name: string; source?: string; severity: string; scope: string; verified?: boolean }[];
   destination_rules: { name: string; severity: string; source: string }[];
 }
 export interface Citation { doc_id: string; title: string; authority?: string; page: number; url: string; effective_date?: string | null; publication_date?: string | null; verification: "verified_on_page" | "not_found_on_page" | "source_unavailable"; missing?: string[] }
-export interface Scheme { scheme: string; status: "estimated" | "rate_found_not_applied" | "rate_unavailable"; rate_pct: number | null; rate_text?: string; benefit_inr: number | null; basis: string; message?: string; reason?: string; source?: string | null; effective_date?: string | null; citations?: Citation[] }
+export interface Scheme { scheme: string; appendix?: string | null; status: "estimated" | "needs_input" | "rate_found_not_applied" | "rate_unavailable"; rate_pct: number | null; rate_text?: string; benefit_inr: number | null; basis: string; message?: string; reason?: string; source?: string | null; effective_date?: string | null; citations?: Citation[] }
 export interface SourceDoc { id: string; file: string; title: string; authority: string; url: string; publication_date: string | null; effective_date: string | null; status: string; notes: string; pages?: number; text_layer?: string; sha256?: string }
 export interface SourcesInfo { manifest_version: string; policy: string; index: { status: string; pages?: number; chunks?: number; ocr_pages?: number; retrieval: string; embeddings: string; error?: string | null }; documents: SourceDoc[]; unavailable: { id: string; title: string; authority: string; reason: string }[] }
 export interface SourceHit extends Citation { score: number; snippet: string; file: string }
 export interface Incentives {
-  as_of?: string;
-  status: "verified" | "cited_not_calculated" | "unavailable"; fx_rate: number | null; fx_note: string; currency: string; total_benefit_inr: number | null; note: string;
+  as_of?: string; exporter_category?: string | null; exporter_categories?: Record<string, string>;
+  status: "verified" | "needs_input" | "cited_not_calculated" | "unavailable"; fx_rate: number | null; fx_note: string; currency: string; total_benefit_inr: number | null; note: string;
   lines: { hs_code: string; description: string; fob_inr: number | null; schemes: Scheme[] }[];
   other_schemes: { code: string; name: string; source: string; basis: string }[];
 }
@@ -111,6 +111,7 @@ export const api = {
   fromIntake: (text: string) => post<Shipment>("/api/shipments/from-intake", { text }),
   updateIntake: (sid: number, fields: Partial<IntakeFields>) => req<Shipment>(`/api/shipments/${sid}/intake`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fields }) }),
   confirmHs: (sid: number, hs_code: string) => post<Shipment>(`/api/shipments/${sid}/hs/confirm`, { hs_code }),
+  setCategory: (sid: number, category: string) => post<Shipment>(`/api/shipments/${sid}/exporter-category`, { category }),
   toggleAction: (sid: number, name: string, done: boolean) => post<Shipment>(`/api/shipments/${sid}/actions`, { name, done }),
   planUrl: (sid: number) => `${BASE}/api/shipments/${sid}/export-plan.pdf`,
   sources: () => req<SourcesInfo>("/api/sources"),

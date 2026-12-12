@@ -24,7 +24,7 @@ def test_manifest_points_to_official_files():
 
 def test_retrieval_returns_page_citations():
     rag.build_index()
-    hits = rag.search("10063020 Basmati rice", 5)
+    hits = rag.search("10063020 Basmati rice", 10)
     assert hits and all(h["page"] >= 1 and h["url"] and h["title"] for h in hits)
     assert {("rodtep_appendix4r_2024", 21), ("rodtep_tariff_changes_2025", 1)} <= {(h["doc_id"], h["page"]) for h in hits}
     dbk = rag.search("drawback rice packed in plastic bags more than 20 kg", 5, doc_id="cbic_drawback_77_2023")
@@ -41,10 +41,18 @@ def test_verification_rejects_wrong_page_or_figure():
 
 def test_every_evidence_citation_verifies():
     reg = evidence.register()
-    cites = [reg["schemes"]["rodtep_validity"]["cite"], reg["schemes"]["drawback_77_2023"]["cite"], *reg["drawback"]["1006"]["cites"]]
+    sch = reg["schemes"]
+    cites = [p["cite"] for p in sch["rodtep_periods"]] + [sch["drawback_77_2023"]["cite"], *reg["drawback"]["1006"]["cites"]]
+    for m in sch["rodtep_modifiers"]:
+        cites += [m["cite"], m["exclusion_cite"], m["superseded_by"]["cite"], m["superseded_by"]["corrigendum"]]
+    for pc in reg["policy_conditions"]:
+        cites += [pc["cite"]] + [x["cite"] for x in pc["supersedes"]]
     for line in reg["lines"].values():
-        for blk in line.values():
-            cites += [c for c in (blk.get("cite"), blk.get("corroboration")) if c]
+        for key, blk in line.items():
+            if key == "rodtep":
+                cites += [b["cite"] for k, b in blk.items() if k in ("4R", "4RE")]
+            else:
+                cites += [c for c in (blk.get("cite"), blk.get("corroboration")) if c]
     for c in cites:
         assert evidence.cite(c)["verification"] == "verified_on_page", c
 

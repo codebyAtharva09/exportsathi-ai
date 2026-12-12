@@ -1,5 +1,5 @@
 {
-  "manifest_version": "2026-12-12",
+  "manifest_version": "2026-12-12b",
   "retrieved_on": "2026-12-12",
   "policy": "Only documents downloaded from official government hosts (content.dgft.gov.in, apeda.gov.in, egazette.gov.in) are indexed. Dates are taken from the document text itself; where the document does not state a date it is null. Entries with status 'unavailable' were needed but could not be retrieved from an official host and are NOT used for any answer.",
   "documents": [
@@ -12,7 +12,7 @@
       "publication_date": null,
       "effective_date": null,
       "status": "available",
-      "notes": "Consolidated ITC(HS) 2018 export-policy schedule as hosted by DGFT. Later amending notifications (e.g. DGFT Notification 19/2024-25) are not in this source set, so policy conditions are cited with that caveat.",
+      "notes": "Consolidated ITC(HS) 2018 export-policy schedule as hosted by DGFT. Rice entries (S.No. 55, 57) were later amended by 19/2024-25, 62/2024-25, 39/2025-26, 07/2026-27 and 47/2026-27 (all indexed); those amend the European inspection condition only. Base notification 52/2023 is not in the source set.",
       "sha256": "4d433fa865ad12b695062f4da0f613f80dd3bad17107924c818483bae3828ee0",
       "pages": 124,
       "text_layer": "text",
@@ -147,7 +147,7 @@
       "publication_date": "2025-09-30",
       "effective_date": "2025-10-01",
       "status": "available",
-      "notes": "Scheme in force up to 31.03.2026 per this notification.",
+      "notes": "Scheme in force for DTA/AA/SEZ/EOU up to 31.03.2026; continued by 74/2025-26 and 41/2026-27.",
       "sha256": "c895306645735a532780ffbd60029d451d113c940dfb3eeb5d2ea46dd1b9f47d",
       "pages": 1,
       "text_layer": "text",
@@ -197,6 +197,175 @@
       "pages": 269,
       "text_layer": "text",
       "retrieved_on": "2026-12-12"
+    },
+    {
+      "id": "rodtep_notification_11_2025",
+      "file": "RoDTEP_Notification11_2025-26_AA_SEZ_EOU.pdf",
+      "title": "DGFT Notification 11/2025-26 - Restoration of RoDTEP for Advance Authorisation holders, SEZ units and EOUs from 01.06.2025",
+      "authority": "DGFT",
+      "url": "https://content.dgft.gov.in/Website/dgftprod/110e385f-aa7a-4df9-a05f-e124b0ab5161/Notification%20No.11.25-26%20English.pdf",
+      "publication_date": "2025-05-26",
+      "effective_date": "2025-06-01",
+      "status": "available",
+      "notes": "Scanned; OCR. Rates for AA/SEZ/EOU are in Appendix 4RE.",
+      "sha256": "378e83bc56abd9ea5b3fb1992c8ff533725e2e67fba46ad194dd9a12f0a4b973",
+      "pages": 1,
+      "text_layer": "scanned (OCR)",
+      "retrieved_on": "2026-12-12"
+    },
+    {
+      "id": "rodtep_notification_60_2026",
+      "file": "RoDTEP_Notification60_2025-26_Rationalisation.pdf",
+      "title": "DGFT Notification 60/2025-26 - Rationalisation of RoDTEP rates (limited to 50%)",
+      "authority": "DGFT",
+      "url": "https://content.dgft.gov.in/Website/dgftprod/55c4afae-8aac-4c2d-b3a4-221f774594c8/RODTEP%20NOTIFICATION%20NO%2060%20DATED%2023.02.2026-%20ENGLISH_0001.pdf",
+      "publication_date": "2026-02-23",
+      "effective_date": "2026-02-23",
+      "status": "available",
+      "notes": "SUPERSEDED by Notification 66/2025-26. Excluded Chapters 01-24 by corrigendum of 24.02.2026. Embedded text layer is poor; indexed with fresh OCR as well.",
+      "sha256": "0a42ed07f6d6ef9b2ca5bd88fb424510afdbf4812e9645e06f149eb04f4448d7",
+      "pages": 1,
+      "text_layer": "text",
+      "retrieved_on": "2026-12-12",
+      "ocr": "always"
+    },
+    {
+      "id": "rodtep_notification_60_corrigendum",
+      "file": "RoDTEP_Notification60_Corrigendum_24Feb2026.pdf",
+      "title": "Corrigendum to DGFT Notification 60/2025-26 - reduced rates not applicable to ITC HS Chapters 01 to 24",
+      "authority": "DGFT",
+      "url": "https://content.dgft.gov.in/Website/dgftprod/bbd1c3ef-3a08-4506-8fc6-1789ffbc2eda/CORRIGENDUM%20-%20RODTEP%20NOTIFICATION%20NO%2060%20DATED%2023.02.2026.pdf",
+      "publication_date": "2026-02-24",
+      "effective_date": "2026-02-23",
+      "status": "available",
+      "notes": "SUPERSEDED together with Notification 60 by Notification 66/2025-26.",
+      "sha256": "2422bf6453bae12182b762ba3b83a86668fe342ec7f16746eda915a36e765e18",
+      "pages": 1,
+      "text_layer": "text",
+      "retrieved_on": "2026-12-12",
+      "ocr": "always"
+    },
+    {
+      "id": "rodtep_notification_66_2026",
+      "file": "RoDTEP_Notification66_2025-26_Restoration.pdf",
+      "title": "DGFT Notification 66/2025-26 - Restoration of RoDTEP rates (with corrigendum on page 2)",
+      "authority": "DGFT",
+      "url": "https://content.dgft.gov.in/Website/dgftprod/575d3fa4-c6a0-4aeb-9eb1-386ff7e3c22b/Notification%2066%20English_0001-merged.pdf",
+      "publication_date": "2026-03-23",
+      "effective_date": "2026-03-23",
+      "status": "available",
+      "notes": "Supersedes Notification 60/2025-26 and its corrigendum. Page 2 corrigendum sets restoration from 23.03.2026 (not 23.02.2026).",
+      "sha256": "9d1063f2887d9c6822f8bc1d1500470ddd4539e0c757441f92926e44422b93b1",
+      "pages": 2,
+      "text_layer": "scanned (OCR)",
+      "retrieved_on": "2026-12-12"
+    },
+    {
+      "id": "rodtep_notification_74_2025",
+      "file": "RoDTEP_Notification74_2025-26_Continuation.pdf",
+      "title": "DGFT Notification 74/2025-26 - Continuation of RoDTEP Scheme beyond March 31, 2026 (01.04.2026 to 30.09.2026)",
+      "authority": "DGFT",
+      "url": "https://content.dgft.gov.in/Website/dgftprod/69359536-7675-4e4a-9cb9-8a1de80d815a/Notification%20No%2074%20dated%2031.03.2026_0001.pdf",
+      "publication_date": "2026-03-31",
+      "effective_date": "2026-04-01",
+      "status": "available",
+      "notes": "Embedded text layer reads 'as on 01.03.2026' in the Effect paragraph; fresh OCR reads '31.03.2026', matching para 2 ('as applicable on March 31, 2026'). Indexed with both.",
+      "sha256": "22357b924502b2a92e66328d0aaf8e8241315177d4a5e17f9da653cb87042a40",
+      "pages": 1,
+      "text_layer": "text",
+      "retrieved_on": "2026-12-12",
+      "ocr": "always"
+    },
+    {
+      "id": "rodtep_notification_41_2026",
+      "file": "RoDTEP_Notification41_2026-27_Continuation.pdf",
+      "title": "DGFT Notification 41/2026-27 - Continuation of RoDTEP Scheme till December 31st, 2026",
+      "authority": "DGFT",
+      "url": "https://content.dgft.gov.in/Website/dgftprod/be0b7ef2-e1e3-48a1-adc8-529ba4de48c5/RODTEP%20NOTIFICATION.pdf",
+      "publication_date": "2026-09-30",
+      "effective_date": "2026-10-01",
+      "status": "available",
+      "notes": "Embedded text layer garbles the number and dates; indexed with fresh OCR as well. Rates and caps as applicable on 30.09.2026 continue for DTA, AA, SEZ and EOU exports up to 31.12.2026.",
+      "sha256": "55a55cdf2f29e8aae7bbd09571aede5b23e626aa6298491fbe60e4376194065f",
+      "pages": 1,
+      "text_layer": "text",
+      "retrieved_on": "2026-12-12",
+      "ocr": "always"
+    },
+    {
+      "id": "dgft_notification_19_2024",
+      "file": "DGFT_Notification19_2024-25_Rice.pdf",
+      "title": "DGFT Notification 19/2024-25 - Amendment in policy condition of Sl. No. 55 & 57, Chapter 10, Schedule-2, ITC(HS) Export Policy 2018 (rice)",
+      "authority": "DGFT",
+      "url": "https://content.dgft.gov.in/Website/dgftprod/befd8e27-cb72-4602-9bc1-758b58264ee7/Notification%20English.pdf",
+      "publication_date": "2024-07-05",
+      "effective_date": "2024-07-05",
+      "status": "available",
+      "notes": "Scanned; OCR. Amends only the European inspection-certificate condition.",
+      "sha256": "6d8ba0e77508a72a9a83d2a5b6f167767cecd4d7efadda3661bdfa2b7cb72616",
+      "pages": 2,
+      "text_layer": "scanned (OCR)",
+      "retrieved_on": "2026-12-12"
+    },
+    {
+      "id": "dgft_notification_62_2024",
+      "file": "DGFT_Notification62_2024-25_Rice.pdf",
+      "title": "DGFT Notification 62/2024-25 - Amendment in Export Policy Condition under HSN 1006 (rice)",
+      "authority": "DGFT",
+      "url": "https://content.dgft.gov.in/Website/dgftprod/272450e1-c966-4002-8b28-bee171c1fe0e/Notification%2062%20-English.pdf",
+      "publication_date": "2025-03-10",
+      "effective_date": "2025-03-10",
+      "status": "available",
+      "notes": "Scanned; OCR. Amends 19/2024-25 (European inspection condition).",
+      "sha256": "1a117030bc3fe2b0a4c1381909b8cd8de5d2a22e58d5c4e0f218791f91cc1d35",
+      "pages": 1,
+      "text_layer": "scanned (OCR)",
+      "retrieved_on": "2026-12-12"
+    },
+    {
+      "id": "dgft_notification_39_2025",
+      "file": "DGFT_Notification39_2025-26_Rice.pdf",
+      "title": "DGFT Notification 39/2025-26 - Amendment in Export Policy Condition under HSN 1006 of Schedule-II, ITC(HS) 2022 (rice)",
+      "authority": "DGFT",
+      "url": "https://content.dgft.gov.in/Website/dgftprod/48716575-7697-4402-8565-2b774eb5c6bb/Notification%2039%20-%20English.pdf",
+      "publication_date": "2025-10-03",
+      "effective_date": "2025-10-03",
+      "status": "available",
+      "notes": "Amends 62/2024-25; first in the chain to use the post-01.05.2025 codes 10063012 / 10063092.",
+      "sha256": "c96eba969b0882481484a2e33a5845f6e8c413c13db1e61d125aa0c557c801d2",
+      "pages": 1,
+      "text_layer": "text",
+      "retrieved_on": "2026-12-12"
+    },
+    {
+      "id": "dgft_notification_07_2026",
+      "file": "DGFT_Notification07_2026-27_Rice.pdf",
+      "title": "DGFT Notification 07/2026-27 - Amendment in Export Policy Condition under HSN 1006 of Schedule-II, ITC(HS) 2022 (rice)",
+      "authority": "DGFT",
+      "url": "https://content.dgft.gov.in/Website/dgftprod/8cee80af-355a-44f5-a2e8-57e1c28baa01/Notification%20No.%2007.pdf",
+      "publication_date": "2026-04-10",
+      "effective_date": "2026-04-10",
+      "status": "available",
+      "notes": "Scanned; OCR. Amends 39/2025-26; exemption for other European countries till 01.10.2026. Superseded in that respect by 47/2026-27.",
+      "sha256": "7f86f9a3cfbae2c34c025d6dbf43bcf3442344bf5958da3e5eaf7c2cbea8e6c5",
+      "pages": 1,
+      "text_layer": "scanned (OCR)",
+      "retrieved_on": "2026-12-12"
+    },
+    {
+      "id": "dgft_notification_47_2026",
+      "file": "DGFT_Notification47_2026-27_Rice.pdf",
+      "title": "DGFT Notification 47/2026-27 - Amendment in Export Policy Condition under HSN 1006 of Schedule-II, ITC(HS) 2022 (rice)",
+      "authority": "DGFT",
+      "url": "https://content.dgft.gov.in/Website/dgftprod/cb4cd780-0df6-435b-a4dc-b7d8b7ef99d2/Nofication%2047,%20English.pdf",
+      "publication_date": "2026-11-09",
+      "effective_date": "2026-11-09",
+      "status": "available",
+      "notes": "Scanned; OCR. Amends 07/2026-27: Certificate of Inspection (EIC/EIA) required for EU, UK, Iceland, Liechtenstein, Norway, Switzerland; not mandatory for other European countries till 01.04.2027. Does not mention APEDA contract registration.",
+      "sha256": "3f7d1596a92594b82af11915bfda9cbb720f8e4819ceb3399ca85795f2770537",
+      "pages": 2,
+      "text_layer": "scanned (OCR)",
+      "retrieved_on": "2026-12-12"
     }
   ],
   "unavailable": [
@@ -205,13 +374,6 @@
       "title": "Amendments to Notification 77/2023-Customs (N.T.) (reported: 55/2024, 26/2025, 21/2026, 64/2026)",
       "authority": "CBIC",
       "reason": "Not retrieved from an official host (cbic.gov.in TLS error; taxinformation.cbic.gov.in returned 403). Needed to confirm current Drawback rates.",
-      "status": "unavailable"
-    },
-    {
-      "id": "rodtep_continuation_2026",
-      "title": "DGFT notification(s) continuing RoDTEP beyond 31.03.2026 (secondary reports cite Notification 74/2025-26, to 30.09.2026) and any continuation beyond 30.09.2026",
-      "authority": "DGFT",
-      "reason": "Official PDF not retrieved. Without it, RoDTEP applicability on the shipment date cannot be confirmed.",
       "status": "unavailable"
     },
     {
@@ -229,17 +391,31 @@
       "status": "unavailable"
     },
     {
-      "id": "dgft_notification_19_2024",
-      "title": "DGFT Notification 19/2024-25 (amendment to export policy of rice, 05.07.2024)",
-      "authority": "DGFT",
-      "reason": "Not retrieved.",
-      "status": "unavailable"
-    },
-    {
       "id": "hbp2023_chapter2",
       "title": "Handbook of Procedures 2023 - Chapter 2 (RCMC provisions)",
       "authority": "DGFT",
       "reason": "No working official link found.",
+      "status": "unavailable"
+    },
+    {
+      "id": "rodtep_after_2026",
+      "title": "Any continuation of RoDTEP beyond 31.12.2026",
+      "authority": "DGFT",
+      "reason": "None found on the DGFT notifications list as read on 12.12.2026. Exports after 31.12.2026 get no calculation.",
+      "status": "unavailable"
+    },
+    {
+      "id": "rodtep_appendix_4re_consolidated",
+      "title": "Consolidated RoDTEP Appendix 4RE (AA/EOU/SEZ) schedule",
+      "authority": "DGFT",
+      "reason": "Not retrieved. 4RE rates for rice are taken from the 4RE section of the May 2025 tariff-alignment list (Notification 11/2025-26, w.e.f. 01.06.2025).",
+      "status": "unavailable"
+    },
+    {
+      "id": "dgft_notification_52_2023",
+      "title": "DGFT Notification 52/2023 (12.12.2023) - base rice export-policy condition amended by 19/2024-25",
+      "authority": "DGFT",
+      "reason": "Not retrieved.",
       "status": "unavailable"
     }
   ]

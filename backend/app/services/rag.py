@@ -29,7 +29,7 @@ from ..core.config import get_settings
 
 log = logging.getLogger(__name__)
 SRC = Path(__file__).resolve().parents[1] / "knowledge" / "sources"
-INDEX_VERSION = "1"
+INDEX_VERSION = "2"
 CHUNK, OVERLAP = 1200, 200
 _lock = threading.Lock()
 _state: dict = {"status": "not_built", "error": None}
@@ -84,8 +84,9 @@ def _ocr():
     return RapidOCR()
 
 
-def extract_pages(path: Path) -> list[tuple[int, str, str]]:
-    """[(page_no starting at 1, text, method)] - 'text' layer, or 'ocr' for scanned pages."""
+def extract_pages(path: Path, force_ocr: bool = False) -> list[tuple[int, str, str]]:
+    """[(page_no starting at 1, text, method)] - 'text' layer, 'ocr' for scanned pages, or 'text+ocr' when the
+    manifest marks the embedded text layer as unreliable (both are kept, so citations can match either)."""
     import fitz
 
     out = []
@@ -93,7 +94,12 @@ def extract_pages(path: Path) -> list[tuple[int, str, str]]:
         for i, page in enumerate(doc):
             text = page.get_text()
             method = "text"
-            if len(text.strip()) < 80 and get_settings().ocr_enabled:
+            if force_ocr and get_settings().ocr_enabled:
+                try:
+                    text, method = text + "\n[OCR]\n" + _ocr_page(page), "text+ocr"
+                except Exception as exc:
+                    log.warning("OCR failed for %s p%s: %s", path.name, i + 1, exc)
+            elif len(text.strip()) < 80 and get_settings().ocr_enabled:
                 try:
                     text, method = _ocr_page(page), "ocr"
                 except Exception as exc:  # OCR is best effort; the page is still listed
@@ -144,7 +150,7 @@ def build_index(force: bool = False) -> dict:
                 if not f.exists():
                     log.warning("source file missing: %s", f)
                     continue
-                for page, text, method in extract_pages(f):
+                for page, text, method in extract_pages(f, force_ocr=d.get("ocr") == "always"):
                     con.execute("INSERT INTO pages VALUES (?,?,?,?)", (d["id"], page, method, text))
                     for j, c in enumerate(chunk(text)):
                         cur = con.execute("INSERT INTO chunks(doc_id, page, idx, text) VALUES (?,?,?,?)", (d["id"], page, j, c))
@@ -186,7 +192,7 @@ def status() -> dict:
         try:
             out["pages"] = con.execute("SELECT COUNT(*) FROM pages").fetchone()[0]
             out["chunks"] = con.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
-            out["ocr_pages"] = con.execute("SELECT COUNT(*) FROM pages WHERE method='ocr'").fetchone()[0]
+            out["ocr_pages"] = con.execute("SELECT COUNT(*) FROM pages WHERE method IN ('ocr','text+ocr')").fetchone()[0]
         except sqlite3.OperationalError:
             pass
         finally:
@@ -323,3 +329,18 @@ def verify(doc_id: str, page: int, tokens: list[str], window: int | None = None)
 def page_text(doc_id: str, page: int) -> str | None:
     ensure_index()
     return _page_text(doc_id, page)
+
+
+def absent(doc_id: str, tokens: list[str]) -> dict:
+    """Check that none of the tokens occurs anywhere in a document (e.g. 'this amendment list has no Chapter 10 lines')."""
+    ensure_index()
+    con = _connect()
+    try:
+        rows = con.execute("SELECT page, text FROM pages WHERE doc_id=?", (doc_id,)).fetchall()
+    finally:
+        con.close()
+    if not rows:
+        return dict(_citation(doc_id, 1), verification="source_unavailable", found=[])
+    found = [(t, r["page"]) for r in rows for t in tokens if _norm(t) in _norm(r["text"])]
+    return dict(_citation(doc_id, 1), pages_checked=len(rows), found=found,
+                verification="verified_absent" if not found else "present")

@@ -163,7 +163,7 @@ def readiness(s: Shipment, findings: list[Finding], plan: dict, docs: dict) -> d
     warn = [x for x in open_f if x.severity == "warning"]
     actions = [r for r in plan.get("registrations", []) + plan.get("destination_rules", []) + [p for p in plan.get("policies", []) if p.get("name")]
                if r.get("severity") == "action" and r.get("name") not in done_actions]
-    missing_fields = [k for k in ("product", "quantity", "fob_value", "destination_country", "transport_mode", "incoterm") if s.intake and not f.get(k)]
+    missing_fields = [k for k in ("product", "quantity", "fob_value", "destination_country", "transport_mode", "incoterm") if f and not f.get(k)]
     factors = [
         {"key": "hs", "label": "HS code not confirmed by the exporter", "points": 15 if not s.confirmed_hs else 0,
          "fix": "Confirm the 8-digit HS code"},
@@ -179,7 +179,7 @@ def readiness(s: Shipment, findings: list[Finding], plan: dict, docs: dict) -> d
     factors = [x for x in factors if x["points"] > 0]
     score = max(0, 100 - sum(x["points"] for x in factors))
     completed = [c for c, ok in [
-        ("Shipment details complete", s.intake and not missing_fields), ("HS code confirmed by exporter", bool(s.confirmed_hs)),
+        ("Shipment details complete", bool(f) and not missing_fields), ("HS code confirmed by exporter", bool(s.confirmed_hs)),
         ("Commercial Invoice uploaded", "commercial_invoice" in docs), ("Packing List uploaded", "packing_list" in docs),
         ("Documents agree with each other", bool(docs) and not crit), ("Export policy checked", bool(plan.get("policies"))),
         ("Registrations identified", bool(plan.get("registrations"))), ("Destination rules checked", bool(plan.get("destination_rules")))] if ok]
@@ -217,7 +217,8 @@ def analyze(db: Session, shipment: Shipment) -> dict:
     plan = knowledge.compliance_plan(hs_codes, golden.get("destination_country") or (shipment.intake or {}).get("fields", {}).get("destination_country"))
     inc_items = [dict(i, hs_code=shipment.confirmed_hs or i.get("hs_code")) if len(golden.get("items", [])) == 1 else i for i in golden.get("items", [])]
     ship_date = golden.get("commercial_invoice_date") or golden.get("purchase_order_date")
-    inc = knowledge.incentives(inc_items, golden.get("currency"), on=ship_date, golden=golden)
+    inc = knowledge.incentives(inc_items, golden.get("currency"), on=ship_date, golden=golden,
+                               exporter_category=(shipment.intake or {}).get("exporter_category"))
     ready = readiness(shipment, findings, plan, chosen)
 
     # keep status of previously resolved/ignored findings with the same code+field+item

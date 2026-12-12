@@ -101,6 +101,8 @@ docker compose up --build               # web app + API on :8000, with PostgreSQ
 * `knowledge/evidence.yaml` ties each regulatory statement to a document and page, plus the strings that must
   appear there. `services/evidence.py` re-checks every citation against the indexed page each time it is used.
   The result is `verified_on_page`, `not_found_on_page` or `source_unavailable`.
+* RoDTEP needs the exporter category (DTA uses Appendix 4R; AA/EOU/SEZ use 4RE). It is declared via `POST /api/shipments/{id}/exporter-category` and never inferred.
+  See `docs/REGULATORY_AUDIT.md` for what is verified, unavailable and inferred.
 * A ₹ incentive figure is produced only when the rate is verified on its page **and** the tariff line and the
   scheme are confirmed in force on the shipment date by an indexed official document. In every other case the
   cited rate is shown without a figure, or the line shows "Rate unavailable for verification".

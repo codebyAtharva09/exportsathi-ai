@@ -178,6 +178,7 @@ def export_plan_pdf(s) -> bytes:
             why = sc.get("message") if sc.get("status") != "rate_unavailable" else (sc.get("reason") or "")
             rows.append([f"{ln['description']} ({ln['hs_code']})", sc["scheme"], f"{rate}. {why}", ctag(sc.get("citations")) or "—",
                          f"₹{sc['benefit_inr']:,}" if sc.get("benefit_inr") is not None
+                         else "Exporter category needed" if sc.get("status") == "needs_input"
                          else "Rate cited, not calculated" if sc.get("status") == "rate_found_not_applied" else "Rate unavailable for verification"])
     story.append(table(rows if len(rows) > 1 else rows + [["—", "", "No HS line to assess", "", ""]], [32, 20, 62, 42, 22]))
 
