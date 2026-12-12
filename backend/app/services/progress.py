@@ -29,6 +29,8 @@ def next_step(s: Shipment) -> tuple[str, str]:
     fields = (s.intake or {}).get("fields")
     if not s.documents and not (fields and all(fields.get(k) for k in REQUIRED)):
         return "details", "Complete the shipment details"
+    if s.documents and all(d.doc_type == "unknown" for d in s.documents):
+        return "documents", "Upload a readable export document"
     if _hs_open(s):
         return "hs", "Confirm the HS code"
     have = {d.doc_type for d in s.documents}

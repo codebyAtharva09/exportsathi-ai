@@ -352,6 +352,13 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
         findings += _supplier_quantity(by_type.get(SUPPLIER), item_out, group, gi)
     golden["items"] = golden_items
 
+    # no goods line shared by any two documents, and different buyers: most likely two shipments mixed up
+    lined = [d for d in docs if d.doc_type != SUPPLIER and d.fields.get("items")]
+    if len(lined) > 1 and any(f.code == "buyer_mismatch" for f in findings) and all(len(i["present_in"]) == 1 for i in golden_items):
+        findings.append(Finding("different_shipments", "critical", "documents",
+                                "These documents look like they belong to different shipments: the buyers differ and no goods line appears in more than one of them.",
+                                suggestion={"reason": "Remove the files that belong to another shipment before correcting anything."}))
+
 
 
     # -- arithmetic and sanity checks inside each document

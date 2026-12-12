@@ -33,6 +33,11 @@ def blockers(s: Shipment) -> list[str]:
     out = []
     if not s.documents:
         out.append("No documents have been uploaded")
+    else:
+        have = {d.doc_type for d in s.documents}
+        missing = [n for k, n in (("commercial_invoice", "commercial invoice"), ("packing_list", "packing list")) if k not in have]
+        if missing:  # FTP 2023 para 2.06: both are mandatory for every export
+            out.append(f"No readable {' or '.join(missing)} has been uploaded")
     n = sum(1 for d in s.discrepancies if d.status == "open" and d.severity == "critical")
     if n:
         out.append(f"{n} critical discrepanc{'y is' if n == 1 else 'ies are'} still open")

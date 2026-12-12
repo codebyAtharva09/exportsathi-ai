@@ -6,7 +6,7 @@ import hashlib
 import logging
 from pathlib import Path
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from ..core.config import get_settings
@@ -42,6 +42,9 @@ def process_file(db: Session, shipment: Shipment, filename: str, data: bytes, mi
     digest = hashlib.sha256(data).hexdigest()[:16]
     safe = "".join(ch if ch.isalnum() or ch in "._-" else "_" for ch in filename)[-120:]
     path = Path(s.storage_dir) / f"{shipment.id}_{digest}_{safe}"
+    if db.scalar(select(Document.id).where(Document.shipment_id == shipment.id, Document.stored_path == str(path))):
+        audit(db, shipment.id, "duplicate_skipped", filename=filename)  # the same bytes are already on this shipment
+        return []
     path.write_bytes(data)
 
     res = ingest(filename, data, s.ocr_enabled)
@@ -211,6 +214,9 @@ def readiness(s: Shipment, findings: list[Finding], plan: dict, docs: dict, on_f
         {"key": "details", "label": "Shipment details incomplete: " + ", ".join(missing_fields), "points": min(15, 3 * len(missing_fields)),
          "fix": "Answer the open questions"},
     ]
+    if s.documents and not docs:
+        factors.append({"key": "unreadable", "label": "No uploaded file was recognised as an export document", "points": 60,
+                        "fix": "Upload a readable export document"})
     factors = [x for x in factors if x["points"] > 0]
     score = max(0, 100 - sum(x["points"] for x in factors))
     completed = [c for c, ok in [
@@ -226,6 +232,14 @@ def readiness(s: Shipment, findings: list[Finding], plan: dict, docs: dict, on_f
             "blocking": [x.message for x in crit] + ([] if s.confirmed_hs else ["HS code not confirmed"]) + [f"Pending: {a.get('name')}" for a in actions],
             "completed_checks": completed, "pending_actions": [a.get("name") for a in actions], "completed_actions": sorted(done_actions),
             "registrations_on_file": sorted(on_file)}
+
+
+def _unreadable(shipment: Shipment) -> list[Finding]:
+    """A file that was not recognised takes part in no check; say so instead of silently passing it."""
+    return [Finding("unreadable_document", "warning", "documents",
+                    f"'{d.filename}' was not recognised as an export document, so nothing in it has been checked.",
+                    item_index=d.id, suggestion={"reason": "Upload a clearer copy, or set the document type in the Documents step."})
+            for d in shipment.documents if d.doc_type == "unknown"]
 
 
 def analyze(db: Session, shipment: Shipment) -> dict:
@@ -248,6 +262,7 @@ def analyze(db: Session, shipment: Shipment) -> dict:
                            "currency": (intake_f.get("fob_value") or {}).get("currency"), "port_loading": intake_f.get("port_loading"),
                            "port_discharge": intake_f.get("port_discharge"), "totals": {"amount": item.get("amount"), "qty": item.get("qty")},
                            "sources": {"all": "declared shipment details"}})
+    findings += _unreadable(shipment)
 
     first = next((i.get("description") for i in golden.get("items", []) if i.get("description")), None)
     if chosen and first and not shipment.hs_recommendation:  # a shipment that starts from documents gets suggestions too

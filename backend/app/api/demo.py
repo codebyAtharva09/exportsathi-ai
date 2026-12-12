@@ -3,10 +3,11 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core.db import get_db
-from ..models import Shipment
+from ..models import AuditLog, Shipment
 from ..services import pipeline
 
 router = APIRouter(prefix="/api/demo", tags=["demo"])
@@ -35,6 +36,12 @@ def sample_file(name: str):
     return FileResponse(p, filename=name)
 
 
+def _untouched(db: Session, sid: int) -> bool:
+    """True when nothing has happened to the shipment since it was loaded."""
+    loaded = ("document_processed", "shipment_analyzed")
+    return not db.scalar(select(AuditLog.id).where(AuditLog.shipment_id == sid, AuditLog.action.not_in(loaded)).limit(1))
+
+
 @router.post("/seed")
 def seed(set: str = "basmati", db: Session = Depends(get_db)):
     if set not in DEMO_SETS:
@@ -43,6 +50,12 @@ def seed(set: str = "basmati", db: Session = Depends(get_db)):
     missing = [n for n in names if not (SAMPLES / n).exists()]
     if missing:
         raise HTTPException(500, f"Sample files missing: {missing}. Run scripts/make_samples.py, make_samples_2.py and make_samples_3.py")
+    previous = db.scalars(select(Shipment).where(Shipment.reference.like(f"{ref}%")).order_by(Shipment.id.desc())).all()
+    if previous and _untouched(db, previous[0].id):  # loading a sample twice should not fill the list with copies
+        s = previous[0]
+        return {"shipment_id": s.id, "readiness": s.readiness_score, "analysis": s.analysis.get("counts")}
+    if previous:
+        ref = f"{ref}-{len(previous) + 1}"
     s = Shipment(reference=ref, title=title)
     db.add(s)
     db.flush()

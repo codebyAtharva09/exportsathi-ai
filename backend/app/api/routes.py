@@ -597,7 +597,10 @@ def quality():
     import json
 
     r = json.loads(p.read_text(encoding="utf-8"))
-    return {k: r[k] for k in ("date", "fields", "by_format", "by_field", "planted_errors", "false_alarms")} | \
+    first = p.with_name("holdout_first.json")  # the honest number: layouts the code had not seen, before any further fix
+    unseen = json.loads(first.read_text(encoding="utf-8"))["fields"] if first.exists() else None
+    return ({"first_run_on_unseen_layouts": f"{unseen['correct']} of {unseen['total']} fields ({unseen['accuracy_pct']}%)"} if unseen else {}) | \
+           {k: r[k] for k in ("date", "fields", "by_format", "by_field", "planted_errors", "false_alarms")} | \
            {"documents_checked": sum(len(st["docs"]) for st in r["sets"]), "sets": len(r["sets"]), "synthetic": True,
             "failures": r["failures"][:50], "note": "Synthetic documents written for this check; not a promise for real documents."}
 
