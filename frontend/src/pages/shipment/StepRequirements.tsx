@@ -40,7 +40,12 @@ export function buildRows(s: Shipment): Row[] {
     rows.push({ key: `d${i}`, group: "Destination", title: r.name, status: st, toggle: r.name, done: completed, reason: r.severity === "ok" ? "No action for this destination." : "Applies to this destination.",
       next: st === "Action needed" ? "Complete this before shipping" : "None", source: r.source });
   });
-  c.documents.forEach((d, i) => rows.push({ key: `x${i}`, group: "Documents", title: d.name, status: "Action needed", reason: d.note ?? d.scope, next: "Prepare this document", source: d.scope }));
+  const uploaded: Record<string, string> = { "Commercial Invoice": "commercial_invoice", "Packing List": "packing_list" };
+  c.documents.forEach((d, i) => {
+    const have = !!uploaded[d.name] && s.documents.some((x) => x.doc_type === uploaded[d.name]);
+    rows.push({ key: `x${i}`, group: "Documents", title: d.name, status: have ? "Done" : "Action needed", reason: (have ? "Uploaded and checked in step 5. " : "") + (d.note ?? d.scope),
+      next: have ? "None" : "Prepare this document", source: d.scope });
+  });
   inc?.lines.forEach((l, li) => l.schemes.forEach((sc, si) => {
     const st: Status = sc.status === "estimated" ? "Done" : sc.status === "needs_input" ? "Action needed" : "Not verified";
     rows.push({ key: `i${li}-${si}`, group: "Incentives", title: `${sc.scheme}, ${l.description || l.hs_code}`, status: st,

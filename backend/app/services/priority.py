@@ -36,5 +36,5 @@ def priority(s: Shipment) -> dict:
     if st == "approved" and score == 0:
         level = "done"
     else:
-        level = "high" if score >= 50 else "medium" if score >= 20 else "low"
+        level = "high" if score >= 40 else "medium" if score >= 20 else "low"
     return {"score": score, "level": level, "reasons": [r for _, r in sorted(reasons, reverse=True)]}

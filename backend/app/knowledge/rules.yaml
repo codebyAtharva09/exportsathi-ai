@@ -5,14 +5,14 @@ version: "2026.12.12"
 # and adds `verified: true` plus `effective_date`. The UI shows unverified items as such; nothing is presented as confirmed law.
 
 common_documents:
-  - {name: Commercial Invoice, note: "Seller to buyer; states value, Incoterm, currency"}
-  - {name: Packing List, note: "Weights, packages, marks and numbers"}
-  - {name: Shipping Bill, note: "Filed on ICEGATE by the exporter or CHA"}
-  - {name: Bill of Lading / Air Waybill, note: "Issued by carrier or forwarder"}
+  - {name: Commercial Invoice, note: "Mandatory for every export (FTP 2023, para 2.06, p.5): commercial invoice cum packing list. Seller to buyer; states value, Incoterm, currency"}
+  - {name: Packing List, note: "Mandatory (FTP 2023, para 2.06, p.5); may be combined with the invoice. Weights, packages, marks and numbers"}
+  - {name: Shipping Bill, note: "Mandatory (FTP 2023, para 2.06, p.5). Filed on ICEGATE by the exporter or CHA"}
+  - {name: Bill of Lading / Air Waybill, note: "Mandatory (FTP 2023, para 2.06, p.5): bill of lading, airway bill, lorry, railway or postal receipt. Issued by carrier or forwarder"}
   - {name: Certificate of Origin, note: "Preferential under an FTA where available"}
 
 common_registrations:
-  - {name: "Importer-Exporter Code (IEC)", source: "DGFT: FTP 2023 / Handbook of Procedures (IEC provisions)", severity: info}
+  - {name: "Importer-Exporter Code (IEC)", source: "FTP 2023, Chapter 2, para 2.05, p.5: IEC is mandatory for any export or import", severity: info, verified: true, effective_date: "2023-04-01"}
   - {name: "AD code registered at port", source: "ICEGATE / CBIC", severity: info}
   - {name: "GST LUT for zero-rated export", source: "CGST Act and Rules (LUT for zero-rated exports)", severity: info}
 
