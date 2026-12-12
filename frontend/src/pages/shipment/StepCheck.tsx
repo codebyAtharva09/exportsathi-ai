@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, DOC_LABEL, DOC_SHORT, num } from "../../api";
 import type { Discrepancy, Shipment } from "../../api";
 import { Badge, Cites, Heading, Icon, Panel, Spinner } from "../../ui";
@@ -61,6 +61,22 @@ export function StepCheck({ s, reload, onToast, setErr }: { s: Shipment; reload:
   const docName = (id: number) => DOC_SHORT[s.documents.find((d) => d.id === id)?.doc_type ?? ""] ?? `document ${id}`;
   const [editing, setEditing] = useState<number | null>(null);
   const [editVal, setEditVal] = useState("");
+  // Flash a card once when it moves from open to resolved/ignored.
+  const prevSt = useRef<Map<number, boolean> | null>(null);
+  const [flash, setFlash] = useState<Record<number, string>>({});
+  useEffect(() => {
+    const now = new Map(s.discrepancies.map((d) => [d.id, isOpen(d)] as const));
+    const prev = prevSt.current;
+    if (prev) setFlash((f) => {
+      const n = { ...f };
+      for (const d of s.discrepancies) {
+        if (prev.get(d.id) && !isOpen(d)) n[d.id] = d.status === "resolved" ? "flash-ok" : "flash-grey";
+        else if (isOpen(d)) delete n[d.id];
+      }
+      return n;
+    });
+    prevSt.current = now;
+  }, [s.discrepancies]);
   const act = async (d: Discrepancy, action: "apply" | "ignore" | "reopen" | "review" | "edit", value?: string) => {
     setBusy(d.id);
     try {
@@ -115,7 +131,7 @@ export function StepCheck({ s, reload, onToast, setErr }: { s: Shipment; reload:
             const vals = Object.entries(d.values ?? {}).filter(([k]) => k !== "replaced_by");
             const repl = replacements(d);
             return (
-              <Panel key={d.id} className={`disc ${d.severity} ${!isOpen(d) ? "resolved" : ""}`}>
+              <Panel key={d.id} className={`disc ${d.severity} ${!isOpen(d) ? "resolved" : ""} ${flash[d.id] ?? ""}`}>
                 <div className="bar" />
                 <div className="body">
                   <div className="row" style={{ gap: 8, marginBottom: 4 }}>

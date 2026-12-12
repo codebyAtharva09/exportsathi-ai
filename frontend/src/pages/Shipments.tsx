@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import type { ShipmentSummary } from "../api";
 import { go } from "../App";
-import { Badge, Heading, Icon, Panel, Spinner } from "../ui";
+import { Badge, Heading, Icon, Panel, Skeleton } from "../ui";
 import { stakeText } from "../text";
 import { approvalOf, currentStep, nextAction, stepLabel } from "./shipment/steps";
 
@@ -55,7 +55,7 @@ export default function Shipments() {
           </select>
         </div>
         <Heading title={`${shown.length} shipment${shown.length === 1 ? "" : "s"}`} />
-        {!rows ? <div className="empty"><Spinner dark /> Loading shipments…</div> : shown.length === 0 ? (
+        {!rows ? <Skeleton label="Loading shipments…" rows={5} /> : shown.length === 0 ? (
           <div className="empty">{all.length === 0 && <ContainerIcon size={72} className="empty-art" />}{all.length === 0 ? "No shipments yet. Choose New shipment to start one." : "No shipment matches this search and tab. Clear the search or choose All."}</div>
         ) : (
           <div style={{ overflowX: "auto" }}>

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, fmtDate } from "../api";
 import type { Passport, RadarEvent, ShipmentSummary } from "../api";
 import { go } from "../App";
-import { Badge, Heading, Icon, Panel, Spinner } from "../ui";
+import { Badge, Heading, Icon, Panel, Spinner, Skeleton } from "../ui";
 import { describeActivity, fmtDateTime, prettyDates, stakeText } from "../text";
 import { PortScene } from "../illustrations";
 import { approvalOf, nextAction, stepLabel, currentStep } from "./shipment/steps";
@@ -60,7 +60,7 @@ export default function Dashboard() {
         <PortScene className="hero-art" />
       </div>
 
-      {!rows ? <div className="empty"><Spinner dark /> Loading shipments…</div> : list.length === 0 ? (
+      {!rows ? <Skeleton label="Loading shipments…" rows={5} /> : list.length === 0 ? (
         <Panel className="panel-body">
           <p style={{ margin: "0 0 12px", maxWidth: 640 }}>ExportSathi reads your export documents, finds where they disagree, works out the policy, registration and document requirements for the product and destination, and prepares approved data for filing.</p>
           <div className="row" style={{ flexWrap: "wrap" }}>
@@ -97,7 +97,7 @@ export default function Dashboard() {
             <Panel>
               <Heading title="Regulatory updates" right={<a href="#/radar" className="faint">All updates</a>} />
               <ul className="lines">
-                {!events && <li className="faint">Loading…</li>}
+                {!events && <li><Skeleton label="Loading…" rows={2} /></li>}
                 {events && updates.length === 0 && <li className="faint">No changes recorded in the loaded official documents.</li>}
                 {updates.map((ev) => (
                   <li key={ev.id}>
@@ -112,7 +112,7 @@ export default function Dashboard() {
           <Panel>
             <Heading title="Recent activity" />
             <ul className="lines">
-              {!act && <li className="faint">Loading…</li>}
+              {!act && <li><Skeleton label="Loading…" rows={2} /></li>}
               {act && act.length === 0 && <li className="faint">No activity yet.</li>}
               {act && describeActivity(act).slice(0, 10).map((a) => (
                 <li key={a.key}>{a.text}{a.reference && <> · <a className="mono" href={`#/shipments/${a.shipment_id}`}>{a.reference}</a></>}<div className="meta">{fmtDateTime(a.at)}</div></li>

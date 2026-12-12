@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { prettyDates } from "../text";
-import { Heading, Panel, Spinner } from "../ui";
+import { Heading, Panel, Skeleton } from "../ui";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
@@ -45,7 +45,7 @@ export default function Quality() {
         <div className="actions"><a className="btn" href="#/sources">Back to official sources</a></div></div>
       <div className="warnbox">The test documents are synthetic, made up for this check. Results on real exporter documents will differ, so treat these figures as a guide and not as a guarantee.</div>
       {err && <div className="error" role="alert">{err}</div>}
-      {!q && !err && <div className="empty"><Spinner dark /> Loading results…</div>}
+      {!q && !err && <Skeleton label="Loading results…" rows={4} />}
       {q && facts.length > 0 && (
         <Panel><Heading title="Summary" /><dl className="kv panel-body">{facts.map(([k, v]) => <div key={k} style={{ display: "contents" }}><dt>{label(k)}</dt><dd>{show(v)}</dd></div>)}</dl></Panel>
       )}

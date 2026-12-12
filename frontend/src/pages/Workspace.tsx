@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, num } from "../api";
 import type { Shipment, StepKey } from "../api";
 import { go } from "../App";
-import { Badge, Gauge, Panel, Spinner } from "../ui";
+import { Badge, Gauge, Panel, Skeleton } from "../ui";
 import { readinessWord, stakeText } from "../text";
 import { Documents } from "./shipment/Documents";
 import { Audit } from "./shipment/Audit";
@@ -32,9 +32,31 @@ export default function Workspace({ id }: { id: number }) {
   }).catch((e) => setErr(`Could not load this shipment: ${e.message}. Check the server is running, then reload the page.`)), [id]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(""), 4200); return () => clearTimeout(t); } }, [toast]);
+  // Keep the toast mounted briefly so it can fade out.
+  const [shownToast, setShownToast] = useState("");
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (toast) { setShownToast(toast); setLeaving(false); return; }
+    setLeaving(true);
+    const t = setTimeout(() => { setShownToast(""); setLeaving(false); }, 260);
+    return () => clearTimeout(t);
+  }, [toast]);
+  // Remember which steps just turned done so their check mark can pop once.
+  const prevDone = useRef<{ id: number; keys: Set<string> } | null>(null);
+  const [popped, setPopped] = useState<string[]>([]);
+  useEffect(() => {
+    if (!s) return;
+    const keys = new Set(STEPS.filter((x) => stepDone(s, x.key)).map((x) => x.key as string));
+    const prev = prevDone.current;
+    if (prev && prev.id === s.id) {
+      const fresh = [...keys].filter((k) => !prev.keys.has(k));
+      setPopped((p) => [...p.filter((k) => keys.has(k)), ...fresh]);
+    } else setPopped([]);
+    prevDone.current = { id: s.id, keys };
+  }, [s]);
 
   if (err && !s) return <div className="error" role="alert">{err}</div>;
-  if (!s) return <div className="empty"><Spinner dark /> Loading shipment…</div>;
+  if (!s) return <Skeleton label="Loading shipment…" rows={6} />;
 
   const serverStep = currentStep(s);
   const step: StepKey = pick ?? serverStep;
@@ -96,7 +118,7 @@ export default function Workspace({ id }: { id: number }) {
       <div className="ws-layout">
         <div className="ws-main">
           <nav aria-label="Shipment steps">
-            <ol className="steps">
+            <ol className="steps" style={{ "--i": Math.max(0, idx), "--on": history ? 0 : 1 } as React.CSSProperties}>
               {STEPS.map((x, i) => {
                 const done = stepDone(s, x.key), cur = !history && x.key === step;
                 const pend = (s.analysis?.readiness_detail?.pending_actions ?? []).length;
@@ -105,7 +127,7 @@ export default function Workspace({ id }: { id: number }) {
                 return (
                   <li key={x.key} className={`${cur ? "cur" : ""} ${done ? "done" : ""}`}>
                     <button onClick={() => goStep(x.key)} aria-current={cur ? "step" : undefined}>
-                      <span className="n">{done ? "✓" : i + 1}</span>
+                      <span className={`n${popped.includes(x.key) ? " pop" : ""}`}>{done ? "✓" : i + 1}</span>
                       <span className="t"><b>{x.label}</b><span>{word}</span></span>
                     </button>
                   </li>
@@ -158,7 +180,7 @@ export default function Workspace({ id }: { id: number }) {
           </Panel>
         </aside>
       </div>
-      {toast && <div className="toast" role="status">{toast}</div>}
+      {shownToast && <div className={`toast${leaving ? " out" : ""}`} role="status">{shownToast}</div>}
     </>
   );
 }

@@ -41,6 +41,17 @@ export function Documents({ s, reload, onToast }: { s: Shipment; reload: () => v
   const [upErr, setUpErr] = useState("");
   const [sel, setSel] = useState<number | null>(s.documents[0]?.id ?? null);
   const input = useRef<HTMLInputElement>(null);
+  // Newly added documents appear one after another.
+  const seenDocs = useRef<Set<number> | null>(null);
+  const [fresh, setFresh] = useState<Record<number, number>>({});
+  useEffect(() => {
+    const seen = seenDocs.current;
+    if (seen) {
+      const added = s.documents.filter((d) => !seen.has(d.id));
+      if (added.length) setFresh((f) => { const n = { ...f }; added.forEach((d, i) => { n[d.id] = i; }); return n; });
+    }
+    seenDocs.current = new Set(s.documents.map((d) => d.id));
+  }, [s.documents]);
 
   const upload = async (files: File[]) => {
     if (!files.length) return;
@@ -70,7 +81,7 @@ export function Documents({ s, reload, onToast }: { s: Shipment; reload: () => v
         {s.documents.length === 0 && <SampleHint />}
         <DocStandards />
         {s.documents.map((d) => (
-          <Panel key={d.id} className={`doc-card ${sel === d.id ? "selected" : ""}`}>
+          <Panel key={d.id} className={`doc-card ${sel === d.id ? "selected" : ""}${fresh[d.id] !== undefined ? " doc-new" : ""}`} style={fresh[d.id] !== undefined ? ({ "--di": fresh[d.id] } as React.CSSProperties) : undefined}>
             <div className="row" onClick={() => setSel(d.id)}>
               <span className={`fmt ${d.source_format}`}>{d.source_format === "excel" ? "XLS" : d.source_format === "email" ? "EML" : d.source_format === "image" ? "IMG" : d.source_format === "word" ? "DOC" : d.source_format.toUpperCase()}</span>
               <div style={{ minWidth: 0, flex: 1 }}>

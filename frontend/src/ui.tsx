@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 export const Icon = ({ name, size = 18 }: { name: string; size?: number }) => {
   const p: Record<string, ReactNode> = {
@@ -32,7 +33,7 @@ export const Icon = ({ name, size = 18 }: { name: string; size?: number }) => {
 
 export const Badge = ({ children, tone = "neutral" }: { children: ReactNode; tone?: string }) => <span className={`badge badge-${tone}`}>{children}</span>;
 
-export const Panel = ({ children, className = "" }: { children: ReactNode; className?: string }) => <section className={`panel ${className}`}>{children}</section>;
+export const Panel = ({ children, className = "", style }: { children: ReactNode; className?: string; style?: CSSProperties }) => <section className={`panel ${className}`} style={style}>{children}</section>;
 
 export const Heading = ({ title, sub, right }: { title: string; sub?: ReactNode; right?: ReactNode }) => (
   <div className="panel-heading">
@@ -50,16 +51,49 @@ export const Kpi = ({ label, value, hint, icon }: { label: string; value: ReactN
   </Panel>
 );
 
+const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** Smoothly counts from the previous value to the new one. Shows the first value immediately. */
+export function useCountUp(target: number, ms = 600) {
+  const [shown, setShown] = useState(target);
+  const cur = useRef(target);
+  useEffect(() => {
+    const from = cur.current;
+    if (from === target) return;
+    if (reducedMotion()) { cur.current = target; setShown(target); return; }
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - p, 3);
+      cur.current = from + (target - from) * e;
+      setShown(cur.current);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return shown;
+}
+
+/** Light shimmer placeholder. Appears only if loading lasts longer than ~300 ms; the label stays for screen readers. */
+export const Skeleton = ({ label, rows = 4 }: { label: string; rows?: number }) => (
+  <div className="skel" role="status">
+    <span className="sr">{label}</span>
+    {Array.from({ length: rows }, (_, i) => <div key={i} className="skel-row" aria-hidden="true" style={{ width: `${100 - (i % 3) * 12}%` }} />)}
+  </div>
+);
+
 /** Circular readiness gauge (0–100). */
 export function Gauge({ value, size = 84 }: { value: number; size?: number }) {
   const r = size / 2 - 7, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, value));
+  const shown = useCountUp(v);
   const color = v >= 80 ? "var(--green)" : v >= 50 ? "var(--amber)" : "var(--red)";
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`Readiness ${v}`}>
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--line-2)" strokeWidth="8" />
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth="8" strokeLinecap="round"
-        strokeDasharray={`${(c * v) / 100} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} style={{ transition: "stroke-dasharray .6s" }} />
-      <text x="50%" y="52%" textAnchor="middle" dominantBaseline="middle" fontSize={size / 4} fontWeight="750" fill="var(--navy)">{Math.round(v)}</text>
+        strokeDasharray={`${c} ${c}`} strokeDashoffset={c * (1 - v / 100)} transform={`rotate(-90 ${size / 2} ${size / 2})`} className="gauge-ring" />
+      <text x="50%" y="52%" textAnchor="middle" dominantBaseline="middle" fontSize={size / 4} fontWeight="750" fill="var(--navy)">{Math.round(shown)}</text>
     </svg>
   );
 }
