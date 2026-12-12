@@ -1,59 +1,73 @@
-# LogiSEAL · Finale demo script (about 6 minutes)
+# LogiSEAL · Finale demo script (about 3 minutes)
 
-Open http://localhost:8000 (or the deployed URL) before the judges arrive. Have `backend/sample_docs` open in a file window.
+Start the app (`Start_LogiSEAL.bat` or `docker compose up`) and open http://localhost:8000 before the judges arrive.
+Browser zoom 110–125%, notifications off. Fresh sample if needed: **Overview → Load sample shipment**.
 
-## 0:00 · The problem (30 s, Dashboard)
-"An MSME exporter types the same shipment into a PO, an invoice, a packing list and shipping instructions.
-One wrong number means a port hold, demurrage or a rejected incentive claim. LogiSEAL reads all of them,
-catches every mismatch and fixes it before anything reaches ICEGATE."
+Every number below comes from the bundled sample documents, which the team made. The rules and rates are
+official government data; the shipments are invented.
 
-## 0:30 · Upload real documents in four formats (60 s)
-1. **Shipments → Create shipment** "Basmati rice to Dubai".
-2. Drag in all four files from `sample_docs`: `01_Purchase_Order.pdf`, `02_Commercial_Invoice.pdf`,
-   `03_Packing_List.xlsx`, `04_Shipping_Instructions.eml`.
-3. Point at the document cards: each one auto-classified (PO, Invoice, Packing List, Shipping Instructions),
-   formats PDF / Excel / Email, confidence bars. Click the invoice: IEC, GSTIN, ports, Incoterm, line items extracted.
-   Click **Show text read from the file** to prove it is real extraction.
+## 0:00 · The problem (20 s)
+"An exporter types the same shipment into an order, an invoice, a packing list and shipping instructions.
+When they disagree, the mistake is usually found late, by the customs broker, the bank or the buyer, and has to be
+corrected under time pressure. LogiSEAL checks the documents against each other before anything is filed."
 
-## 1:30 · Cross-check matrix (60 s, the wow moment)
-Open **Cross-check matrix**. "Every field of every document side by side. Red is wrong."
-- Incoterm: invoice says **CIF**, PO and shipping instructions say **FOB**.
-- 1121 Sella price: invoice **1.35**, PO **1.25**.
-- Pusa Steam quantity: invoice **10,500**, PO and packing list **10,000**.
-- Weights and cartons on the invoice disagree with the packing list.
+## 0:20 · Shipments list (10 s)
+The basmati shipment is at the top, with its reason: the HS code on the documents was removed from the tariff.
 
-## 2:30 · Explainable fixes (60 s)
-Open **Issues & fixes**. Read one aloud: "Suggested value 1.25 · Purchase Order is the source of truth for price".
-Another: "FOB · agreed by 2 of 3 documents". Click **Apply fix** on one, show readiness rise.
-Then **Fix all with AI suggestions**: toast shows "Applied 11 fixes · readiness 5 → 85 · verified".
-"Rules decide, the AI explains. Every fix names its evidence; nothing is a black box."
+## 0:30 · Documents (20 s)
+Four files in four formats: `01_Purchase_Order.pdf`, `02_Commercial_Invoice.pdf`, `03_Packing_List.xlsx`,
+`04_Shipping_Instructions.eml`. Each is recognised with its UN document code (220 order, 380 invoice), and every value
+shows its confidence and the page it came from.
 
-## 3:30 · Compliance and money (45 s)
-Open **Compliance & incentives**: basmati needs APEDA RCMC and contract registration (RCAC), India–UAE CEPA
-certificate of origin, and **₹27,216** of RoDTEP + Drawback surfaced on this one shipment.
+## 0:50 · HS code (20 s)
+All three documents carry 10063020. DGFT removed that code on 1 May 2025; the government page is linked. LogiSEAL
+does not choose the new code. It shows the two current basmati codes and the person confirms one (10063012).
 
-## 4:15 · Approve, generate and hand off (60 s)
-Open **Generate & file**: the PDFs are stamped DRAFT until a named person approves the data. Click **Approve data**
-(it is refused while critical issues are open), then download the Commercial Invoice again: version 2, header
-"Data approved by ...", no watermark (show FOB, 1.25, 10,000). Change any value and the approval shows as superseded.
-Open `/api/v1/shipments/EXP-DEMO-BASMATI` and the `/workbook` link: the same verified data as structured JSON and
-as an Excel workbook, ready for any export or filing system.
+## 1:10 · Check and correct (40 s)
+- Incoterm: order and shipping instructions say **FOB**, the invoice says **CIF**. Suggests FOB because 2 of 3
+  documents agree, and says so.
+- Total: the invoice is **USD 2,550** higher than the agreed order. The mistakes panel shows how: 2,000 + 550.
+- 13 differences trace back to 5 mistakes. Correct those and the rest follow.
+- The person can apply, type another value, send for review, or ignore (a critical difference needs a reason).
+  Original files are never changed; every correction is logged.
 
-## 5:15 · It is not one template (30 s)
-Dashboard → **Demo: T-shirts → UK (scanned PL)**: a buyer's Excel PO, a grid-style invoice, a **scanned** packing
-list read by OCR, and an email. It catches GBP vs USD, 2,500 vs 2,400 pieces, a 6-digit HS code and 410 vs 400 cartons.
+Click **Apply all suggested corrections**.
 
-## 5:45 · Close (15 s)
-"Deploy-ready today: one Docker image, PostgreSQL, API docs at /docs, 9 automated tests, offline OCR and rules,
-optional free LLM. LogiSEAL makes sure every shipment you file is the right shipment."
+## 1:50 · Approve (25 s)
+Readiness goes from **18 to 90**. The last 10 points are two APEDA registrations still to do. This is a preparation
+score, not customs clearance. Type a name and role, click **Approve**: the data is sealed and the name goes on every
+final document. Change one number and the seal breaks.
+
+Downloads: invoice, packing list, Shipping Bill draft, Excel workbook, JSON (`logiseal.shipment/v1`).
+
+## 2:15 · The bank check (35 s)
+Load the sample **Basmati rice · Nhava Sheva → Jebel Ali (paid by letter of credit)**. Open **Check and correct →
+Bank check**.
+
+"Here the documents agree with each other, and the bank could still refuse them." Against the letter of credit
+(SWIFT MT700, checked with UCP 600) it finds 5 problems, for example:
+- the credit still names the removed HS code: correcting the invoice would be wrong, so it asks for a credit amendment;
+- planned sailing 24-12-2026, after the latest shipment date of 20-12-2026: amendment needed before shipping;
+- the credit number is missing on the invoice and packing list: correct the documents.
+
+"The bank decides. This tells the exporter what to fix, and whether the fix is theirs or the buyer's, before shipping."
+
+## 2:50 · Close (10 s)
+"LogiSEAL does not file and does not replace the forwarding system or the customs broker. It makes sure the data
+handed to them is consistent, explained and approved by a person."
 
 ---
 ### If a judge asks…
-- **"Does it work on my document?"** Upload it. Text PDFs, Excel, scans and emails all go through the same pipeline;
-  anything not found shows as a missing field to fill, never a guess.
-- **"Where is the AI?"** Document understanding (classification, layout reading, OCR, item alignment) plus optional
-  LLM gap-filling; decisions use transparent rules so every fix is auditable.
-- **"How does it reach our system?"** A neutral REST API (`/api/v1`): send documents, read the versioned JSON
-  (`logiseal.shipment/v1`) or the workbook, or embed the workspace. See `docs/API_INTEGRATION.md`. No vendor adapter is built yet.
-- **"Incentive numbers?"** Indicative rates from our master, clearly labelled; production reads the current
-  RoDTEP Appendix 4R and Drawback schedule.
+- **"Does it work on my document?"** Upload it. Text PDFs, Excel, Word, scans and `.eml` e-mails go through the same
+  pipeline; anything not found shows as a missing field, never a guess. Not supported: handwriting, `.msg`, `.doc`.
+  It has not yet been tested on real company documents; that is the first step of a pilot.
+- **"Where is the AI?"** Reading documents (classification, layout, OCR, item alignment). The decisions are written
+  rules, so every suggestion states its basis. No paid language model is needed.
+- **"How does it reach XportPRO?"** Through a neutral REST API (`/api/v1`), JSON (`logiseal.shipment/v1`), the Excel
+  workbook or an embedded view. The XportPRO screens in the app are our own replica. No adapter for the real product
+  is built; it would be built with Softlink's data model. See `docs/API_INTEGRATION.md`.
+- **"Incentive numbers?"** RoDTEP only: 0.9% of FOB for this rice, ₹27,216 at an indicative ₹84 per USD, for a
+  Domestic Tariff Area exporter. Duty drawback and RoSCTL are shown without amounts, and India–UAE CEPA origin rules
+  are marked unverified. See `docs/REGULATORY_AUDIT.md`.
+- **"How accurate is it?"** On 3 unseen synthetic sets: 217 of 219 fields, 4 of 4 planted errors, 1 false alarm.
+  Fault injection (`backend/eval/INJECT.md`) measures the checks one planted error at a time. None of this is real data.

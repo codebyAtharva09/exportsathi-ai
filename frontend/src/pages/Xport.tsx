@@ -25,7 +25,7 @@ export function XportRegister() {
   return (
     <>
       <div className="page-head">
-        <div><h1>XportPRO workspace</h1><p>One job from inquiry to payment. LogiSEAL reads and checks the documents; approved data fills the job.</p></div>
+        <div><h1>XportPRO workspace (replica)</h1><p>One job from inquiry to payment. LogiSEAL reads and checks the documents; approved data fills the job.</p></div>
         <div className="actions"><button className="btn primary" onClick={() => go("/new")}><Icon name="plus" />New inquiry or inward PO</button></div>
       </div>
       <Replica />
