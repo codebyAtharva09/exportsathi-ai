@@ -81,7 +81,7 @@ export function StepHs({ s, onChange, onToast }: { s: Shipment; onChange: (x: Sh
       {notice}
       {perLine}
       <Panel>
-        <Heading title="HS code" sub={s.confirmed_hs ? "Confirmed by you" : "Not confirmed yet"}
+        <Heading title="HS code" sub={s.confirmed_hs ? (unconfirmed.size ? "Confirmed for some lines; see the table above" : "Confirmed by you") : "Not confirmed yet"}
           right={s.confirmed_hs ? <span key={s.confirmed_hs} className="pop-in"><Badge tone="ok">{s.confirmed_hs} confirmed</Badge></span> : <Badge tone="warning">not confirmed</Badge>} />
         <div className="panel-body stack">
           {s.hs_recommendation?.question && !s.confirmed_hs && <div className="warnbox" style={{ margin: 0 }}>{s.hs_recommendation.question}</div>}

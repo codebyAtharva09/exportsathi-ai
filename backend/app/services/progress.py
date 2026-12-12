@@ -13,6 +13,8 @@ def product(s: Shipment) -> str:
 
 
 def _hs_open(s: Shipment) -> bool:
+    if any(d.code == "hs_line_unconfirmed" and d.status == "open" for d in s.discrepancies):
+        return True
     if s.confirmed_hs:
         return False
     items = (s.golden_record or {}).get("items") or []
@@ -32,7 +34,7 @@ def next_step(s: Shipment) -> tuple[str, str]:
     if s.documents and all(d.doc_type == "unknown" for d in s.documents):
         return "documents", "Upload a readable export document"
     if _hs_open(s):
-        return "hs", "Confirm the HS code"
+        return "hs", ("Confirm the HS code for each goods line" if s.confirmed_hs else "Confirm the HS code")
     have = {d.doc_type for d in s.documents}
     missing = [LABELS[k] for k in LABELS if k not in have]
     if missing:
