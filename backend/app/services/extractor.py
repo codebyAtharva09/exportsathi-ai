@@ -46,12 +46,23 @@ _NUM = r"[-+]?\d[\d,]*(?:\.\d+)?"
 CURRENCIES = ["USD", "EUR", "GBP", "AED", "INR", "JPY", "AUD", "SGD", "CNY", "SAR", "CAD"]
 INCOTERMS = ["EXW", "FCA", "FAS", "FOB", "CFR", "CIF", "CPT", "CIP", "DAP", "DPU", "DDP", "C&F", "CNF"]
 COUNTRIES = {
-    "uae": "UAE", "united arab emirates": "UAE", "dubai": "UAE", "abu dhabi": "UAE", "jebel ali": "UAE",
-    "usa": "USA", "united states": "USA", "u.s.a": "USA", "new york": "USA", "los angeles": "USA",
-    "united kingdom": "UK", "uk": "UK", "london": "UK", "felixstowe": "UK",
-    "germany": "Germany", "hamburg": "Germany", "netherlands": "Netherlands", "rotterdam": "Netherlands",
-    "australia": "Australia", "sydney": "Australia", "melbourne": "Australia", "saudi arabia": "Saudi Arabia",
-    "singapore": "Singapore", "bangladesh": "Bangladesh", "japan": "Japan", "france": "France", "india": "India",
+    "uae": "UAE", "united arab emirates": "UAE", "dubai": "UAE", "abu dhabi": "UAE", "jebel ali": "UAE", "sharjah": "UAE",
+    "usa": "USA", "united states": "USA", "u.s.a": "USA", "america": "USA", "new york": "USA", "los angeles": "USA", "houston": "USA", "chicago": "USA",
+    "united kingdom": "UK", "uk": "UK", "england": "UK", "london": "UK", "felixstowe": "UK", "southampton": "UK",
+    "germany": "Germany", "hamburg": "Germany", "netherlands": "Netherlands", "holland": "Netherlands", "rotterdam": "Netherlands",
+    "australia": "Australia", "sydney": "Australia", "melbourne": "Australia", "saudi arabia": "Saudi Arabia", "jeddah": "Saudi Arabia", "dammam": "Saudi Arabia",
+    "riyadh": "Saudi Arabia", "italy": "Italy", "genoa": "Italy", "spain": "Spain", "valencia": "Spain", "belgium": "Belgium", "antwerp": "Belgium",
+    "france": "France", "le havre": "France", "kenya": "Kenya", "mombasa": "Kenya", "nairobi": "Kenya", "tanzania": "Tanzania", "dar es salaam": "Tanzania",
+    "south africa": "South Africa", "durban": "South Africa", "nigeria": "Nigeria", "lagos": "Nigeria", "egypt": "Egypt", "alexandria": "Egypt",
+    "vietnam": "Vietnam", "haiphong": "Vietnam", "south korea": "South Korea", "busan": "South Korea", "hong kong": "Hong Kong", "shanghai": "China",
+    "shenzhen": "China", "brazil": "Brazil", "santos": "Brazil", "new zealand": "New Zealand", "auckland": "New Zealand", "sri lanka": "Sri Lanka",
+    "colombo": "Sri Lanka", "doha": "Qatar", "muscat": "Oman", "toronto": "Canada", "vancouver": "Canada", "istanbul": "Turkey", "mexico": "Mexico",
+    "singapore": "Singapore", "bangladesh": "Bangladesh", "japan": "Japan", "tokyo": "Japan", "india": "India",
+    **{c.lower(): c for c in ["Austria", "Bahrain", "Bhutan", "Bulgaria", "Cambodia", "Canada", "Chile", "China", "Colombia", "Croatia", "Cyprus", "Czechia",
+                              "Denmark", "Estonia", "Ethiopia", "Finland", "Ghana", "Greece", "Hungary", "Iceland", "Indonesia", "Iraq", "Ireland", "Israel",
+                              "Jordan", "Kuwait", "Latvia", "Lithuania", "Luxembourg", "Malaysia", "Maldives", "Malta", "Mauritius", "Morocco", "Mozambique",
+                              "Myanmar", "Nepal", "Norway", "Oman", "Peru", "Philippines", "Poland", "Portugal", "Qatar", "Romania", "Russia", "Serbia",
+                              "Slovakia", "Slovenia", "Sweden", "Switzerland", "Taiwan", "Thailand", "Turkey", "Uganda", "Ukraine", "Uzbekistan", "Zambia"]},
 }
 
 

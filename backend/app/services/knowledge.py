@@ -9,6 +9,9 @@ from pathlib import Path
 import yaml
 from rapidfuzz import fuzz, process
 
+from . import tariff
+
+MIN_MATCH = 45  # below this the app says "no confident match" instead of showing an unrelated code
 KDIR = Path(__file__).resolve().parents[1] / "knowledge"
 RATE_NOTE = ("A benefit is calculated only when the rate is found on the cited page of the official schedule AND the tariff line "
              "and the scheme are confirmed in force on the shipment date by an official document in the source set. "
@@ -36,7 +39,21 @@ def hs_lookup(code: str | None) -> dict | None:
     if not code:
         return None
     m = hs_master()
-    return m.get(code) or next((r for k, r in m.items() if k.startswith(code[:6])), None)
+    if code in m:
+        return m[code]
+    line = tariff.get(code)
+    if line:
+        return _from_tariff(line)
+    # Only an incomplete code may fall back to a line that starts with it; a full but unknown code is unknown.
+    return next((r for k, r in m.items() if k.startswith(code[:6])), None) if len(code) < 8 else None
+
+
+def _from_tariff(line: dict) -> dict:
+    """A tariff line outside the curated master. Its export policy has not been reviewed, and says so."""
+    desc = f"{line['description']} ({line['heading']})" if line["heading"] and line["description"].lower() != line["heading"].lower() else line["description"]
+    return {"hs_code": line["hs_code"], "description": desc, "chapter": line["hs_code"][:2], "policy": "Not reviewed",
+            "policy_note": "Export policy for this line has not been reviewed here; check ITC(HS) Schedule 2 before shipping.",
+            "policy_verified": "no", "epc": "", "line_status": line["status"], "keywords": ""}
 
 
 @lru_cache
@@ -60,10 +77,15 @@ def hs_search(query: str, limit: int = 5) -> list[dict]:
     counts less than a distinguishing one (e.g. 'basmati'). Generic-only matches therefore stay below the
     confidence needed to skip the clarifying question.
     """
-    q = query.lower().strip()
+    q = re.sub(r"\([^)]*\)", " ", query.lower()).strip() or query.lower().strip()  # "(1121 golden sella)" is variety, not the product
+    thing = tariff.words(q)
     if q.replace(".", "").isdigit():
         code = q.replace(".", "")
-        return [dict(r, score=100) for k, r in hs_master().items() if k.startswith(code)][:limit]
+        found = {k: r for k, r in hs_master().items() if k.startswith(code)}
+        for k, ln in tariff.lines().items():
+            if k.startswith(code) and k not in found and ln["status"] == "current":
+                found[k] = _from_tariff(ln)
+        return [dict(r, score=100) for r in found.values()][:limit]
     choices = {k: f"{r['description']} {r['keywords'].replace(';', ' ')}" for k, r in hs_master().items()}
     ranked = process.extract(q, choices, scorer=fuzz.WRatio, limit=max(limit, 8))
     freq = _kw_freq()
@@ -75,9 +97,22 @@ def hs_search(query: str, limit: int = 5) -> list[dict]:
         generic = sum(1 for k in kws if kw_hit(k, q) and freq.get(k, 1) > 1)
         neg = any(k.startswith("non-") and kw_hit(k[4:], q) for k in kws) and "non" not in q  # "basmati rice" is not "non-basmati"
         omitted = row.get("line_status", "").startswith("omitted")  # legacy tariff line: keep visible, rank below current lines
+        if not specific and not generic:  # spelling similarity alone is not evidence
+            continue
         score = sc * 0.6 + 35 * min(specific, 2) + 5 * generic - (15 if neg else 0) - (20 if omitted else 0)
+        # A product word the line does not cover ("ceramic TILES" against ceramic tableware) counts against it.
+        have = set(tariff.words(f"{row['description']} {row['keywords'].replace(';', ' ')}"))
+        if thing and tariff.known(thing[-1]) and not any(thing[-1] in h or h in thing[-1] for h in have):
+            score -= 22
         out.append(dict(row, score=max(1, min(99, round(score)))))
-    return sorted(out, key=lambda r: -r["score"])[:limit]
+    full = tariff.search(q, max(limit + 3, 30))
+    by_code = {r["hs_code"]: r for r in out}
+    for r in full:  # a curated line also found in the full tariff keeps the higher of the two scores
+        if r["hs_code"] in by_code and r["score"] > by_code[r["hs_code"]]["score"]:
+            by_code[r["hs_code"]].update(score=r["score"], matched=r["matched"])
+    out += [dict(_from_tariff(r), score=r["score"], heading=r["heading"], heading_only=r["heading_only"], matched=r["matched"])
+            for r in full[:limit + 3] if r["hs_code"] not in by_code]
+    return sorted((r for r in out if r["score"] >= MIN_MATCH), key=lambda r: -r["score"])[:limit]
 
 
 def compliance_plan(hs_codes: list[str], destination: str | None) -> dict:
@@ -159,7 +194,7 @@ def incentives(items: list[dict], currency: str | None, fx_to_inr: float | None 
         row = hs_lookup(it.get("hs_code"))
         if not row:
             continue
-        hs = it.get("hs_code") if hs_master().get(it.get("hs_code") or "") else row["hs_code"]
+        hs = it.get("hs_code") if hs_master().get(it.get("hs_code") or "") or tariff.get(it.get("hs_code")) else row["hs_code"]
         amount = it.get("amount") or ((it.get("qty") or 0) * (it.get("unit_price") or 0))
         fob_inr = amount * fx if (amount and fx) else None
         qty_kg = it.get("net_wt_kg") or (it.get("qty") if str(it.get("unit") or "").lower() in {"kg", "kgs"} else None)
@@ -169,6 +204,11 @@ def incentives(items: list[dict], currency: str | None, fx_to_inr: float | None 
                      "citations": [], "source": None, "effective_date": None}
         else:
             first = evidence.rodtep(hs, fob_inr, on, exporter_category)
+            term = str((golden or {}).get("incoterm") or "FOB").upper()
+            if first["status"] == "estimated" and term not in {"FOB", "FCA", "FAS"}:
+                first.update(status="rate_found_not_applied", benefit_inr=None,
+                             message=f"Rate {first['rate_pct']}% verified, but the invoice value is on {term} terms. RoDTEP is a % of FOB value; "
+                                     "enter the FOB value (without freight and insurance) to calculate the benefit.")
         schemes = [first, evidence.drawback(hs, qty_kg, bag, on)]
         for sc in schemes:
             if sc["status"] == "estimated":

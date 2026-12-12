@@ -16,7 +16,7 @@ from pathlib import Path
 
 import yaml
 
-from . import rag
+from . import rag, tariff
 
 KFILE = Path(__file__).resolve().parents[1] / "knowledge" / "evidence.yaml"
 UNAVAILABLE = "Rate unavailable for verification"
@@ -66,7 +66,15 @@ def _claim(block: dict | None) -> dict | None:
 def tariff_status(hs: str) -> dict | None:
     blk = (register().get("lines") or {}).get(hs, {}).get("tariff_status")
     if not blk:
-        return None
+        line = tariff.get(hs)
+        if not line or line["status"] == "current":
+            return None
+        eff = line["status"].split(":")[1]
+        now_listed = tariff.siblings(hs)
+        out = _claim({"statement": f"Tariff item {hs} is omitted w.e.f. {eff}. Lines now listed under the same sub-heading: {', '.join(now_listed) or 'none found'}.",
+                      "cite": {"doc": line["source_doc"], "page": line["page"], "tokens": [hs, "Omitted"], "window": 30}})
+        out.update(status="omitted", effective=eff, replaced_by=now_listed)
+        return out
     out = _claim(blk)
     out.update(status=blk["status"], effective=blk.get("effective"), replaced_by=blk.get("replaced_by") or [])
     return out
@@ -124,6 +132,23 @@ def _modifier(hs: str, on: date) -> tuple[float, list[dict], list[str]]:
     return factor, cites, notes
 
 
+def _listed_rate(hs: str, base: dict, category: str | None) -> dict | None:
+    """Rate printed for a line in Appendix 4R (or a later change list) that has no reviewed rate history yet.
+    It is shown with its page for reference; no benefit is calculated from it."""
+    line = tariff.get(hs)
+    if not line or line["status"] != "current" or CATEGORIES.get((category or "DTA").upper()) != "4R":
+        return None
+    c = cite({"doc": line["source_doc"], "page": line["page"], "tokens": [hs, line["rodtep_4r"]], "window": 400})
+    if c["verification"] != "verified_on_page":
+        return None
+    pct = re.fullmatch(r"([\d.]+)\s*%", line["rodtep_4r"])
+    cap = f", capped at Rs {line['cap']} per {line['uqc']}" if line["cap"] else ""
+    return dict(base, status="rate_found_not_applied", appendix="4R", citations=[c], source=f"{c['title']}, p.{c['page']}",
+                effective_date=c.get("effective_date"), rate_pct=float(pct[1]) if pct else None, rate_text=line["rodtep_4r"],
+                message=f"Listed at {line['rodtep_4r']}{cap} in Appendix 4R (DTA units). Shown for reference: changes to this line since that list have "
+                        "not been reviewed, so no benefit is calculated.")
+
+
 def rodtep(hs: str, fob_inr: float | None, on: date, category: str | None = None) -> dict:
     """RoDTEP for one line and one exporter category.
 
@@ -134,6 +159,9 @@ def rodtep(hs: str, fob_inr: float | None, on: date, category: str | None = None
             "exporter_category": category}
     blocks = ((register().get("lines") or {}).get(hs) or {}).get("rodtep") or {}
     if not blocks:
+        listed = _listed_rate(hs, base, category)
+        if listed:
+            return listed
         return dict(base, status="rate_unavailable", message=UNAVAILABLE,
                     reason="No official schedule page for this tariff line is in the verified source set.")
     options = []

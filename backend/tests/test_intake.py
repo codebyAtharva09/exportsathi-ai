@@ -43,8 +43,11 @@ def test_no_fabricated_incentive_rates():
     assert inc["total_benefit_inr"] is None
     assert all(sc["status"] != "estimated" and sc["benefit_inr"] is None for sc in inc["lines"][0]["schemes"])
     # Lines without official evidence in the source set stay 'Rate unavailable for verification'.
-    inc = knowledge.incentives([{"hs_code": "09103030", "amount": 1000}], "USD", exporter_category="DTA")
+    inc = knowledge.incentives([{"hs_code": "72085110", "amount": 1000}], "USD", exporter_category="DTA")
     assert inc["lines"][0]["schemes"][0]["message"] == "Rate unavailable for verification"
+    # A rate printed in Appendix 4R for a line with no reviewed history is shown as listed, never calculated.
+    sc = knowledge.incentives([{"hs_code": "09103030", "amount": 1000}], "USD", exporter_category="DTA")["lines"][0]["schemes"][0]
+    assert sc["status"] == "rate_found_not_applied" and sc["benefit_inr"] is None and sc["citations"]
 
 
 def test_calculation_only_inside_verified_window():

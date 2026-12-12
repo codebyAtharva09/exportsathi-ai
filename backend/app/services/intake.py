@@ -7,13 +7,18 @@ from __future__ import annotations
 
 import re
 
-from . import knowledge, llm
+from . import knowledge, llm, rag, tariff
 from .extractor import COUNTRIES, INCOTERMS, country_of
 
 _NUM = r"\d[\d,]*(?:\.\d+)?"
+_CUR_WORDS = {"dollar": "USD", "dollars": "USD", "usd": "USD", "euro": "EUR", "euros": "EUR", "eur": "EUR", "pounds": "GBP", "gbp": "GBP",
+              "rupees": "INR", "rupee": "INR", "inr": "INR", "dirhams": "AED", "dirham": "AED", "aed": "AED"}
+NON_FOB = {"CIF", "CFR", "CIP", "CPT", "DAP", "DDP", "DPU", "EXW"}
 QTY_UNITS = {"tonnes": "MT", "tonne": "MT", "tons": "MT", "ton": "MT", "mt": "MT", "kg": "KG", "kgs": "KG", "kilograms": "KG",
              "pcs": "PCS", "pieces": "PCS", "units": "PCS", "nos": "PCS", "cartons": "CTN", "bags": "BAG", "litres": "LTR", "liters": "LTR",
-             "containers": "CONTAINER", "dozen": "DOZ", "pairs": "PAIR", "sets": "SET"}
+             "containers": "CONTAINER", "container": "CONTAINER", "dozen": "DOZ", "pairs": "PAIR", "pair": "PAIR", "sets": "SET", "kilos": "KG", "kilo": "KG",
+             "piece": "PCS", "carton": "CTN", "boxes": "BOX", "box": "BOX", "bag": "BAG", "pallets": "PALLET", "pallet": "PALLET", "drums": "DRUM",
+             "drum": "DRUM", "rolls": "ROLL", "bales": "BALE", "barrels": "BARREL", "sq m": "SQM", "sqm": "SQM", "metres": "MTR", "meters": "MTR"}
 INDIAN_PORTS = {"nhava sheva": "Nhava Sheva (JNPT)", "jnpt": "Nhava Sheva (JNPT)", "mumbai": "Mumbai", "mundra": "Mundra", "kandla": "Kandla",
                 "chennai": "Chennai", "tuticorin": "Tuticorin", "cochin": "Cochin", "kochi": "Cochin", "kolkata": "Kolkata",
                 "visakhapatnam": "Visakhapatnam", "vizag": "Visakhapatnam", "pipavav": "Pipavav", "hazira": "Hazira",
@@ -39,8 +44,13 @@ def _money(text: str) -> dict | None:
         rf"(?i)\b(?:fob|value|worth|valued at|invoice value|cif|cfr)\s*(?:of|at|:|=)?\s*(₹|rs\.?|inr|usd|\$|eur|gbp|aed)?\s*({_NUM})\s*(lakhs?|lacs?|crores?|cr|k|thousand|million|mn)?",
         rf"(?i)({_NUM})\s*(lakhs?|lacs?|crores?)\b",
     ]
+    words = re.search(rf"(?i)({_NUM})\s*(k|thousand|million|mn|lakhs?|lacs?|crores?)?\s*(?:us\s+)?({'|'.join(_CUR_WORDS)})\b", text)
     for i, p in enumerate(pats):
         m = re.search(p, text)
+        if words and i >= 2:  # "about 18k dollars": the currency is named after the amount
+            cur, mult = _CUR_WORDS[words.group(3).lower()], (words.group(2) or "").lower()
+            amount = float(words.group(1).replace(",", "")) * {"k": 1e3, "t": 1e3, "m": 1e6, "l": 1e5, "c": 1e7}.get(mult[:1], 1)
+            return {"amount": amount, "currency": cur, "raw": words.group(0).strip(), "inr": round(amount * INR_FX[cur])}
         if not m:
             continue
         if i == 3:
@@ -92,7 +102,7 @@ def parse(text: str) -> dict:
         m = re.search(r"(?i)\b(?:export(?:ing)?|ship(?:ping)?|send(?:ing)?|sell(?:ing)?)\s+(?:some\s+|our\s+)?(.+?)(?=\s+(?:from|to|by|via|for|worth|valued|fob|cif)\b|[,.;]|$)", t)
         prod = m.group(1).strip() if m else None
     if prod:
-        f["product"] = re.sub(r"(?i)^(an?|the|some)\s+", "", prod)
+        f["product"] = re.sub(r"(?i)^(?:(?:an?|the|some|about|approx\.?)\s+|[\d,.]+\s+)+", "", prod) or prod
         src["product"] = "parsed"
         specs = re.findall(r"(?i)\b(\d{3,4}|organic|golden|sella|steam|raw|parboiled|frozen|dried|knitted|woven|cotton|leather|stainless|grade\s*\w+)\b", f["product"])
         if specs:
@@ -142,22 +152,40 @@ def parse(text: str) -> dict:
 
     out["missing"] = [k for k in REQUIRED if k not in f]
     out["questions"] = [{"field": k, "question": REQUIRED[k]} for k in out["missing"]]
+    if f.get("fob_value") and f.get("incoterm") in NON_FOB:
+        f["fob_value"]["basis"] = f["incoterm"]
+        out["questions"].append({"field": "fob_value", "question": f"The value given is on {f['incoterm']} terms. What is the FOB value? Incentives are calculated on FOB."})
     out["hs"] = hs_recommend(f.get("product") or "", f.get("specifications") or [])
     if out["hs"]["needs_clarification"] and out["hs"]["question"]:
         out["questions"].append({"field": "hs_code", "question": out["hs"]["question"]})
     return out
 
 
+RULE = "Classification is never applied silently: the exporter confirms the 8-digit code before any plan is built."
+
+
+def _line_source(code: str) -> str:
+    ln = tariff.get(code)
+    if not ln:
+        return "ExportSathi product list; not found in RoDTEP Appendix 4R, check the Customs Tariff"
+    doc = next((d["title"] for d in rag.manifest()["documents"] if d["id"] == ln["source_doc"]), ln["source_doc"])
+    return f"{doc[:90]}, p. {ln['page']}"
+
+
 def hs_recommend(product: str, specs: list[str] | None = None) -> dict:
     """Top-3 HS candidates with confidence, reasons and, when unsure, a clarifying question."""
     if not product.strip():
         return {"candidates": [], "needs_clarification": True, "question": REQUIRED["product"]}
-    query = f"{product} {' '.join(specs or [])}".lower()
-    hits = knowledge.hs_search(query, limit=3)
+    query = product.lower()
+    hits = knowledge.hs_search(query, limit=4)
     cands = []
     for h in hits:
         kws = [k for k in h["keywords"].split(";") if k and knowledge.kw_hit(k, query)]
         reasons = []
+        if h.get("matched"):
+            reasons.append(f"Official tariff text contains {', '.join(repr(k) for k in dict.fromkeys(h['matched']))}")
+            if h.get("heading_only"):
+                reasons.append("Matched on the 4-digit heading only; check which 8-digit line applies")
         if kws:
             reasons.append(f"Description mentions {', '.join(repr(k) for k in kws)}")
         reasons.append(f"Tariff line: {h['description']} (Chapter {h['chapter']})")
@@ -167,17 +195,20 @@ def hs_recommend(product: str, specs: list[str] | None = None) -> dict:
         cands.append({"hs_code": h["hs_code"], "description": h["description"], "chapter": h["chapter"], "confidence": round(conf, 2),
                       "confidence_label": "high" if conf >= 0.8 else "medium" if conf >= 0.6 else "low",
                       "policy": h["policy"], "policy_verified": h.get("policy_verified") == "yes", "reasons": reasons,
-                      "source": "ExportSathi tariff master (ITC-HS based, to be verified against ITC(HS) Schedule 2)"})
-    cands = [c for i, c in enumerate(cands) if i == 0 or c["confidence"] >= 0.3]  # drop irrelevant tail suggestions
+                      "source": _line_source(h["hs_code"])})
+    if not cands:
+        return {"candidates": [], "needs_clarification": True, "no_match": True,
+                "question": f"No confident match for '{product}' in the tariff. Describe the material, form and use, or enter the 8-digit code.",
+                "rule": RULE}
     top = cands[0]["confidence"] if cands else 0
     gap = top - (cands[1]["confidence"] if len(cands) > 1 else 0)
-    needs = top < 0.75 or gap < 0.12
+    needs = top < 0.75 or gap < 0.16
     question = None
     if needs and len(cands) >= 2:
         plausible = [c for c in cands if c["confidence"] >= max(0.35, top - 0.3)] or cands[:2]
         question = "Which description matches your product? " + " / ".join(f"{c['hs_code']}: {c['description']}" for c in plausible)
     return {"candidates": cands, "needs_clarification": needs, "question": question,
-            "rule": "Classification is never applied silently: the exporter confirms the 8-digit code before any plan is built."}
+            "rule": RULE}
 
 
 def validate_fields(fields: dict) -> dict:
