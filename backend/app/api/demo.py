@@ -16,6 +16,9 @@ DEMO_SETS = {
                 ["01_Purchase_Order.pdf", "02_Commercial_Invoice.pdf", "03_Packing_List.xlsx", "04_Shipping_Instructions.eml"]),
     "apparel": ("EXP-DEMO-APPAREL", "Cotton T-shirts · Chennai → London Gateway",
                 ["11_Buyer_PO.xlsx", "12_Invoice_grid.pdf", "13_Packing_List_scan.png", "14_Booking_Confirmation.eml"]),
+    "spices": ("EXP-DEMO-SPICES", "Cumin seeds · Mundra → Hamburg (all eight documents)",
+               ["21_Purchase_Order.pdf", "22_Proforma_Invoice.pdf", "23_Supplier_Invoice.pdf", "24_Commercial_Invoice.pdf", "25_Packing_List.xlsx",
+                "26_Shipping_Instructions.eml", "27_Shipping_Bill.pdf", "28_Bill_of_Lading.pdf"]),
 }
 
 
@@ -39,7 +42,7 @@ def seed(set: str = "basmati", db: Session = Depends(get_db)):
     ref, title, names = DEMO_SETS[set]
     missing = [n for n in names if not (SAMPLES / n).exists()]
     if missing:
-        raise HTTPException(500, f"Sample files missing: {missing}. Run scripts/make_samples.py and make_samples_2.py")
+        raise HTTPException(500, f"Sample files missing: {missing}. Run scripts/make_samples.py, make_samples_2.py and make_samples_3.py")
     s = Shipment(reference=ref, title=title)
     db.add(s)
     db.flush()
