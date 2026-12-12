@@ -1,4 +1,4 @@
-"""Turn any uploaded file (PDF, Excel/CSV, image/scan, email, text) into text + tables.
+"""Turn any uploaded file (PDF, Excel/CSV, Word, image/scan, email, text) into text + tables.
 
 Every reader returns an IngestResult so the extractor works the same way for every format.
 """
@@ -18,6 +18,44 @@ EXCEL_EXT = {".xlsx", ".xlsm", ".xls", ".csv"}
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
 EMAIL_EXT = {".eml"}
 TEXT_EXT = {".txt", ".md"}
+WORD_EXT = {".docx"}
+MAX_UNPACKED = 300 * 1024 * 1024
+ZIP_BASED = {".xlsx": "xl/workbook.xml", ".xlsm": "xl/workbook.xml", ".docx": "word/document.xml"}
+MAGIC = {".pdf": (b"%PDF",), ".xls": (b"\xd0\xcf\x11\xe0",), ".png": (b"\x89PNG",), ".jpg": (b"\xff\xd8\xff",), ".jpeg": (b"\xff\xd8\xff",),
+         ".tif": (b"II*\x00", b"MM\x00*"), ".tiff": (b"II*\x00", b"MM\x00*"), ".bmp": (b"BM",)}
+TEXTLIKE = {".csv", ".txt", ".md", ".eml"}
+
+
+def check_file(filename: str, data: bytes) -> str | None:
+    """Reason a file must not be accepted (None = fine). Looks at the content, not just the extension."""
+    ext = Path(filename or "").suffix.lower()
+    name = filename or "file"
+    known = PDF_EXT | EXCEL_EXT | IMAGE_EXT | EMAIL_EXT | TEXT_EXT | WORD_EXT
+    if ext not in known:
+        return f"{name}: file type '{ext or 'none'}' is not supported. Send PDF, Excel, CSV, Word (.docx), e-mail (.eml), text or an image."
+    if not data:
+        return f"{name} is empty."
+    if ext in MAGIC and not data.startswith(MAGIC[ext]):
+        return f"{name} is not a real {ext[1:].upper()} file (its content does not match the extension)."
+    if ext == ".webp" and not (data[:4] == b"RIFF" and data[8:12] == b"WEBP"):
+        return f"{name} is not a real WEBP file (its content does not match the extension)."
+    if ext in ZIP_BASED:
+        import zipfile
+
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                names = set(z.namelist())
+                if ZIP_BASED[ext] not in names:
+                    return f"{name} is not a valid {ext[1:].upper()} file (required part {ZIP_BASED[ext]} is missing)."
+                if sum(i.file_size for i in z.infolist()) > MAX_UNPACKED:
+                    return f"{name} would unpack to more than 300 MB and was refused."
+                if z.testzip() is not None:
+                    return f"{name} is damaged (checksum error inside the archive)."
+        except zipfile.BadZipFile:
+            return f"{name} is damaged or not a real {ext[1:].upper()} file."
+    if ext in TEXTLIKE and b"\x00" in data[:4096]:
+        return f"{name} looks like a binary file, not {ext[1:]} text."
+    return None
 
 
 @dataclass
@@ -46,6 +84,8 @@ def detect_format(filename: str) -> str:
         return "image"
     if ext in EMAIL_EXT:
         return "email"
+    if ext in WORD_EXT:
+        return "word"
     return "text"
 
 
@@ -60,6 +100,8 @@ def ingest(filename: str, data: bytes, ocr_enabled: bool = True) -> IngestResult
             return _image(data) if ocr_enabled else IngestResult("image", warnings=["OCR disabled"])
         if fmt == "email":
             return _email(data)
+        if fmt == "word":
+            return _docx(data)
         return IngestResult("text", text=data.decode("utf-8", errors="ignore"))
     except Exception as exc:  # never crash an upload; surface the reason instead
         log.exception("ingest failed for %s", filename)
@@ -112,6 +154,30 @@ def _excel(filename: str, data: bytes) -> IngestResult:
         for r in rows:
             cells = [c for c in r if c]
             lines.append("  ".join(cells))
+    res.text = "\n".join(lines)
+    return res
+
+
+# ---------------------------------------------------------------- Word
+def _docx(data: bytes) -> IngestResult:
+    """Paragraphs and tables in document order; table rows become both text lines and table rows for the extractor."""
+    import docx
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
+
+    d = docx.Document(io.BytesIO(data))
+    res, lines = IngestResult("word"), []
+    for child in d.element.body.iterchildren():
+        if child.tag.endswith("}p"):
+            t = Paragraph(child, d).text.strip()
+            if t:
+                lines.append(t)
+        elif child.tag.endswith("}tbl"):
+            rows = [[c.text.strip() for c in r.cells] for r in Table(child, d).rows]
+            rows = [r for r in rows if any(r)]
+            if rows:
+                res.tables.append(rows)
+                lines += ["  ".join(dict.fromkeys(c for c in r if c)) for r in rows]
     res.text = "\n".join(lines)
     return res
 
