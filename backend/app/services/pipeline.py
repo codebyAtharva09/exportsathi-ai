@@ -85,7 +85,8 @@ def _store(db: Session, shipment: Shipment, filename: str, path: Path, mime: str
     db.add(d)
     db.flush()
     _index(db, d)
-    audit(db, shipment.id, "document_processed", document_id=d.id, filename=filename, doc_type=doc_type, method=method)
+    audit(db, shipment.id, "document_processed", document_id=d.id, filename=filename, doc_type=doc_type, method=method,
+          sha256=hashlib.sha256(path.read_bytes()).hexdigest())  # what was uploaded, so a later change to the stored file shows
     return d
 
 
@@ -183,6 +184,9 @@ def _no_removed_codes(findings: list[Finding]) -> None:
     for f in findings:
         v = f.suggestion.get("value")
         if f.field != "hs_code" or not v:
+            continue
+        if len(str(v)) < 8:  # the short code is itself the mistake
+            f.suggestion = {"reason": "None of the agreeing documents gives a full 8-digit code. Confirm the code in the HS code step.", "apply_to": f.suggestion.get("apply_to", [])}
             continue
         ts = evidence.tariff_status(str(v))
         if ts and ts["status"] == "omitted":
@@ -285,7 +289,7 @@ def analyze(db: Session, shipment: Shipment) -> dict:
     chosen = {k: d for k, d in used.items() if k != credit.LC}
     lc, lc_report, causes = used.get(credit.LC), None, None
     if chosen:
-        golden, findings = reconcile([Doc(d.id, d.doc_type, d.fields) for d in chosen.values()], hs_lookup=knowledge.hs_lookup,
+        golden, findings = reconcile([Doc(d.id, d.doc_type, d.fields, "ocr" in (d.extraction_method or "")) for d in chosen.values()], hs_lookup=knowledge.hs_lookup,
                                      declared=_declared(shipment, chosen), confirmed_hs=shipment.confirmed_hs or None,
                                      confirmed_lines=(shipment.intake or {}).get("hs_lines") or None)
         _no_removed_codes(findings)

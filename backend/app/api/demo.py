@@ -55,6 +55,8 @@ def seed(set: str = "basmati", db: Session = Depends(get_db)):
     previous = db.scalars(select(Shipment).where(Shipment.reference.like(f"{ref}%")).order_by(Shipment.id.desc())).all()
     if previous and _untouched(db, previous[0].id):  # loading a sample twice should not fill the list with copies
         s = previous[0]
+        pipeline.analyze(db, s)  # it may have been stored by an older version of the rules
+        db.commit()
         return {"shipment_id": s.id, "readiness": s.readiness_score, "analysis": s.analysis.get("counts")}
     if previous:
         ref = f"{ref}-{len(previous) + 1}"

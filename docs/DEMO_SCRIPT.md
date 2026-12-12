@@ -39,7 +39,8 @@ Click **Apply all suggested corrections**.
 ## 1:50 · Approve (25 s)
 Readiness goes from **18 to 90**. The last 10 points are two APEDA registrations still to do. This is a preparation
 score, not customs clearance. Type a name and role, click **Approve**: the data is sealed and the name goes on every
-final document. Change one number and the seal breaks.
+final document. Change one number in LogiSEAL and the seal breaks (it detects changes made through the app; it is not
+tamper-proof against database access).
 
 Downloads: invoice, packing list, Shipping Bill draft, Excel workbook, JSON (`logiseal.shipment/v1`).
 
@@ -59,7 +60,8 @@ handed to them is consistent, explained and approved by a person."
 - **"How does it reach XportPRO?"** Through a neutral REST API (`/api/v1`), JSON (`logiseal.shipment/v1`), the Excel
   workbook or an embedded view. The XportPRO screens in the app are our own replica. No adapter for the real product
   is built; it would be built with Softlink's data model. See `docs/API_INTEGRATION.md`.
-- **"Incentive numbers?"** RoDTEP only: 0.9% of FOB for this rice, ₹27,216 at an indicative ₹84 per USD, for a
+- **"Part shipment, another currency, a blurry scan?"** No value is offered; the app says why and a person decides.
+- **"Incentive numbers?"** (choose the exporter type in Requirements first; no amount is shown before that) RoDTEP only: 0.9% of FOB for this rice, ₹27,216 at an indicative ₹84 per USD, for a
   Domestic Tariff Area exporter. Duty drawback and RoSCTL are shown without amounts, and India–UAE CEPA origin rules
   are marked unverified. See `docs/REGULATORY_AUDIT.md`.
 - **"How accurate is it?"** On 3 unseen synthetic sets, first run: 200 of 219 fields, 4 of 4 planted errors, 12 false alarms; after fixes 217 of 219 and 1 false alarm.

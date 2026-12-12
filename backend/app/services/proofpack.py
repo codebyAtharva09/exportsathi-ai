@@ -6,6 +6,7 @@ invented; where something was not recorded the pack says so.
 """
 from __future__ import annotations
 
+import re
 import hashlib
 import io
 from datetime import datetime, timezone
@@ -52,6 +53,12 @@ def sha256_of(path: str) -> str:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def changed_since_upload(path: str) -> bool:
+    """The stored name carries the start of the file's SHA-256 taken at upload (see pipeline.process_file)."""
+    m = re.match(r"\d+_([0-9a-f]{16})_", Path(path or "").name)
+    return bool(m) and Path(path).is_file() and not sha256_of(path).startswith(m.group(1))
 
 
 def _val(v) -> str:
@@ -150,9 +157,10 @@ def proof_pack_pdf(s: Shipment, events: list) -> bytes:
     story.append(Paragraph("1. Documents received", h2))
     rows = [["File", "Type", "How it was read", "Uploaded", "SHA-256 of the stored original"]]
     for d in docs:
-        rows.append([d.filename, DOC_TYPE(d.doc_type), METHOD.get(d.extraction_method, d.extraction_method), _ts(d.created_at), sha256_of(d.stored_path)])
+        rows.append([d.filename, DOC_TYPE(d.doc_type), METHOD.get(d.extraction_method, d.extraction_method), _ts(d.created_at),
+                     ("CHANGED SINCE UPLOAD: " if changed_since_upload(d.stored_path) else "") + sha256_of(d.stored_path)])
     story.append(table(rows if docs else rows + [["No documents uploaded", "", "", "", ""]], [34, 20, 18, 22, 88], mono_cols=(4,)))
-    story.append(Paragraph("Original files are never changed. Recompute the SHA-256 of a file you hold; if it equals the value above, it is the same file that was read.", note))
+    story.append(Paragraph("Each stored file was compared with the SHA-256 taken at upload; a file that no longer matches is marked. Recompute the SHA-256 of a file you hold; if it equals the value above, it is the same file that was read.", note))
 
     # ---- 3. HS code
     story.append(Paragraph("2. HS code", h2))

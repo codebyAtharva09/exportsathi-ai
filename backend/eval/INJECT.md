@@ -9,7 +9,7 @@ One error planted at a time by a program (fixed seed) in invented shipments that
 
 Recall 100.0%, precision 100.0%. 47 more errors were planted in values that no other document states; nothing can be compared there, so they are not counted.
 
-One planted error raised 2.3 differences on average; the cause analysis named exactly one mistake in 241 of 331 cases.
+One planted error raised 2.2 differences on average; the cause analysis named exactly one mistake in 251 of 331 cases.
 The document to correct was named rightly in 202 of 331 cases. Of the 116 errors planted in the buyer's order it named the order in only 22: the order is the buyer's contract, so by rule the other documents are asked to follow it, and the reason says to ask the buyer if the order itself is wrong. That is why a person confirms every correction.
 
 Limits: the same team wrote the checks and the planted errors, so a high score is expected. The invoice in the letter of credit part is given as data, not read from a file; the credit is read from text.

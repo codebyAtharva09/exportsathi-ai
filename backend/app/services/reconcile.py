@@ -90,6 +90,7 @@ class Doc:
     id: int
     doc_type: str
     fields: dict
+    scanned: bool = False  # read by text recognition: its numbers can be misread
 
 
 def fmt(v: Any) -> str:
@@ -163,8 +164,12 @@ def _same(a: Any, b: Any, kind: str) -> bool:
     return a == b
 
 
-def _pick(values: dict[str, Any], canon: dict[str, Any], authority: str, kind: str) -> tuple[str, Any, str]:
-    """Majority vote among documents; ties broken by the authority order."""
+SCAN_ONLY = "Only a scan says otherwise"
+
+
+def _pick(values: dict[str, Any], canon: dict[str, Any], authority: str, kind: str, scanned: set[str] = frozenset()) -> tuple[str, Any, str]:
+    """Majority vote among documents; ties broken by the authority order. A value that only a scan supports never wins over a
+    typed one: a misread scan looks exactly like a real difference, so the reason starts with SCAN_ONLY and no value is offered."""
     groups: list[list[str]] = []
     for dt in values:
         for g in groups:
@@ -176,7 +181,15 @@ def _pick(values: dict[str, Any], canon: dict[str, Any], authority: str, kind: s
     order = AUTHORITY[authority]
     rank = lambda dt: order.index(dt) if dt in order else 99  # noqa: E731
     groups.sort(key=lambda g: (-len(g), min(rank(d) for d in g)))
-    if authority == "commercial" and CONTRACT in values:
+    typed = [g for g in groups if not set(g) <= scanned]
+    contract = authority == "commercial" and CONTRACT in values
+    decides = next(g for g in groups if CONTRACT in g) if contract else groups[0]
+    if typed and decides not in typed:
+        source = min((d for d in typed[0] if d not in scanned), key=rank)
+        names = ", ".join(DOC_LABELS.get(d, d) for d in decides)
+        return source, values[source], (f"{SCAN_ONLY}: the {names} was read from a scan, which can be misread. "
+                                        "Compare it with the paper, correct the reading if it is wrong, or type the right value")
+    if contract:
         # The buyer's order is the contract: price, quantity, terms and currency follow it, however many documents say otherwise.
         # Agreement is reported as support; disagreement is reported so a person can check for an amended order.
         mine = next(g for g in groups if CONTRACT in g)
@@ -185,6 +198,8 @@ def _pick(values: dict[str, Any], canon: dict[str, Any], authority: str, kind: s
             reason = f"The Purchase Order is the buyer's contract; agreed by {len(mine)} of {len(values)} documents ({', '.join(DOC_LABELS.get(d, d) for d in mine)})"
         else:
             reason = "The Purchase Order is the buyer's contract, so its value is used"
+        if others and max(len(g) for g in others) == 1:
+            reason += ". If the order was amended, upload the amended order"
         if others and max(len(g) for g in others) > 1:
             big = max(others, key=len)
             reason += (f". {len(big)} other documents agree on {fmt(values[big[0]])} instead: if the order was amended, upload the amended order; "
@@ -228,7 +243,7 @@ def _unify_units(docs: list[Doc]) -> tuple[list[Doc], dict[int, float]]:
             if tot.get("qty") is not None:
                 tot["qty"] = tot["qty"] * f
             new["totals"] = tot
-            out.append(Doc(d.id, d.doc_type, new))
+            out.append(Doc(d.id, d.doc_type, new, d.scanned))
             conv[d.id] = f
         else:
             out.append(d)
@@ -311,6 +326,7 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
                                     suggestion={"reason": f"Upload the {DOC_LABELS[needed]} to complete verification."}))
 
     by_type = {d.doc_type: d for d in docs}
+    scanned = {d.doc_type for d in docs if d.scanned}
     # -- header fields
     for name, path, kind, authority, sev in HEADER_FIELDS:
         vals = {dt: _get(d.fields, path) for dt, d in by_type.items() if _get(d.fields, path) not in (None, "") and _takes_part(dt, name)}
@@ -319,7 +335,7 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
         if not vals:
             continue
         canon = {dt: _canon(v, kind) for dt, v in vals.items()}
-        source, value, reason = _pick(vals, canon, authority, kind)
+        source, value, reason = _pick(vals, canon, authority, kind, scanned)
         golden[name] = value
         golden["sources"][name] = source
         wrong = [dt for dt in vals if not _same(canon[dt], canon[source], kind)]
@@ -350,7 +366,7 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
         if not vals:
             continue
         canon = {dt: float(v) for dt, v in vals.items()}
-        source, value, reason = _pick(vals, canon, authority, TOTAL_KIND[tname])
+        source, value, reason = _pick(vals, canon, authority, TOTAL_KIND[tname], scanned)
         golden_totals[tname] = value
         wrong = [dt for dt in vals if not _same(canon[dt], canon[source], TOTAL_KIND[tname])]
         if wrong:
@@ -372,7 +388,8 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
     # -- line items
     golden_items = []
     line_headings = {c[:4] for c in confirmed_lines.values()}
-    for gi, group in enumerate(_match_items(sorted((d for d in docs if d.doc_type != SUPPLIER), key=lambda d: d.doc_type == "shipping_bill"))):
+    all_groups = _match_items(sorted((d for d in docs if d.doc_type != SUPPLIER), key=lambda d: d.doc_type == "shipping_bill"))
+    for gi, group in enumerate(all_groups):
         item_out = {"description": next(iter(group.values()))[1].get("description")}
         own = _line_code(confirmed_lines, item_out["description"]) if confirmed_lines else None
         line_hs = own or (None if confirmed_lines else confirmed_hs)
@@ -381,11 +398,11 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
             if not vals:
                 continue
             canon = {dt: _canon(v, kind) for dt, v in vals.items()}
-            source, value, reason = _pick(vals, canon, authority, kind)
+            source, value, reason = _pick(vals, canon, authority, kind, scanned)
             if fname == "qty" and golden_totals.get("qty"):
                 agreeing = [dt for dt in vals if _same(canon[dt], canon[source], kind)]
                 consistent = [dt for dt in vals if dt in by_type and abs(sum((i.get("qty") or 0) for i in by_type[dt].fields.get("items") or []) - golden_totals["qty"]) <= 0.005 * golden_totals["qty"]]
-                if len(agreeing) == 1 and source not in consistent and consistent:
+                if len(agreeing) == 1 and source not in consistent and consistent and not reason.startswith(SCAN_ONLY) and consistent[0] not in scanned:
                     source = consistent[0]
                     value = vals[source]
                     reason = f"{DOC_LABELS.get(source)} lines add up to the agreed total quantity {fmt(golden_totals['qty'])}"
@@ -473,8 +490,88 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
                                     f"{DOC_LABELS.get(d.doc_type)}: line amounts add up to {line_sum:,.2f} but the total says {tot:,.2f}.",
                                     values={d.doc_type: tot}, suggestion=sug))
 
+    findings = _for_review(findings, by_type, golden, all_groups)
     _back_to_own_unit(findings, conv)
     return golden, findings
+
+
+MONEY_FIELDS = {"unit_price", "amount", "totals.amount"}
+QTY_FIELDS = {"qty", "totals.qty", "amount", "totals.amount"}
+
+
+def _for_review(findings: list[Finding], by_type: dict[str, Doc], golden: dict, groups: list[dict]) -> list[Finding]:
+    """Cases where the order is not a safe answer, so no value is offered and a person decides:
+    values only a scan supports, documents in different currencies, and a part shipment (the shipping documents agree
+    on less than was ordered)."""
+    scans = {d.id: d for d in by_type.values() if d.scanned}
+    for f in findings:
+        if str(f.suggestion.get("reason", "")).startswith(SCAN_ONLY):
+            f.suggestion = {k: v for k, v in f.suggestion.items() if k != "value"}
+        elif f.code in ("arithmetic", "total_vs_lines") and set(f.suggestion.get("apply_to") or []) & set(scans):
+            f.suggestion = {"reason": "This document was read from a scan and its numbers do not add up, so a number was probably misread. Check every number against the paper, "
+                                      "or upload a clearer scan.", "apply_to": f.suggestion["apply_to"]}
+    # -- different currencies: changing a currency code or an amount without converting would corrupt the data
+    cur = {dt: str(d.fields.get("currency")).upper() for dt, d in by_type.items() if d.fields.get("currency")}
+    prices = [[float(it["unit_price"]) for dt, (_, it) in g.items() if dt in cur and it.get("unit_price")] for g in groups]
+    prices = [p for p in prices if len(p) > 1]
+    label_only = len(set(cur.values())) > 1 and bool(prices) and all(_same(min(p), max(p), "price") for p in prices)
+    if label_only:  # same unit prices under another currency code: the code is the mistake, so the suggestion stands
+        for f in findings:
+            if f.code == "currency_mismatch" and "value" in f.suggestion:
+                f.suggestion["reason"] += ". The unit prices are the same on both sides, so the currency code looks mistyped"
+    elif len(set(cur.values())) > 1:
+        names = " and ".join(sorted(set(cur.values())))
+        for f in findings:
+            if f.field == "currency" and f.code == "currency_mismatch":
+                f.suggestion = {"reason": "Changing the currency would also mean converting every amount. Confirm the invoicing currency against the buyer's order; nothing is changed automatically.",
+                                "apply_to": f.suggestion.get("apply_to", [])}
+            elif f.field in MONEY_FIELDS and "value" in f.suggestion and len({cur.get(dt) for dt in f.values if dt in cur}) > 1:
+                f.suggestion = {"reason": f"The documents are in different currencies ({names}), so amounts are not corrected automatically. Settle the currency first.",
+                                "apply_to": f.suggestion.get("apply_to", [])}
+    # -- part shipment
+    po = by_type.get(CONTRACT)
+    ordered = ((po.fields.get("totals") or {}).get("qty") if po else None) or (sum(i.get("qty") or 0 for i in (po.fields.get("items") or [])) if po else 0)
+    shipped = {}
+    for dt in ("commercial_invoice", "packing_list", "shipping_instructions"):
+        d = by_type.get(dt)
+        if d:
+            q = (d.fields.get("totals") or {}).get("qty") or sum(i.get("qty") or 0 for i in (d.fields.get("items") or []))
+            if q:
+                shipped[dt] = float(q)
+    if not ordered or po.scanned or len(shipped) < 2:  # one document alone below the order may simply be a typing mistake
+        return findings
+    vals = list(shipped.values())
+    agree = max(vals) - min(vals) <= _tolerance("qty", max(vals))
+    if not (agree and max(vals) < 0.995 * float(ordered)):
+        return findings
+    q = vals[0]
+    unit = next((i.get("unit") for i in (po.fields.get("items") or []) if i.get("unit")), "") or ""
+    keep, extra = [], []
+    for f in findings:
+        if f.field in QTY_FIELDS and f.code.endswith("_mismatch") and CONTRACT in f.values and f.field != "unit_price":
+            continue  # replaced by the part-shipment note and the amount check below
+        keep.append(f)
+    extra.append(Finding("partial_shipment", "warning", "totals.qty",
+                         f"Part shipment: the shipping documents show {fmt(q)} {unit} of the {fmt(float(ordered))} {unit} ordered ({q / float(ordered):.0%}).".replace("  ", " "),
+                         values={**{dt: v for dt, v in shipped.items()}, CONTRACT: ordered},
+                         suggestion={"reason": "Quantities and amounts are not raised to the ordered figures. Confirm that the order (or letter of credit) allows part shipment, "
+                                               "and keep track of what is still to ship."}))
+    inv = by_type.get("commercial_invoice")
+    for gi, g in enumerate(groups):
+        if CONTRACT not in g or "commercial_invoice" not in g:
+            continue
+        price = g[CONTRACT][1].get("unit_price")
+        pos, line = g["commercial_invoice"]
+        if price and line.get("qty") and line.get("amount") is not None:
+            want = round(line["qty"] * price, 2)
+            if not _same(float(line["amount"]), want, "money"):
+                extra.append(Finding("item_amount_mismatch", "critical", "amount",
+                                     f"Amount for '{line.get('description') or f'item {gi + 1}'}' on the shipped quantity: Commercial Invoice {fmt(line['amount'])}; "
+                                     f"{fmt(line['qty'])} × order price {fmt(price)} = {fmt(want)}",
+                                     values={"commercial_invoice": line["amount"], "shipped quantity × order price": want}, item_index=gi,
+                                     suggestion={"value": want, "reason": "Shipped quantity × the unit price in the buyer's order", "apply_to": [inv.id],
+                                                 "item_positions": {str(inv.id): pos}}))
+    return keep + extra
 
 
 def _unit_key(u: Any) -> str:

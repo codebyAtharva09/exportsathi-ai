@@ -164,8 +164,10 @@ def explain(docs: list[Doc], findings: list[Finding], golden: dict) -> dict:
         val = str(f.values.get(doc_type))
         same = next((x for x in todo if x.code == "item_hs_code_mismatch" and str((x.values or {}).get(doc_type)) == val), None)
         if same is not None and id(same) not in used:
-            right = str(same.suggestion.get("value"))
-            c = cause(f"HS code on the {DOC_LABELS.get(doc_type, 'document').lower()}: {val} " + ("is not a full 8-digit code" if right in removed else f"should be {right}"), same, None, (slip(val, right) or "").capitalize())
+            right = same.suggestion.get("value")
+            right = str(right) if right else None  # no value when the documents' code was removed from the tariff
+            c = cause(f"HS code on the {DOC_LABELS.get(doc_type, 'document').lower()}: {val} " + ("is not a full 8-digit code" if not right or right in removed else f"should be {right}"),
+                      same, None, (slip(val, right) or "").capitalize() if right else "")
             take(c, f)
 
     # 6. everything else stands on its own

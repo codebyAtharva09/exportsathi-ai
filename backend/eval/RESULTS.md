@@ -1,4 +1,4 @@
-# Accuracy check (2026-12-12)
+# Accuracy check (2026-12-13)
 
 Synthetic documents written the way different exporters write them (labels, dates, units, freight and insurance lines, totals in words, multi-page tables, European number formats), frozen in `eval/sets/`, then measured. Every company, number and address is invented; identifiers are placeholders and e-mails use example.com. These numbers describe this synthetic collection only; they are not a promise for real documents.
 

@@ -13,7 +13,7 @@ const FLOW = [
 
 const BASIS = [
   ["Your own documents", "Do the documents agree with each other? Buyer, price, quantity, weights, ports, terms.",
-    "Real data: whatever you upload. When they disagree, the suggestion follows the majority, then a priority order we set (for example, the buyer's order for price). That order is our assumption, so a person approves every change."],
+    "Real data: whatever you upload. When they disagree, the buyer's order decides price, quantity, terms and currency. Other fields follow the majority, then a priority order we set. Part shipments, amounts in different currencies and numbers only a scan supports are left for a person. That order is our assumption, so a person approves every change."],
   ["Official government documents", "Is the tariff line still in force? What does export policy say? Which RoDTEP rate is printed for it?",
     "Real data: DGFT, CBIC Gazette and APEDA files downloaded from government websites, stored with their file fingerprint and cited by page."],
   ["The letter of credit", "Would the bank pay? Amount, currency, parties, goods description, ports, dates and documents asked for.",

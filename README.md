@@ -15,7 +15,7 @@ any filing system. It then surfaces compliance actions and export incentives for
 | Identify buyer, seller, product, HS code, qty, price, currency, shipment details | `services/extractor.py`: document classifier + rules extractor into one canonical schema; optional LLM fills gaps |
 | Compare PO, Invoice, Packing List, Shipping Instructions | `services/reconcile.py`: item alignment, header/item/total comparison |
 | Find missing info and inconsistent qty, weights, prices | missing-field, mismatch, arithmetic, weight-logic and HS-validity checks with severity |
-| AI suggestions to correct errors | majority vote + source-of-truth rules (PO for price, Packing List for weights, SI for logistics), one-click apply or fix-all |
+| AI suggestions to correct errors | the buyer's order decides price, quantity, terms and currency; other fields follow the majority, then the document that owns the field (packing list for weights, shipping instructions for ports). One-click apply or fix-all. No value is offered for a part shipment, amounts in different currencies, or a number only a scan supports: a person decides |
 | Generate export documents from verified data | `services/docgen.py`: Commercial Invoice, Packing List, Shipping Bill draft (PDF) + JSON hand-off |
 | Searchable repository with history | SQLite FTS5 full-text search, similar past shipments, full audit trail |
 | Beyond the brief: will the bank pay? | `services/credit.py`: reads a letter of credit (SWIFT MT700) and tests the documents with UCP 600; says whether to correct a document or request an amendment |
