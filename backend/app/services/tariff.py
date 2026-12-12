@@ -1,10 +1,12 @@
 """Search over the full tariff (tariff_lines.csv, built from official PDFs by scripts/build_tariff.py).
 
-An 8-digit line often just says "Other", so a line is matched on its own words plus the words of its 4-digit heading.
+An 8-digit line often just says "Other" or "Of seed quality", so a line is matched on its own words, the words of its 6-digit
+sub-heading (where the build found them, see build_tariff.py) and the words of its 4-digit heading.
 How the ranking works, in plain terms:
 
 * Every query word is weighted by how rare it is across tariff headings (a word found in few headings tells more than "fresh").
-* A word found in the line's own text earns full credit, a word found only in its heading earns 0.6, and the score is the share of the
+* A word found in the line's own text earns full credit, a word found only in its sub-heading earns SUB_CREDIT (0.9), a word found only
+  in its 4-digit heading earns HEAD_CREDIT (0.8), and the score is the share of the
   query's weight that the line covers. Long tariff descriptions are therefore not punished for words the query does not use.
 * Clauses such as "not crushed or ground", "non-parboiled" or "other than X" are removed from the positive words. A line that states
   the negated thing is pushed down. The same reading is applied to the tariff text itself ("excluding fish fillets").
@@ -72,6 +74,7 @@ STATES = [{"fresh", "chilled"}, {"frozen"}, {"dried", "dehydrated", "dry"}, {"pr
           {"cooked", "boiled"}, {"roasted"}, {"smoked"}, {"salted", "brine"}]
 OTHER_AXES = [({"crude"}, {"refined"}), ({"whole"}, {"ground", "crushed", "powder", "pulverised", "flour"})]
 MAX_SCORE = 74
+SUB_CREDIT = 0.9  # a word found only in the 6-digit sub-heading text (between the line's own text and the 4-digit heading)
 HEAD_CREDIT = 0.8  # a word found only in the 4-digit heading (own text always ranks above)
 LOOSE_CREDIT = 0.75  # a word found only inside a hyphen compound
 KW_CREDIT = 0.9  # a word found only in the curated keywords of a line
@@ -189,7 +192,9 @@ class _Index:
             self.loose.append(a["loose"])
             self.own_pairs.append({f"{x} {y}" for x, y in zip(own, own[1:])})
             self.kw.append(frozenset(kw))
-            self.own_neg.append(a["neg"])
+            sub = analyse(r.get("subheading", ""))
+            sub_words = [w for w, _, _ in sub["pos"] if w not in NOISE]
+            self.own_neg.append(a["neg"] | sub["neg"])
             self.head_of.append(hid)
             self.heads[hid]["rows"].append(d)
             text = r["description"].strip().lower()
@@ -197,6 +202,10 @@ class _Index:
             self.residual.append(len(code) - len(code.rstrip("9")))
             for w in self.own[d]:
                 self.post[w][d] = LOOSE_CREDIT if w in self.loose[d] else 1.0
+                fam[w].add(hid)
+            for w in sub_words:
+                if self.post[w].get(d, 0) < SUB_CREDIT:
+                    self.post[w][d] = SUB_CREDIT
                 fam[w].add(hid)
             for w in self.kw[d]:
                 self.post[w][d] = max(self.post[w].get(d, 0), KW_CREDIT)

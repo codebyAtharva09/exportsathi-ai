@@ -53,7 +53,7 @@ def test_lines_added_by_consolidated_list_and_dropped_lines():
 
 def test_catalogue_search_quality():
     n = _score(_rows("catalogue30.csv"), _strip)
-    assert n["top1"] >= 17 and n["top3"] >= 20 and n["top5"] >= 20 and n["head4"] >= 22, n
+    assert n["top1"] >= 20 and n["top3"] >= 22 and n["top5"] >= 22 and n["head4"] >= 24, n
 
 
 def test_heldout_search_quality():
@@ -64,6 +64,8 @@ def test_heldout_search_quality():
 def test_search_behaviour():
     assert knowledge.hs_search("unobtainium flux capacitor") == []
     assert knowledge.hs_search("cumin seeds")[0]["hs_code"][:4] == "0909"
+    assert knowledge.hs_search("cumin seeds")[0]["hs_code"][:6] == "090931"  # sub-heading text separates cumin from coriander (090921)
+    assert "Seeds of cumin" in knowledge.hs_search("cumin seeds")[0]["description"]
     assert knowledge.hs_search("Fresh apples, whole fruit")[0]["hs_code"] == "08081000"
     assert knowledge.hs_search("hand-bag of cotton")[0]["hs_code"][:4] == "4202"
     assert max(r["score"] for q in ("basmati rice", "apples") for r in knowledge.hs_search(q)) <= tariff.MAX_SCORE + 25

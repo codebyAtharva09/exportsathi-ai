@@ -50,7 +50,9 @@ def hs_lookup(code: str | None) -> dict | None:
 
 def _from_tariff(line: dict) -> dict:
     """A tariff line outside the curated master. Its export policy has not been reviewed, and says so."""
-    desc = f"{line['description']} ({line['heading']})" if line["heading"] and line["description"].lower() != line["heading"].lower() else line["description"]
+    # Context after the line's own text: the 6-digit sub-heading (where known) and the 4-digit heading, e.g. "Of seed quality (Seeds of cumin: ...; Seeds of anise ...)"
+    ctx = [x for x in (line.get("subheading", ""), line["heading"]) if x and x.lower() != line["description"].lower()]
+    desc = f"{line['description']} ({'; '.join(ctx)})" if ctx else line["description"]
     return {"hs_code": line["hs_code"], "description": desc, "chapter": line["hs_code"][:2], "policy": "Not reviewed",
             "policy_note": "Export policy for this line has not been reviewed here; check ITC(HS) Schedule 2 before shipping.",
             "policy_verified": "no", "epc": "", "line_status": line["status"], "keywords": ""}
