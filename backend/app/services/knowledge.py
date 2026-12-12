@@ -169,7 +169,7 @@ def compliance_plan(hs_codes: list[str], destination: str | None) -> dict:
 
 
 def incentives(items: list[dict], currency: str | None, fx_to_inr: float | None = None, on=None, golden: dict | None = None,
-               exporter_category: str | None = None) -> dict:
+               exporter_category: str | None = None, fx_reference: str | None = None) -> dict:
     """Assess RoDTEP/RoSCTL and Duty Drawback per HS line from the evidence register (see services/evidence.py).
 
     A ₹ figure is produced ONLY when the rate is verified on its official page and the line and scheme are confirmed
@@ -215,6 +215,6 @@ def incentives(items: list[dict], currency: str | None, fx_to_inr: float | None 
     needs = any(sc["status"] == "needs_input" for ln in lines for sc in ln["schemes"])
     status = "verified" if estimated else "needs_input" if needs else "cited_not_calculated" if any_rate_found else "unavailable"
     return {"status": status, "as_of": on.isoformat(), "exporter_category": exporter_category,
-            "exporter_categories": evidence.CATEGORY_LABEL, "fx_rate": fx, "fx_note": FX_NOTE, "currency": currency, "lines": lines,
+            "exporter_categories": evidence.CATEGORY_LABEL, "fx_rate": fx, "fx_note": (f"Exchange rate entered by the user from {fx_reference}." if fx_to_inr and fx_reference else FX_NOTE), "fx_entered": bool(fx_to_inr), "currency": currency, "lines": lines,
             "total_benefit_inr": round(total) if estimated else None, "note": RATE_NOTE,
             "other_schemes": [s for s in rules()["incentive_schemes"] if s["code"] in {"AA", "EPCG"}]}

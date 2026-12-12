@@ -50,6 +50,9 @@ function Editor({ s, k, onSaved, onDone }: { s: Shipment; k: keyof IntakeFields;
 export function StepDetails({ s, onChange, onToast }: { s: Shipment; onChange: (x: Shipment) => void; onToast: (m: string) => void }) {
   const [editing, setEditing] = useState<keyof IntakeFields | null>(null);
   const [catBusy, setCatBusy] = useState(false);
+  const [fxRate, setFxRate] = useState("");
+  const [fxRef, setFxRef] = useState("");
+  const [fxMsg, setFxMsg] = useState("");
   const [catErr, setCatErr] = useState("");
   const inc = s.analysis?.incentives;
   const cats = inc?.exporter_categories ?? { DTA: "Domestic Tariff Area unit", AA: "Advance Authorisation holder", EOU: "Export Oriented Unit", SEZ: "Special Economic Zone unit" };
@@ -67,6 +70,19 @@ export function StepDetails({ s, onChange, onToast }: { s: Shipment; onChange: (
         {!inc?.exporter_category && <Badge tone="warning">needed for the incentive estimate</Badge>}
         {catErr && <span className="warn-text" role="alert">{catErr}</span>}
       </div>
+      {s.golden_record?.currency && s.golden_record.currency !== "INR" && (
+        <form className="panel-body form-row" style={{ borderTop: "1px solid var(--line, #e3e8ef)" }}
+          onSubmit={async (e) => { e.preventDefault(); setFxMsg("");
+            try { onChange(await api.setFx(s.id, s.golden_record.currency as string, Number(fxRate), fxRef)); onToast("Exchange rate saved"); setFxRate(""); setFxRef(""); }
+            catch (x) { setFxMsg((x as Error).message); } }}>
+          <label className="muted" htmlFor="fx">Exchange rate (₹ per {s.golden_record.currency})</label>
+          <input id="fx" className="inp" style={{ width: 90 }} inputMode="decimal" value={fxRate} onChange={(e) => setFxRate(e.target.value)} placeholder={String(inc?.fx_rate ?? "")} />
+          <input className="inp" style={{ minWidth: 260 }} value={fxRef} onChange={(e) => setFxRef(e.target.value)} placeholder="Source, e.g. CBIC notification no. and date" aria-label="Exchange rate source" />
+          <button className="btn sm" disabled={!(Number(fxRate) > 0) || fxRef.trim().length < 3}>Use this rate</button>
+          <span className="faint">{inc?.fx_entered ? inc.fx_note : "Now using an indicative rate. Enter the CBIC-notified export rate used on the Shipping Bill."}</span>
+          {fxMsg && <span className="warn-text" role="alert">{fxMsg}</span>}
+        </form>
+      )}
     </Panel>
   );
 

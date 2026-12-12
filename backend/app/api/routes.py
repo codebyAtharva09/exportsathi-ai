@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from ..core.config import get_settings
 from ..core.db import get_db, is_sqlite
 from ..models import AuditLog, Discrepancy, Document, GeneratedDocument, Registration, Shipment
-from ..schemas import (ActionToggle, ApprovalIn, DiscrepancyAction, ExporterCategory, DocumentOut, FieldsUpdate, HsConfirm, IntakeText, IntakeUpdate, RegistrationIn, ShipmentCreate,
+from ..schemas import (ActionToggle, ApprovalIn, DiscrepancyAction, ExchangeRate, ExporterCategory, DocumentOut, FieldsUpdate, HsConfirm, IntakeText, IntakeUpdate, RegistrationIn, ShipmentCreate,
                        ShipmentDetail, ShipmentOut)
 from ..services import approval, docgen, evidence, extractor, highlight, impact, intake, knowledge, letters, llm, pipeline, progress, provenance, radar, rag, priority
 from ..services.ingest import check_file
@@ -492,6 +492,19 @@ def set_exporter_category(sid: int, body: ExporterCategory, db: Session = Depend
     data["exporter_category"] = body.category
     s.intake = data
     pipeline.audit(db, sid, "exporter_category_declared", category=body.category)
+    pipeline.analyze(db, s)
+    db.commit()
+    return get_shipment(sid, db)
+
+
+@router.post("/shipments/{sid}/exchange-rate", response_model=ShipmentDetail, tags=["intake"])
+def set_exchange_rate(sid: int, body: ExchangeRate, db: Session = Depends(get_db)):
+    """The CBIC-notified export exchange rate, typed by the user with its notification reference. Replaces the indicative rate."""
+    s = _shipment(db, sid)
+    data = dict(s.intake or {})
+    data["fx"] = {"currency": body.currency.upper(), "rate": body.rate, "reference": body.reference.strip()}
+    s.intake = data
+    pipeline.audit(db, sid, "exchange_rate_entered", currency=body.currency.upper(), rate=body.rate, reference=body.reference.strip())
     pipeline.analyze(db, s)
     db.commit()
     return get_shipment(sid, db)

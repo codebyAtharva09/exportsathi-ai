@@ -258,8 +258,11 @@ def analyze(db: Session, shipment: Shipment) -> dict:
     plan = knowledge.compliance_plan(hs_codes, golden.get("destination_country") or (shipment.intake or {}).get("fields", {}).get("destination_country"))
     inc_items = [dict(i, hs_code=shipment.confirmed_hs or i.get("hs_code")) if len(golden.get("items", [])) == 1 else i for i in golden.get("items", [])]
     ship_date = golden.get("commercial_invoice_date") or golden.get("purchase_order_date")
+    fxu = (shipment.intake or {}).get("fx") or {}
+    fx_ok = fxu.get("currency") and fxu.get("currency") == (golden.get("currency") or "").upper()
     inc = knowledge.incentives(inc_items, golden.get("currency"), on=ship_date, golden=golden,
-                               exporter_category=(shipment.intake or {}).get("exporter_category"))
+                               exporter_category=(shipment.intake or {}).get("exporter_category"),
+                               fx_to_inr=fxu.get("rate") if fx_ok else None, fx_reference=fxu.get("reference") if fx_ok else None)
     from . import approval, radar
 
     on_file = radar.valid_kinds(db)

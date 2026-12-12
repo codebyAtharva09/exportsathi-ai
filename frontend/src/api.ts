@@ -38,7 +38,7 @@ export interface SourcesInfo { manifest_version: string; policy: string; index: 
 export interface SourceHit extends Citation { score: number; snippet: string; file: string }
 export interface Incentives {
   as_of?: string; exporter_category?: string | null; exporter_categories?: Record<string, string>;
-  status: "verified" | "needs_input" | "cited_not_calculated" | "unavailable"; fx_rate: number | null; fx_note: string; currency: string; total_benefit_inr: number | null; note: string;
+  status: "verified" | "needs_input" | "cited_not_calculated" | "unavailable"; fx_rate: number | null; fx_note: string; fx_entered?: boolean; currency: string; total_benefit_inr: number | null; note: string;
   lines: { hs_code: string; description: string; fob_inr: number | null; schemes: Scheme[] }[];
   other_schemes: { code: string; name: string; source: string; basis: string }[];
 }
@@ -140,6 +140,7 @@ export const api = {
   fromIntake: (text: string) => post<Shipment>("/api/shipments/from-intake", { text }),
   updateIntake: (sid: number, fields: Partial<IntakeFields>) => req<Shipment>(`/api/shipments/${sid}/intake`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fields }) }),
   confirmHs: (sid: number, hs_code: string) => post<Shipment>(`/api/shipments/${sid}/hs/confirm`, { hs_code }),
+  setFx: (sid: number, currency: string, rate: number, reference: string) => post<Shipment>(`/api/shipments/${sid}/exchange-rate`, { currency, rate, reference }),
   setCategory: (sid: number, category: string) => post<Shipment>(`/api/shipments/${sid}/exporter-category`, { category }),
   toggleAction: (sid: number, name: string, done: boolean) => post<Shipment>(`/api/shipments/${sid}/actions`, { name, done }),
   planUrl: (sid: number) => `${BASE}/api/shipments/${sid}/export-plan.pdf`,

@@ -97,6 +97,12 @@ class ApprovalIn(BaseModel):
     role: str = Field(default="", max_length=100)
 
 
+class ExchangeRate(BaseModel):
+    currency: str = Field(min_length=3, max_length=3)
+    rate: float = Field(gt=0, lt=10000)  # rupees per one unit of the currency
+    reference: str = Field(min_length=3, max_length=200)  # e.g. the CBIC notification number and date
+
+
 class ExporterCategory(BaseModel):
     category: Literal["DTA", "AA", "EOU", "SEZ"]
 
