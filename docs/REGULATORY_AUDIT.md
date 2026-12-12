@@ -38,7 +38,7 @@ These figures use the indicative rate of ₹84 per USD.
 - **CEPA:** India–UAE CEPA Rules of Origin (39/2022-Customs (N.T.)). CEPA origin claims stay **unverified**.
 - **Customs Tariff First Schedule** (Finance Act 2025): the sub-heading text for 1006 30 1x / 9x.
 - **Base rice-policy notification:** DGFT 52/2023 (the notification that 19/2024-25 amends).
-- **Consolidated Appendix 4RE:** not retrieved. The 4RE rice rates come from the 4RE section of the May 2025 change list.
+- **Appendix 4RE as amended after 10.10.2024:** the original Appendix 4RE w.e.f. 10.10.2024 is now in the source set (indexed, citable), but the 2025 and 2026 changes to 4RE are **not applied**, so 4RE rates are not used in any calculation. The 4RE rice rates come from the 4RE section of the May 2025 change list.
 - **RoDTEP after 31.12.2026:** no continuation found.
 
 ## Still inferred

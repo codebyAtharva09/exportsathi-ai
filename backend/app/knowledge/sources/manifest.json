@@ -1,5 +1,5 @@
 {
-  "manifest_version": "2026-12-12b",
+  "manifest_version": "2026-12-12c",
   "retrieved_on": "2026-12-12",
   "policy": "Only documents downloaded from official government hosts (content.dgft.gov.in, apeda.gov.in, egazette.gov.in) are indexed. Dates are taken from the document text itself; where the document does not state a date it is null. Entries with status 'unavailable' were needed but could not be retrieved from an official host and are NOT used for any answer.",
   "documents": [
@@ -87,9 +87,39 @@
       "publication_date": null,
       "effective_date": "2024-10-10",
       "status": "available",
-      "notes": "Notified under DGFT Notification 32/2024-25 (30.09.2024). Superseded for some tariff lines by the alignment of 01.05.2025 and 01.05.2026.",
+      "notes": "Notified under DGFT Notification 32/2024-25 (30.09.2024). Superseded for some tariff lines by the alignment of 01.05.2025 and 01.05.2026; the consolidated list as on 01.05.2025 is rodtep_appendix4r_2025_consolidated.",
       "sha256": "fc9c27c9e354b014e192794e66eb914bbf4abd68f01fdf626129176aa1a35827",
       "pages": 252,
+      "text_layer": "text",
+      "retrieved_on": "2026-12-12"
+    },
+    {
+      "id": "rodtep_appendix4r_2025_consolidated",
+      "file": "RoDTEP_Appendix4R_consolidated_wef_01May2025.pdf",
+      "title": "RoDTEP Appendix 4R - consolidated Schedule of rates and caps (DTA units) w.e.f. 01.05.2025",
+      "authority": "DGFT",
+      "url": "https://content.dgft.gov.in/Website/dgftprod/0f9aa468-8345-4b09-a8d0-9b7c8be5920f/Appendix%204R%20%281%29.pdf",
+      "publication_date": "2025-05-26",
+      "effective_date": "2025-05-01",
+      "status": "available",
+      "notes": "Footer: notified vide Notification No. 10 dated 26.05.2025. 10,780 entries. Rates are printed as fractions (0.009 = 0.9%) and the leading zero of chapters 01-09 is missing from the code. Base for the lines current on 01.05.2025; the 2026 change list is applied on top. It holds 38 lines and omits 13 lines compared with the 2024 list plus the May 2025 change list.",
+      "sha256": "5dbb86d4615260e8e3ce9c0cb7c1b5a2582565655cc2dac48978f92c6dbc7da9",
+      "pages": 287,
+      "text_layer": "text",
+      "retrieved_on": "2026-12-12"
+    },
+    {
+      "id": "rodtep_appendix4re_2024",
+      "file": "RoDTEP_Appendix4RE_wef_10Oct2024.pdf",
+      "title": "RoDTEP Appendix 4RE - Schedule of rates and caps (AA/EOU/SEZ) w.e.f. 10.10.2024",
+      "authority": "DGFT",
+      "url": "https://content.dgft.gov.in/Website/Appendix+4RE+wef+10+October+2024.pdf",
+      "publication_date": "2024-09-30",
+      "effective_date": "2024-10-10",
+      "status": "available",
+      "notes": "Notified under Notification 32/2024-25 (30.09.2024). Indexed for reference and citation only. The 2025 and 2026 changes to 4RE are NOT applied, so 4RE rates are not used in any calculation except the rice rates cited from the May 2025 change list.",
+      "sha256": "defb1847ddedab94923db1823f0e877df5f8c49d2bc560eefd01e685d98432f8",
+      "pages": 155,
       "text_layer": "text",
       "retrieved_on": "2026-12-12"
     },
@@ -402,13 +432,6 @@
       "title": "Any continuation of RoDTEP beyond 31.12.2026",
       "authority": "DGFT",
       "reason": "None found on the DGFT notifications list as read on 12.12.2026. Exports after 31.12.2026 get no calculation.",
-      "status": "unavailable"
-    },
-    {
-      "id": "rodtep_appendix_4re_consolidated",
-      "title": "Consolidated RoDTEP Appendix 4RE (AA/EOU/SEZ) schedule",
-      "authority": "DGFT",
-      "reason": "Not retrieved. 4RE rates for rice are taken from the 4RE section of the May 2025 tariff-alignment list (Notification 11/2025-26, w.e.f. 01.06.2025).",
       "status": "unavailable"
     },
     {
