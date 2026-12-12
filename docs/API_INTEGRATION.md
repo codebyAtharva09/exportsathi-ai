@@ -40,5 +40,6 @@ Open the web app with `?embed=1` (for example in an iframe) to hide the applicat
 
 ## Connecting a specific system
 
-An adapter for a given system (for example Xport-Pro) would map this payload to that system's own format and call the
+The app includes a replica of the XportPRO stages (`/api/xport`), built by the team for demonstration; it is not the
+Softlink product. An adapter for a real system would map this payload to that system's own format and call the
 endpoints above. No such adapter is built yet; nothing in LogiSEAL claims an integration with any vendor.

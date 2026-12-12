@@ -42,6 +42,7 @@ class Shipment(Base):
     documents: Mapped[list["Document"]] = relationship(back_populates="shipment", cascade="all, delete-orphan")
     discrepancies: Mapped[list["Discrepancy"]] = relationship(back_populates="shipment", cascade="all, delete-orphan")
     generated: Mapped[list["GeneratedDocument"]] = relationship(back_populates="shipment", cascade="all, delete-orphan")
+    export_job: Mapped["ExportJob | None"] = relationship(back_populates="shipment", cascade="all, delete-orphan", uselist=False)
 
 
 class Document(Base):
@@ -104,6 +105,21 @@ class GeneratedDocument(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
 
     shipment: Mapped[Shipment] = relationship(back_populates="generated")
+
+
+class ExportJob(Base):
+    """A shipment in the XportPRO replica. `data` is the approved hand-off it received; see services/xport.py."""
+    __tablename__ = "export_jobs"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    shipment_id: Mapped[int] = mapped_column(ForeignKey("shipments.id", ondelete="CASCADE"), index=True, unique=True)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    fingerprint: Mapped[str] = mapped_column(String(16), default="")
+    shipping: Mapped[dict] = mapped_column(JSON, default=dict)  # Shipping Bill, transport document, vessel
+    bank: Mapped[dict] = mapped_column(JSON, default=dict)  # documents sent, payment due
+    receipts: Mapped[list] = mapped_column(JSON, default=list)  # [{id, date, amount, reference}]
+    received_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+
+    shipment: Mapped[Shipment] = relationship(back_populates="export_job")
 
 
 class Registration(Base):
