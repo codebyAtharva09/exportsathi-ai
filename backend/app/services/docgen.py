@@ -69,6 +69,13 @@ def generate_pdf(kind: str, g: dict, ref: str, approved: dict | None = None, ver
     t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.5, GRID), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EAF3FB")),
                            ("BACKGROUND", (0, 2), (-1, 2), colors.HexColor("#EAF3FB")), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
     story += [t, Spacer(1, 8)]
+    lc = g.get("credit") or {}
+    if lc.get("number") and kind != "shipping_bill_draft":
+        from xml.sax.saxutils import escape
+
+        story += [Paragraph(f"Documentary Credit No. {escape(lc['number'])}" + (f" dated {lc['issued']}" if lc.get("issued") else ""), bold), Spacer(1, 4)]
+        if kind == "commercial_invoice" and lc.get("goods") and lc.get("quote_goods"):
+            story += [Paragraph("Goods as described in the credit: " + escape(" ".join(lc["goods"].split())), small), Spacer(1, 6)]
 
     items = g.get("items") or []
     if kind == "packing_list":

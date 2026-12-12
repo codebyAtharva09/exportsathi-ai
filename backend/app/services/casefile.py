@@ -33,7 +33,7 @@ def _facts(d: Document) -> str:
     """The commercial content, to tell a second copy from a different version."""
     f = d.fields or {}
     items = [[i.get(k) for k in ("hs_code", "qty", "unit_price", "amount", "packages")] for i in f.get("items") or []]
-    return json.dumps([items, (f.get("totals") or {}).get("amount"), f.get("incoterm"), f.get("currency")], default=str)
+    return json.dumps([items, (f.get("totals") or {}).get("amount"), f.get("incoterm"), f.get("currency"), f.get("credit"), f.get("hs_codes") if f.get("credit") else None], default=str)
 
 
 def covers(docs) -> set[str]:
@@ -52,7 +52,7 @@ def choose(docs: list[Document]) -> tuple[dict[str, Document], list[Finding]]:
     for kind, group in by_type.items():
         files = [d for d in group if d.source_format != "email"] or group  # an e-mail body gives way to its attachment
         label = DOC_LABELS.get(kind, kind).lower()
-        best = sorted(files, key=lambda d: -len(d.fields or {}))[0]
+        best = min(files, key=lambda d: (-sum(not k.startswith("_") for k in d.fields or {}), -d.id))  # the fullest copy; the latest one when equal
         if len(files) > 1 and len({_facts(d) for d in files}) > 1:
             numbers = {_base_no(d) for d in files if _base_no(d)}
             if len(numbers) <= 1 or (kind in ("purchase_order", "proforma_invoice") and any(_revision(d) for d in files)):

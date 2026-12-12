@@ -122,6 +122,7 @@ _TITLES = {
     "purchase_order": r"purchase order", "proforma_invoice": r"pro\s?-?forma invoice", "packing_list": r"(?:detailed )?packing list(?: and weight note)?|weight list",
     "commercial_invoice": r"(?:commercial |export )?invoice(?: cum packing list)?", "shipping_instructions": r"shipping instructions?", "shipping_bill": r"shipping bill(?: for export)?",
     "transport_document": r"(?:ocean )?bill of lading|air\s?way\s?bill", "supplier_invoice": r"tax invoice|supplier invoice",
+    "letter_of_credit": r"(?:irrevocable )?(?:documentary credit|letter of credit)|mt ?700.*|issue of a documentary credit",
 }
 
 

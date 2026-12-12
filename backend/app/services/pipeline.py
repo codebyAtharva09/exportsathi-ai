@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from ..core.config import get_settings
 from ..core.db import is_sqlite
 from ..models import AuditLog, Discrepancy, Document, Shipment
-from . import casefile, extractor, knowledge, llm
+from . import casefile, credit, extractor, knowledge, llm, rootcause
 from .ingest import IngestResult, check_file, ingest, split_documents
 from rapidfuzz import fuzz
 
@@ -67,10 +67,14 @@ def process_file(db: Session, shipment: Shipment, filename: str, data: bytes, mi
 
 def _store(db: Session, shipment: Shipment, filename: str, path: Path, mime: str, res: IngestResult, parent_id: int | None, hint: str) -> Document:
     """Classify one document, read its fields and save it. hint: the file name, when it describes this document alone."""
-    doc_type, conf = extractor.classify(res.text, hint)
-    fields, fconf = extractor.extract_fields(res.text, res.tables, doc_type, res.decimal_comma)
+    if credit.looks_like_credit(res.text):
+        doc_type, conf = credit.LC, 0.95
+        fields, fconf = credit.read(res.text)
+    else:
+        doc_type, conf = extractor.classify(res.text, hint)
+        fields, fconf = extractor.extract_fields(res.text, res.tables, doc_type, res.decimal_comma)
     method = "ocr+rules" if res.used_ocr else "rules"
-    if llm.enabled() and res.text and (len(fields) < 8 or not fields.get("items")):
+    if llm.enabled() and doc_type != credit.LC and res.text and (len(fields) < 8 or not fields.get("items")):
         fields, fconf, used = llm.merge(fields, fconf, llm.extract(res.text, doc_type))
         method += "+llm" if used else ""
     d = Document(shipment_id=shipment.id, filename=filename, stored_path=str(path), mime=mime, source_format=res.source_format,
@@ -261,7 +265,10 @@ def _key(x) -> tuple:
 def analyze(db: Session, shipment: Shipment) -> dict:
     docs = [d for d in shipment.documents if d.doc_type != "unknown" and (d.fields or {})]
     # When an email and its attachment carry the same doc type, trust the attachment.
-    chosen, set_findings = casefile.choose(docs)
+    used, set_findings = casefile.choose(docs)
+    # The letter of credit is a set of conditions, not one more copy of the data: it never votes on a value.
+    chosen = {k: d for k, d in used.items() if k != credit.LC}
+    lc, lc_report, causes = used.get(credit.LC), None, None
     if chosen:
         golden, findings = reconcile([Doc(d.id, d.doc_type, d.fields) for d in chosen.values()], hs_lookup=knowledge.hs_lookup,
                                      declared=_declared(shipment, chosen), confirmed_hs=shipment.confirmed_hs or None)
@@ -271,6 +278,7 @@ def analyze(db: Session, shipment: Shipment) -> dict:
         for f in findings:  # one of two invoices is not wrong for being smaller than the order: never offer to overwrite it
             if several & set(f.suggestion.get("apply_to") or []) and "value" in f.suggestion and f.field.split(".")[-1] in ("qty", "amount", "packages", "net_wt_kg", "gross_wt_kg"):
                 f.suggestion = {"reason": "There is more than one document of this type on the shipment. Settle that first.", "apply_to": f.suggestion["apply_to"]}
+        causes = rootcause.explain([Doc(d.id, d.doc_type, d.fields) for d in chosen.values()], findings, golden)
         findings += set_findings + casefile.checks(db, shipment, docs, chosen)
     else:
         golden, findings = {"sources": {}}, []
@@ -281,6 +289,11 @@ def analyze(db: Session, shipment: Shipment) -> dict:
                            "currency": (intake_f.get("fob_value") or {}).get("currency"), "port_loading": intake_f.get("port_loading"),
                            "port_discharge": intake_f.get("port_discharge"), "totals": {"amount": item.get("amount"), "qty": item.get("qty")},
                            "sources": {"all": "declared shipment details"}})
+    if lc is not None:
+        lc_report, lc_findings = credit.check(lc, chosen, golden, set((shipment.intake or {}).get("completed_actions") or []))
+        findings += lc_findings if chosen else []
+        golden["credit"] = {"number": lc.fields.get("doc_no"), "issued": lc.fields.get("date"), "goods": (lc.fields.get("credit") or {}).get("goods"),
+                            "quote_goods": not any(r["key"] == "hs_code" and r["status"] == "problem" for r in lc_report["checks"])}
     findings += _unreadable(shipment)
 
     first = next((i.get("description") for i in golden.get("items", []) if i.get("description")), None)
@@ -326,7 +339,8 @@ def analyze(db: Session, shipment: Shipment) -> dict:
     shipment.destination_country = golden.get("destination_country") or shipment.destination_country
     shipment.status = ("verified" if chosen and counts["critical"] == 0 and counts["warning"] == 0
                        else "review" if chosen or shipment.confirmed_hs else "draft")
-    shipment.analysis = {"counts": counts, "documents_used": {k: v.id for k, v in chosen.items()}, "compliance": plan,
+    shipment.analysis = {"counts": counts, "documents_used": {k: v.id for k, v in used.items()}, "compliance": plan,
+                         "credit": lc_report, "root_causes": causes,
                          "incentives": inc, "readiness": ready["score"], "readiness_detail": ready}
     audit(db, shipment.id, "shipment_analyzed", readiness=ready["score"], **counts)
     a = shipment.approval or {}

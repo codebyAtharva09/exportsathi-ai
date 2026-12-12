@@ -15,7 +15,7 @@ from datetime import date as _date, datetime as _dt
 from typing import Any
 
 DOC_TYPES = ["purchase_order", "commercial_invoice", "packing_list", "shipping_instructions", "proforma_invoice",
-             "supplier_invoice", "shipping_bill", "transport_document"]
+             "supplier_invoice", "shipping_bill", "transport_document", "letter_of_credit"]
 DOC_LABELS = {
     "purchase_order": "Purchase Order",
     "commercial_invoice": "Commercial Invoice",
@@ -25,6 +25,7 @@ DOC_LABELS = {
     "supplier_invoice": "Supplier Invoice",
     "shipping_bill": "Shipping Bill",
     "transport_document": "Bill of Lading / Air Waybill",
+    "letter_of_credit": "Letter of Credit",
     "unknown": "Unclassified",
 }
 
