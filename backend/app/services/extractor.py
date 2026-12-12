@@ -14,13 +14,17 @@ import re
 from datetime import date as _date, datetime as _dt
 from typing import Any
 
-DOC_TYPES = ["purchase_order", "commercial_invoice", "packing_list", "shipping_instructions", "proforma_invoice"]
+DOC_TYPES = ["purchase_order", "commercial_invoice", "packing_list", "shipping_instructions", "proforma_invoice",
+             "supplier_invoice", "shipping_bill", "transport_document"]
 DOC_LABELS = {
     "purchase_order": "Purchase Order",
     "commercial_invoice": "Commercial Invoice",
     "packing_list": "Packing List",
     "shipping_instructions": "Shipping Instructions",
     "proforma_invoice": "Proforma Invoice",
+    "supplier_invoice": "Supplier Invoice",
+    "shipping_bill": "Shipping Bill",
+    "transport_document": "Bill of Lading / Air Waybill",
     "unknown": "Unclassified",
 }
 
@@ -30,12 +34,32 @@ _KEYWORDS = {
     "packing_list": [("packing list", 6), ("gross weight", 2), ("net weight", 2), ("marks & nos", 2), ("marks and numbers", 2), ("carton", 1), ("dimensions", 1)],
     "shipping_instructions": [("shipping instruction", 6), ("notify party", 3), ("booking", 2), ("vessel", 2), ("please arrange", 2), ("bill of lading", 2), ("container", 1)],
     "proforma_invoice": [("proforma invoice", 7), ("pro forma", 6), ("proforma", 5)],
+    # Keywords starting with "r:" are regular expressions (short words such as LEO or IEC must match as whole words).
+    "supplier_invoice": [("supplier invoice", 7), ("tax invoice", 5), ("place of supply", 3), ("r:\\b[cs]gst\\b", 2), ("igst", 2), ("taxable value", 2),
+                         ("supply meant for export", 3), ("export under lut", 3), ("goods supplied for export", 3), ("r:\\bgstin\\b", 1)],
+    "shipping_bill": [("shipping bill for export", 8), ("shipping bill", 5), ("r:\\bsb no", 4), ("let export order", 5), ("r:\\bleo\\b", 3), ("icegate", 4),
+                      ("r:\\biec\\b", 1), ("port code", 3), ("fob value", 3), ("ad code", 4), ("rodtep", 1), ("drawback", 1)],
+    "transport_document": [("bill of lading", 5), ("air waybill", 7), ("airway bill", 6), ("r:\\bb/l\\b", 3), ("awb no", 5), ("r:\\bawb\\b", 3),
+                           ("airport of departure", 4), ("airport of destination", 3), ("voyage", 2), ("port of loading", 1), ("freight prepaid", 3),
+                           ("freight collect", 3), ("shipped on board", 3), ("on board", 1), ("notify party", 1), ("shipper", 1), ("consignee", 1),
+                           ("vessel", 1), ("carrier", 1), ("place of receipt", 2), ("seal no", 1)],
 }
+# A tax invoice from a supplier to the exporter is not a commercial invoice: the commercial one names a foreign buyer and an export term.
+_EXPORT_MARKER = re.compile(r"(?i)commercial invoice|export invoice|\b(?:" + "|".join(["EXW", "FCA", "FAS", "FOB", "CFR", "CIF", "CPT", "CIP", "DAP", "DPU", "DDP"]) +
+                            r")\b|port of discharge|final destination|country of destination|incoterm")
+
+
+def _score(hay: str, kws: list) -> int:
+    return sum(w for k, w in kws if (re.search(k[2:], hay) if k.startswith("r:") else k in hay))
 
 
 def classify(text: str, filename: str = "") -> tuple[str, float]:
     hay = f"{filename.lower().replace('_', ' ')} \n {text.lower()[:4000]}"
-    scores = {t: sum(w for k, w in kws if k in hay) for t, kws in _KEYWORDS.items()}
+    scores = {t: _score(hay, kws) for t, kws in _KEYWORDS.items()}
+    if scores["supplier_invoice"] and not _EXPORT_MARKER.search(hay):
+        scores["commercial_invoice"] = max(0, scores["commercial_invoice"] - 4)  # no export wording: lean to the supplier's tax invoice
+    elif scores["supplier_invoice"]:
+        scores["supplier_invoice"] = 0
     best = max(scores, key=scores.get)
     total = sum(scores.values())
     if scores[best] == 0:
@@ -52,7 +76,7 @@ COUNTRIES = {
     "uae": "UAE", "united arab emirates": "UAE", "dubai": "UAE", "abu dhabi": "UAE", "jebel ali": "UAE", "sharjah": "UAE",
     "usa": "USA", "united states": "USA", "u.s.a": "USA", "america": "USA", "new york": "USA", "los angeles": "USA", "houston": "USA", "chicago": "USA",
     "united kingdom": "UK", "uk": "UK", "england": "UK", "london": "UK", "felixstowe": "UK", "southampton": "UK",
-    "germany": "Germany", "hamburg": "Germany", "netherlands": "Netherlands", "holland": "Netherlands", "rotterdam": "Netherlands",
+    "germany": "Germany", "hamburg": "Germany", "frankfurt": "Germany", "netherlands": "Netherlands", "holland": "Netherlands", "rotterdam": "Netherlands",
     "australia": "Australia", "sydney": "Australia", "melbourne": "Australia", "saudi arabia": "Saudi Arabia", "jeddah": "Saudi Arabia", "dammam": "Saudi Arabia",
     "riyadh": "Saudi Arabia", "italy": "Italy", "genoa": "Italy", "spain": "Spain", "valencia": "Spain", "belgium": "Belgium", "antwerp": "Belgium",
     "france": "France", "le havre": "France", "kenya": "Kenya", "mombasa": "Kenya", "nairobi": "Kenya", "tanzania": "Tanzania", "dar es salaam": "Tanzania",
@@ -478,10 +502,18 @@ def _extract_fields(text: str, tables: list[list[list[str]]], doc_type: str) -> 
         "packing_list": ["packing list", "p\\.?l\\.?", "p/l", "invoice"],
         "shipping_instructions": ["shipping instructions?", "s\\.?i\\.?", "booking", "ref(?:erence)?"],
         "proforma_invoice": ["proforma invoice", "pi", "invoice"],
+        "supplier_invoice": ["tax invoice", "supplier invoice", "invoice", "inv\\.?"],
+        "shipping_bill": ["shipping bill", "sb", "s/b"],
+        "transport_document": ["bill of lading", "b/l", "air waybill", "airway bill", "awb", "mawb", "hawb"],
     }.get(doc_type, ["invoice", "order", "ref(?:erence)?", "document"])
     v, c = _label(text, [rf"{lab}\s*(?:no\.?|number|#)" for lab in no_labels] + no_labels, r"([A-Z0-9][A-Z0-9\-/\.]{2,30})")
     put("doc_no", v, c)
-    v, c = _label(text, ["invoice date", "date of (?:order|invoice|issue)", "order date", "po date", "date", "dated"], DATE_VALUE)
+    date_labels = ["invoice date", "date of (?:order|invoice|issue)", "order date", "po date", "date", "dated"]
+    if doc_type == "shipping_bill":
+        date_labels = ["sb date", "shipping bill date"] + date_labels
+    elif doc_type == "transport_document":
+        date_labels = ["date of issue", "shipped on board date", "on board date", "date of shipment"] + date_labels
+    v, c = _label(text, date_labels, DATE_VALUE)
     put("date", v, c)
     d = to_date(v)
     if d:
@@ -523,9 +555,9 @@ def _extract_fields(text: str, tables: list[list[list[str]]], doc_type: str) -> 
     put("currency", cur, c)
     inc = re.search(rf"\b({'|'.join(re.escape(i) for i in INCOTERMS)})\b", text)
     put("incoterm", inc.group(1).replace("CNF", "CFR").replace("C&F", "CFR") if inc else None, 0.75)
-    v, c = _label(text, ["port of loading", "loading port", "port of shipment", "pol", "port of export"])
+    v, c = _label(text, ["port of loading", "loading port", "port of shipment", "pol", "port of export", "airport of departure"])
     put("port_loading", re.split(r"\s{2,}|\|", v)[0] if v else None, c)
-    v, c = _label(text, ["port of discharge", "discharge port", "pod", "destination port", "port of destination"])
+    v, c = _label(text, ["port of discharge", "discharge port", "pod", "destination port", "port of destination", "airport of destination"])
     put("port_discharge", re.split(r"\s{2,}|\|", v)[0] if v else None, c)
     v, c = _label(text, ["country of final destination", "final destination", "destination country", "country of destination"])
     dest = country_of(v) or v
@@ -535,6 +567,23 @@ def _extract_fields(text: str, tables: list[list[list[str]]], doc_type: str) -> 
     put("destination_country", dest, c)
     v, c = _label(text, ["payment terms?", "terms of payment", "payment"])
     put("payment_terms", v, c)
+
+    if doc_type == "transport_document":
+        name, _, c = _block(text, ["notify party", "notify"])
+        put("notify_party", name, c)
+        v, c = _label(text, ["vessel\\s*/\\s*voyage", "vessel(?: name)?", "flight(?: no\\.?)?(?:\\s*/\\s*date)?"])
+        put("vessel", re.split(r"\s{2,}|\|", v)[0] if v else None, c)
+        m = re.search(r"(?i)\bfreight\s*[:\-]?\s*(prepaid|collect)\b", text)
+        put("freight_terms", m.group(1).lower() if m else None, 0.8)
+        v, c = _label(text, ["description of goods", "goods description", "description of packages and goods", "description"])
+        put("goods_description", v, c)
+    if doc_type == "shipping_bill":
+        v, c = _label(text, ["ad code", "authori[sz]ed dealer code"], r"([A-Z0-9]{5,20})\b")
+        put("ad_code", v, c)
+        v, c = _label(text, ["port code"], r"([A-Z]{2}[A-Z0-9]{3,4})\b")
+        put("port_code", v, c)
+        v, c = _label(text, ["incentives?(?: claimed)?", "scheme"])
+        put("incentive_claimed", v, c)
 
     items, charges, row_totals = parse_tables(tables)
     items = items or items_from_text(text)
@@ -547,7 +596,7 @@ def _extract_fields(text: str, tables: list[list[list[str]]], doc_type: str) -> 
     put("hs_codes", sorted(h for h in hs_found if h), 0.8)
 
     totals: dict[str, float | None] = {}
-    amt_labels = ["total invoice value", "total order value", "total amount", "invoice total", "grand total", "total value", "total fob value", "total cif value", "order total"]
+    amt_labels = ["total invoice value", "total order value", "total amount", "invoice total", "grand total", "total value", "total fob value", "total cif value", "order total"] + (["fob value"] if doc_type == "shipping_bill" else [])
     v, _ = _label(text, amt_labels, rf"(?:[A-Z]{{3}}\s*)?({_NUM})")
     totals["amount"] = to_number(v) if v else row_totals.get("amount")
     if totals["amount"] is None:
@@ -563,6 +612,10 @@ def _extract_fields(text: str, tables: list[list[list[str]]], doc_type: str) -> 
     totals["packages"] = to_number(m.group(1)) if m else row_totals.get("packages")
     m = re.search(rf"(?i)total\s+(?:quantity|qty)[ \t]*[:\-]?[ \t]*({_NUM})", text)
     totals["qty"] = to_number(m.group(1)) if m else row_totals.get("qty")
+    if doc_type == "transport_document" and totals.get("packages") is None:
+        m = re.search(rf"(?i)\b(?:number of packages|packages|pkgs)[ \t]*[:\-][ \t]*({_NUM})", text) or \
+            re.search(rf"(?i)\b({_NUM})[ \t]+(?:packages|pkgs|cartons|bags|boxes)\b", text)
+        totals["packages"] = to_number(m.group(1)) if m else None
     if items:
         for key, ik in [("qty", "qty"), ("net_wt_kg", "net_wt_kg"), ("gross_wt_kg", "gross_wt_kg"), ("packages", "packages")]:
             vals = [i[ik] for i in items if i.get(ik) is not None]
@@ -573,6 +626,10 @@ def _extract_fields(text: str, tables: list[list[list[str]]], doc_type: str) -> 
             totals["amount"] = round(sum(amts) + sum(c["amount"] for c in charges), 2)
     totals = {k: v for k, v in totals.items() if v is not None}
     put("totals", totals, 0.75 if totals else 0)
+    if doc_type == "transport_document":
+        for k in ("items", "charges"):  # a transport document carries one gross weight and package count, not priced lines
+            f.pop(k, None)
+            conf.pop(k, None)
     return f, conf
 
 
@@ -582,4 +639,7 @@ REQUIRED = {
     "packing_list": ["doc_no", "buyer", "items", "totals"],
     "shipping_instructions": ["buyer", "port_loading", "port_discharge", "destination_country"],
     "proforma_invoice": ["doc_no", "buyer", "currency", "items"],
+    "supplier_invoice": ["doc_no", "seller", "items"],
+    "shipping_bill": ["doc_no", "seller", "items"],
+    "transport_document": ["doc_no", "seller", "buyer", "port_loading", "port_discharge"],
 }

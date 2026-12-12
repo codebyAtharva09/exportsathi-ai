@@ -17,12 +17,26 @@ from .extractor import DOC_LABELS, REQUIRED
 
 # Which document is the source of truth for which field (first = strongest).
 AUTHORITY = {
-    "commercial": ["purchase_order", "proforma_invoice", "commercial_invoice", "packing_list", "shipping_instructions"],
-    "weights": ["packing_list", "commercial_invoice", "shipping_instructions", "purchase_order", "proforma_invoice"],
-    "logistics": ["shipping_instructions", "commercial_invoice", "purchase_order", "proforma_invoice", "packing_list"],
-    "exporter": ["commercial_invoice", "packing_list", "shipping_instructions", "proforma_invoice", "purchase_order"],
-    "classification": ["commercial_invoice", "packing_list", "shipping_instructions", "purchase_order", "proforma_invoice"],
+    "commercial": ["purchase_order", "proforma_invoice", "commercial_invoice", "packing_list", "shipping_instructions", "transport_document", "shipping_bill"],
+    "weights": ["packing_list", "commercial_invoice", "shipping_instructions", "transport_document", "purchase_order", "proforma_invoice"],
+    "logistics": ["shipping_instructions", "transport_document", "commercial_invoice", "shipping_bill", "purchase_order", "proforma_invoice", "packing_list"],
+    "exporter": ["commercial_invoice", "packing_list", "shipping_instructions", "shipping_bill", "transport_document", "proforma_invoice", "purchase_order"],
+    "classification": ["commercial_invoice", "packing_list", "shipping_bill", "shipping_instructions", "purchase_order", "proforma_invoice"],
 }
+# The supplier invoice is between the exporter and the factory (other parties, other price), so it takes part in no field below.
+# Only the Shipping Bill and the Bill of Lading / Air Waybill are limited to the fields they really state; every other type takes part in all.
+SUPPLIER = "supplier_invoice"
+ONLY_FIELDS = {
+    "transport_document": {"buyer", "seller", "port_loading", "port_discharge", "destination_country", "totals.gross_wt_kg", "totals.packages"},
+    "shipping_bill": {"seller", "port_loading", "port_discharge", "destination_country", "currency", "hs_code", "qty", "totals.amount"},
+}
+FOB_TERMS = {"EXW", "FCA", "FAS", "FOB"}  # the Shipping Bill value is FOB, so it is compared with a total only when the invoice is on these terms
+
+
+def _takes_part(doc_type: str, key: str) -> bool:
+    if doc_type == SUPPLIER:
+        return False
+    return key in ONLY_FIELDS[doc_type] if doc_type in ONLY_FIELDS else True
 HEADER_FIELDS = [
     # field, path, kind, authority, severity when different
     ("buyer", ("buyer", "name"), "name", "commercial", "warning"),
@@ -234,7 +248,7 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
     by_type = {d.doc_type: d for d in docs}
     # -- header fields
     for name, path, kind, authority, sev in HEADER_FIELDS:
-        vals = {dt: _get(d.fields, path) for dt, d in by_type.items() if _get(d.fields, path) not in (None, "")}
+        vals = {dt: _get(d.fields, path) for dt, d in by_type.items() if _get(d.fields, path) not in (None, "") and _takes_part(dt, name)}
         if declared.get(name) not in (None, "") and vals:
             vals[DECLARED] = declared[name]
         if not vals:
@@ -262,7 +276,10 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
     # -- totals across documents
     golden_totals = {}
     for tname, authority, sev in TOTAL_FIELDS:
-        vals = {dt: (d.fields.get("totals") or {}).get(tname) for dt, d in by_type.items() if (d.fields.get("totals") or {}).get(tname) is not None}
+        vals = {dt: (d.fields.get("totals") or {}).get(tname) for dt, d in by_type.items()
+                if (d.fields.get("totals") or {}).get(tname) is not None and _takes_part(dt, f"totals.{tname}")}
+        if tname == "amount" and golden.get("incoterm") and str(golden["incoterm"]).upper() not in FOB_TERMS:
+            vals.pop("shipping_bill", None)  # an FOB value against a CIF or CFR total is not like for like
         if (declared.get("totals") or {}).get(tname) is not None and vals:
             vals[DECLARED] = declared["totals"][tname]
         if not vals:
@@ -289,10 +306,10 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
 
     # -- line items
     golden_items = []
-    for gi, group in enumerate(_match_items(docs)):
+    for gi, group in enumerate(_match_items(sorted((d for d in docs if d.doc_type != SUPPLIER), key=lambda d: d.doc_type == "shipping_bill"))):
         item_out = {"description": next(iter(group.values()))[1].get("description")}
         for fname, kind, authority, sev in ITEM_FIELDS:
-            vals = {dt: it.get(fname) for dt, (_, it) in group.items() if it.get(fname) not in (None, "")}
+            vals = {dt: it.get(fname) for dt, (_, it) in group.items() if it.get(fname) not in (None, "") and _takes_part(dt, fname)}
             if not vals:
                 continue
             canon = {dt: _canon(v, kind) for dt, v in vals.items()}
@@ -332,6 +349,7 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
                                     suggestion={"reason": "Add the line to the documents that miss it, or remove it if it was cancelled.",
                                                 "apply_to": [by_type[d].id for d in missing_in]}))
         golden_items.append(item_out)
+        findings += _supplier_quantity(by_type.get(SUPPLIER), item_out, group, gi)
     golden["items"] = golden_items
 
 
@@ -376,6 +394,39 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
 
     _back_to_own_unit(findings, conv)
     return golden, findings
+
+
+def _unit_key(u: Any) -> str:
+    return re.sub(r"[^A-Z]", "", str(u or "").upper()).rstrip("S")
+
+
+def _supplier_quantity(supplier: Doc | None, item_out: dict, group: dict, gi: int) -> list[Finding]:
+    """Warn when more of an item is exported than the supplier invoice says was bought. A missing supplier invoice, a line
+    that cannot be matched, or a different kind of unit gives no finding."""
+    qty = item_out.get("qty")
+    if supplier is None or not qty:
+        return []
+    ref = next(iter(group.values()))[1]
+    best, best_score = None, 0.0
+    for idx, it in enumerate(supplier.fields.get("items") or []):
+        sc = fuzz.token_set_ratio(_canon(ref.get("description"), "text") or "", _canon(it.get("description"), "text") or "")
+        if ref.get("hs_code") and it.get("hs_code") and ref["hs_code"][:6] == it["hs_code"][:6]:
+            sc += 25
+        if sc > best_score:
+            best, best_score = (idx, it), sc
+    if best is None or best_score < 70 or best[1].get("qty") is None:
+        return []
+    bought, unit = best[1]["qty"], item_out.get("unit")
+    if unit and best[1].get("unit") and _unit_key(unit) != _unit_key(best[1]["unit"]):
+        return []
+    if qty <= bought + max(0.005 * bought, 0.01):
+        return []
+    desc = item_out.get("description") or f"item {gi + 1}"
+    return [Finding("item_qty_exceeds_supplier", "warning", "qty",
+                    f"Exporting more than was bought: '{desc}' is exported as {fmt(qty)} but the Supplier Invoice shows only {fmt(bought)}.",
+                    values={**{dt: it.get("qty") for dt, (_, it) in group.items() if it.get("qty") is not None}, SUPPLIER: bought}, item_index=gi,
+                    suggestion={"reason": "Check the supplier invoice is complete (other purchase invoices may cover the rest), or correct the exported quantity.",
+                                "apply_to": []})]
 
 
 def score(findings: list[Finding], compliance_actions: int = 0) -> float:

@@ -52,7 +52,7 @@ class Document(Base):
     stored_path: Mapped[str] = mapped_column(String(512))
     mime: Mapped[str] = mapped_column(String(128), default="")
     source_format: Mapped[str] = mapped_column(String(16), default="")  # pdf | excel | image | email | text
-    doc_type: Mapped[str] = mapped_column(String(32), default="unknown")  # purchase_order | commercial_invoice | packing_list | shipping_instructions
+    doc_type: Mapped[str] = mapped_column(String(32), default="unknown")  # purchase_order | commercial_invoice | packing_list | shipping_instructions | proforma_invoice | supplier_invoice | shipping_bill | transport_document
     doc_type_confidence: Mapped[float] = mapped_column(Float, default=0)
     text: Mapped[str] = mapped_column(Text, default="")
     fields: Mapped[dict] = mapped_column(JSON, default=dict)

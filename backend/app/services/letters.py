@@ -10,7 +10,8 @@ from .extractor import DOC_LABELS
 from .reconcile import DECLARED, FIELD_LABELS, fmt
 
 TO_ROLE = {"purchase_order": "Buyer (purchasing contact)", "commercial_invoice": "Invoicing / accounts team", "packing_list": "Packing and dispatch team",
-           "shipping_instructions": "Freight forwarder or CHA", "proforma_invoice": "Sales / invoicing team"}
+           "shipping_instructions": "Freight forwarder or CHA", "proforma_invoice": "Sales / invoicing team",
+           "supplier_invoice": "Supplier (accounts team)", "shipping_bill": "Customs broker (CHA)", "transport_document": "Shipping line, airline or freight forwarder"}
 PATH_LABELS = {"totals.amount": "Total amount", "totals.qty": "Total quantity", "totals.net_wt_kg": "Total net weight (kg)",
                "totals.gross_wt_kg": "Total gross weight (kg)", "totals.packages": "Total packages"}
 

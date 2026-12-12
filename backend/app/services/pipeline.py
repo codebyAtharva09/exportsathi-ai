@@ -116,7 +116,7 @@ def _declared(s: Shipment, docs: dict[str, Document]) -> dict:
         return {}
     out = {k: f.get(k) for k in ("incoterm", "destination_country") if f.get(k)}
     q, v = f.get("quantity") or {}, f.get("fob_value") or {}
-    doc_cur = next((d.fields.get("currency") for d in docs.values() if d.fields.get("currency")), None)
+    doc_cur = next((d.fields.get("currency") for d in docs.values() if d.fields.get("currency") and d.doc_type != "supplier_invoice"), None)  # a supplier invoice is in rupees
     totals = {}
     if q.get("kg"):
         totals["qty"] = q["kg"]
