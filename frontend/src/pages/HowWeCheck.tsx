@@ -16,6 +16,8 @@ const BASIS = [
     "Real data: whatever you upload. When they disagree, the suggestion follows the majority, then a priority order we set (for example, the buyer's order for price). That order is our assumption, so a person approves every change."],
   ["Official government documents", "Is the tariff line still in force? What does export policy say? Which RoDTEP rate is printed for it?",
     "Real data: DGFT, CBIC Gazette and APEDA files downloaded from government websites, stored with their file fingerprint and cited by page."],
+  ["The letter of credit", "Would the bank pay? Amount, currency, parties, goods description, ports, dates and documents asked for.",
+    "Real data: the credit you upload, tested with the articles of UCP 600, the rules of the International Chamber of Commerce that banks apply. The bank makes the decision."],
   ["Our own rule list", "Which registrations and certificates a product or destination usually needs.",
     "Written by the team. Entries not yet checked against their source are marked unverified on screen; treat them as a reminder, not as law."],
 ];

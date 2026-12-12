@@ -9,7 +9,7 @@ const ACCEPT = ".pdf,.xlsx,.xlsm,.xls,.csv,.txt,.md,.docx,.eml,image/*";
 /* ------------------------------------------------------------------ Documents */
 /** Standard document names. UN/EDIFACT code list 1001 (document name code); Indian list from Foreign Trade Policy 2023, para 2.06. */
 export const UN_CODE: Record<string, string> = { purchase_order: "220", proforma_invoice: "325", shipping_instructions: "340", commercial_invoice: "380", packing_list: "271",
-  supplier_invoice: "380", shipping_bill: "830", transport_document: "705" };
+  supplier_invoice: "380", shipping_bill: "830", transport_document: "705", letter_of_credit: "700" };
 const STANDARD_DOCS: [string, string, string][] = [
   ["Purchase order", "220", "read"], ["Proforma invoice", "325", "read"], ["Shipping instructions", "340", "read"],
   ["Commercial invoice", "380", "read and made"], ["Packing list", "271", "read and made"], ["Shipping Bill (goods declaration for export)", "830", "read, draft made"],

@@ -3,12 +3,14 @@ import { api, DOC_LABEL, DOC_SHORT, num } from "../../api";
 import type { Discrepancy, Shipment } from "../../api";
 import { Badge, Cites, Heading, Icon, Panel, Spinner } from "../../ui";
 import { CrossCheck } from "./CrossCheck";
+import { BankCheck, RootCauses } from "./BankCheck";
 import { stakeText } from "../../text";
 import { prettyDates } from "../../text";
 
 /** What a finding rests on, so nobody has to guess whether it is law, arithmetic or just two files disagreeing. */
 const basisOf = (code: string) =>
-  code === "hs_line_omitted" ? "Official government document (cited below)"
+  code.startsWith("lc_") ? "The letter of credit, tested with UCP 600 (the ICC rules banks apply)"
+  : code === "hs_line_omitted" ? "Official government document (cited below)"
   : code === "arithmetic" || code === "total_vs_lines" || code === "weight_logic" ? "Arithmetic inside one document"
   : code === "hs_incomplete" ? "ITC(HS) codes have 8 digits"
   : code === "hs_unknown" ? "Tariff list built from DGFT schedules"
@@ -44,7 +46,7 @@ function CorrectionRequest({ s }: { s: Shipment }) {
       <Heading title="Ask for corrected documents" sub="Draft an e-mail to whoever issued a document, listing what to correct. Nothing is sent from this app." />
       <div className="panel-body stack">
         <div className="form-row">
-          {types.map((t) => <button key={t} className="btn sm" disabled={busy === t} aria-pressed={open === t} onClick={() => draftFor(t)}>{busy === t ? <Spinner dark /> : null}Draft correction request: {DOC_LABEL[t] ?? t}</button>)}
+          {types.map((t) => <button key={t} className="btn sm" disabled={busy === t} aria-pressed={open === t} onClick={() => draftFor(t)}>{busy === t ? <Spinner dark /> : null}{t === "letter_of_credit" ? "Draft amendment request: Letter of Credit" : `Draft correction request: ${DOC_LABEL[t] ?? t}`}</button>)}
         </div>
         {msg && <div className="note" role="status" style={{ margin: 0 }}>{msg}</div>}
         {open && draft && (
@@ -133,6 +135,8 @@ export function StepCheck({ s, reload, onToast, setErr }: { s: Shipment; reload:
 
   return (
     <div className="grid">
+      <BankCheck s={s} reload={reload} onToast={onToast} />
+      <RootCauses s={s} />
       <Panel>
         <Heading title={openCount ? `${openCount} difference${openCount === 1 ? "" : "s"} to resolve` : "Differences between documents"}
           sub="Where your documents disagree with each other or with the rules. Apply the suggestion, or ignore it if the document is right."
@@ -199,7 +203,7 @@ export function StepCheck({ s, reload, onToast, setErr }: { s: Shipment; reload:
                   {isOpen(d) ? <>
                     {repl.map((c) => <button key={c} className="btn success sm" disabled={busy === d.id} onClick={() => confirmHs(d, c)}>Confirm {c}</button>)}
                     {d.suggestion.value !== undefined && repl.length === 0 && <button className="btn success sm" disabled={busy === d.id} onClick={() => act(d, "apply")}>{busy === d.id ? <Spinner /> : <Icon name="check" size={14} />}Apply</button>}
-                    {repl.length === 0 && d.field !== "documents" && <button className="btn sm" disabled={busy === d.id} onClick={() => { setEditing(d.id); setEditVal(d.suggestion.value != null ? String(d.suggestion.value) : ""); }}>Edit value</button>}
+                    {repl.length === 0 && d.field !== "documents" && d.field !== "credit" && <button className="btn sm" disabled={busy === d.id} onClick={() => { setEditing(d.id); setEditVal(d.suggestion.value != null ? String(d.suggestion.value) : ""); }}>Edit value</button>}
                     {d.status === "open" && <button className="btn sm" disabled={busy === d.id} onClick={() => act(d, "review")}>Needs review</button>}
                     <button className="btn sm" disabled={busy === d.id} onClick={() => { if (d.severity === "critical") { setExcusing(d.id); setWhy(""); } else act(d, "ignore"); }}>Ignore</button>
                   </> : <button className="btn ghost sm" onClick={() => act(d, "reopen")}>Reopen</button>}

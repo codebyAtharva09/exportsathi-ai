@@ -11,6 +11,7 @@ const SAMPLES = [
   { set: "basmati", label: "Basmati rice, Nhava Sheva to Jebel Ali", note: "PO, invoice (PDF), packing list (Excel), shipping instructions" },
   { set: "apparel", label: "Cotton T-shirts, Chennai to London", note: "Excel PO, grid invoice, scanned packing list, email" },
   { set: "spices", label: "Cumin seeds, Mundra to Hamburg", note: "All eight documents, including supplier invoice, shipping bill and bill of lading" },
+  { set: "credit", label: "Basmati rice, paid by letter of credit", note: "Documents agree with each other, but the bank would refuse them" },
 ];
 export default function Dashboard() {
   const [rows, setRows] = useState<ShipmentSummary[] | null>(null);

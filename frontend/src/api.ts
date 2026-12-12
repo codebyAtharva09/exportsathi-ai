@@ -76,8 +76,18 @@ export interface Shipment extends ShipmentSummary {
   intake: { raw_text?: string; fields?: IntakeFields; source?: Record<string, string>; completed_actions?: string[] };
   hs_recommendation: HsRecommendation; confirmed_hs: string;
   golden_record: Golden;
-  analysis: { counts?: Record<string, number>; documents_used?: Record<string, number>; compliance?: Compliance; incentives?: Incentives; readiness?: number; readiness_detail?: Readiness };
+  analysis: { counts?: Record<string, number>; documents_used?: Record<string, number>; compliance?: Compliance; incentives?: Incentives; readiness?: number; readiness_detail?: Readiness; credit?: CreditReport | null; root_causes?: RootCauseReport | null };
   documents: DocumentT[]; discrepancies: Discrepancy[];
+}
+export interface CreditReport {
+  document_id: number; number: string | null; currency: string | null; amount: number | null; passed: number; problems: number; amend: number; unread: string[]; note: string;
+  latest_shipment: string | null; expiry: string | null; present_by: string | null; days_to_present: number | null; checked_on: string;
+  checks: { key: string; label: string; basis: string; credit: string; document: string; status: "ok" | "problem" | "unknown"; action: string; amend: boolean }[];
+  documents: { kind: string; name: string; wording: string; status: string }[];
+}
+export interface RootCauseReport {
+  differences: number; proofs: string[];
+  causes: { title: string; detail: string; document_id: number | null; severity: string; covers: [string, string, number | null][]; effect?: { amount: number; currency: string } }[];
 }
 export interface Stats { shipments: number; documents: number; verified: number; avg_readiness: number; issues_caught: number; issues_resolved: number; incentives_surfaced_inr: number }
 export interface Health { status: string; app: string; llm: string; ocr: boolean; rule_version: string }
@@ -183,11 +193,11 @@ export const api = {
 export const DOC_LABEL: Record<string, string> = {
   purchase_order: "Purchase Order", commercial_invoice: "Commercial Invoice", packing_list: "Packing List",
   shipping_instructions: "Shipping Instructions", proforma_invoice: "Proforma Invoice", supplier_invoice: "Supplier Invoice",
-  shipping_bill: "Shipping Bill", transport_document: "Bill of Lading / Air Waybill", unknown: "Unclassified",
+  shipping_bill: "Shipping Bill", transport_document: "Bill of Lading / Air Waybill", letter_of_credit: "Letter of Credit", unknown: "Unclassified",
 };
 export const DOC_SHORT: Record<string, string> = {
   purchase_order: "PO", commercial_invoice: "Invoice", packing_list: "Packing List", shipping_instructions: "Shipping Instr.", proforma_invoice: "Proforma",
-  supplier_invoice: "Supplier inv.", shipping_bill: "Shipping Bill", transport_document: "BL / AWB",
+  supplier_invoice: "Supplier inv.", shipping_bill: "Shipping Bill", transport_document: "BL / AWB", letter_of_credit: "Credit",
 };
 export interface Highlight { page: number; width: number; height: number; image: string; boxes: number[][] }
 export const inr = (n?: number) => "₹" + Math.round(n ?? 0).toLocaleString("en-IN");
