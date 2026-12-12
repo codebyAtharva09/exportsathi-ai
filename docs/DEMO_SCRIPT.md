@@ -53,14 +53,13 @@ handed to them is consistent, explained and approved by a person."
 - **"Does it work on my document?"** Upload it. Text PDFs, Excel, Word, scans and `.eml` e-mails go through the same
   pipeline; anything not found shows as a missing field, never a guess. Not supported: handwriting, `.msg`, `.doc`.
   It has not yet been tested on real company documents; that is the first step of a pilot.
-  rules, so every suggestion states its basis. No paid language model is needed.
 - **"How does it reach XportPRO?"** Through a neutral REST API (`/api/v1`), JSON (`logiseal.shipment/v1`), the Excel
   workbook or an embedded view. The XportPRO screens in the app are our own replica. No adapter for the real product
   is built; it would be built with Softlink's data model. See `docs/API_INTEGRATION.md`.
 - **"Incentive numbers?"** RoDTEP only: 0.9% of FOB for this rice, ₹27,216 at an indicative ₹84 per USD, for a
   Domestic Tariff Area exporter. Duty drawback and RoSCTL are shown without amounts, and India–UAE CEPA origin rules
   are marked unverified. See `docs/REGULATORY_AUDIT.md`.
-- **"How accurate is it?"** On 3 unseen synthetic sets: 217 of 219 fields, 4 of 4 planted errors, 1 false alarm.
+- **"How accurate is it?"** On 3 unseen synthetic sets, first run: 200 of 219 fields, 4 of 4 planted errors, 12 false alarms; after fixes 217 of 219 and 1 false alarm.
   Fault injection (`backend/eval/INJECT.md`) measures the checks one planted error at a time. None of this is real data.
 
 ### Only if asked about letters of credit (35 s)
