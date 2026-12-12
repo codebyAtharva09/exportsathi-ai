@@ -29,7 +29,7 @@ from ..core.config import get_settings
 
 log = logging.getLogger(__name__)
 SRC = Path(__file__).resolve().parents[1] / "knowledge" / "sources"
-INDEX_VERSION = "2"
+INDEX_VERSION = "3"
 CHUNK, OVERLAP = 1200, 200
 _lock = threading.Lock()
 _state: dict = {"status": "not_built", "error": None}
@@ -84,14 +84,27 @@ def _ocr():
     return RapidOCR()
 
 
+@lru_cache
+def _saved_ocr() -> dict:
+    """Text already read from the scanned pages. OCR output varies between machines, so it is kept in the repository and used
+    only while the PDF's SHA-256 is unchanged; a replaced PDF is read again."""
+    f = SRC / "ocr_text.json"
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+
+
 def extract_pages(path: Path, force_ocr: bool = False) -> list[tuple[int, str, str]]:
     """[(page_no starting at 1, text, method)] - 'text' layer, 'ocr' for scanned pages, or 'text+ocr' when the
     manifest marks the embedded text layer as unreliable (both are kept, so citations can match either)."""
     import fitz
 
     out = []
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    saved = next((d["pages"] for d in _saved_ocr().values() if d["sha256"] == digest), {})
     with fitz.open(path) as doc:
         for i, page in enumerate(doc):
+            if hit := saved.get(str(i + 1)):
+                out.append((i + 1, hit["text"], hit["method"]))
+                continue
             text = page.get_text()
             method = "text"
             if force_ocr and get_settings().ocr_enabled:
