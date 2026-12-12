@@ -42,8 +42,11 @@ export interface Incentives {
   lines: { hs_code: string; description: string; fob_inr: number | null; schemes: Scheme[] }[];
   other_schemes: { code: string; name: string; source: string; basis: string }[];
 }
-export interface HsCandidate { hs_code: string; description: string; chapter: string; confidence: number; confidence_label: string; policy: string; policy_verified: boolean; reasons: string[]; source: string }
-export interface HsRecommendation { candidates: HsCandidate[]; needs_clarification: boolean; question: string | null; rule?: string; no_match?: boolean }
+export interface HsMemory { label: string; reference?: string; approved_at?: string; product?: string }
+export interface HsNarrow { question: string; heading?: string; options: { hs_code: string; label: string }[] }
+export interface HsMemoryRemoved extends HsMemory { hs_code: string; replaced_by: string[]; effective?: string }
+export interface HsCandidate { memory?: HsMemory; hs_code: string; description: string; chapter: string; confidence: number; confidence_label: string; policy: string; policy_verified: boolean; reasons: string[]; source: string }
+export interface HsRecommendation { candidates: HsCandidate[]; needs_clarification: boolean; question: string | null; rule?: string; no_match?: boolean; narrow?: HsNarrow; memory_removed?: HsMemoryRemoved }
 export interface IntakeFields {
   product?: string; specifications?: string[]; quantity?: { value: number; unit: string; kg?: number }; fob_value?: { amount: number; currency: string | null; raw?: string; inr?: number | null; basis?: string | null };
   origin_country?: string; destination_country?: string; port_loading?: string; port_discharge?: string; transport_mode?: string; incoterm?: string;
@@ -79,7 +82,8 @@ export interface Shipment extends ShipmentSummary {
 export interface Stats { shipments: number; documents: number; verified: number; avg_readiness: number; issues_caught: number; issues_resolved: number; incentives_surfaced_inr: number }
 export interface Health { status: string; app: string; llm: string; ocr: boolean; rule_version: string }
 export interface SearchHit { doc_id: number; shipment_id: number; filename: string; doc_type: string; buyer: string; hs_codes: string; snip: string }
-export interface HsHit { hs_code: string; description: string; chapter: string; policy: string; policy_note: string; epc: string; rodtep_rate?: string | null; drawback_rate?: string | null; score: number; heading?: string; heading_only?: boolean; matched?: string }
+export interface HsHit { hs_code: string; description: string; chapter: string; policy: string; policy_note: string; epc: string; rodtep_rate?: string | null; drawback_rate?: string | null; score: number; heading?: string; heading_only?: boolean; matched?: string; memory?: HsMemory }
+export interface HsGuided { results: HsHit[]; narrow: HsNarrow | null; memory_removed: HsMemoryRemoved | null }
 
 
 export interface GeneratedDoc { id: number; kind: string; title: string; version: number; approved_by: string | null; created_at: string; status: "draft" | "approved" | "superseded"; needs_regeneration: boolean }
@@ -134,6 +138,7 @@ export const api = {
   shippingBill: (sid: number) => req<Record<string, unknown>>(`/api/shipments/${sid}/generate/shipping_bill_json`),
   search: (q: string, docType?: string) => req<SearchHit[]>(`/api/search?q=${encodeURIComponent(q)}${docType ? `&doc_type=${docType}` : ""}`),
   hs: (q: string) => req<HsHit[]>(`/api/hs/search?q=${encodeURIComponent(q)}&limit=6`),
+  hsGuided: (q: string) => req<HsGuided>(`/api/hs/search?q=${encodeURIComponent(q)}&limit=6&guided=true`),
   seed: (set = "basmati") => post<{ shipment_id: number }>(`/api/demo/seed?set=${set}`),
   samples: () => req<{ name: string; size: number }[]>("/api/demo/samples"),
   parseIntake: (text: string) => post<IntakeParse>("/api/intake/parse", { text }),

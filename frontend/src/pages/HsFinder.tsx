@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../api";
-import type { Compliance, HsHit } from "../api";
+import type { Compliance, HsGuided, HsHit } from "../api";
 import { Badge, Heading, Icon, Panel, Spinner } from "../ui";
 
 const DESTS = ["UAE", "USA", "UK", "Germany", "Netherlands", "Australia"];
@@ -9,10 +9,12 @@ export default function HsFinder() {
   const [q, setQ] = useState("");
   const [dest, setDest] = useState("UAE");
   const [hits, setHits] = useState<HsHit[] | null>(null);
+  const [guide, setGuide] = useState<HsGuided | null>(null);
+  const [mark, setMark] = useState("");
   const [plan, setPlan] = useState<{ hs: string; c: Compliance } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const run = async () => { setBusy(true); setPlan(null); setErr(""); try { setHits(await api.hs(q)); } catch (e) { setErr((e as Error).message); setHits(null); } finally { setBusy(false); } };
+  const run = async () => { setBusy(true); setPlan(null); setErr(""); try { const g = await api.hsGuided(q); setGuide(g); setHits(g.results); setMark(""); } catch (e) { setErr((e as Error).message); setHits(null); setGuide(null); } finally { setBusy(false); } };
   const pick = async (hs: string) => {
     try { setPlan({ hs, c: await api.compliance(hs, dest) }); setErr(""); } catch (e) { setErr((e as Error).message); }
   };
@@ -30,12 +32,24 @@ export default function HsFinder() {
       <div className="grid g2" style={{ marginTop: 16 }}>
         <Panel>
           <Heading title="Suggested codes" sub="Pick one to see its compliance plan" />
+          {guide?.memory_removed && <div className="warnbox panel-body" style={{ margin: 12 }}>{guide.memory_removed.label}</div>}
+          {guide?.narrow && (
+            <div className="panel-body stack">
+              <b>{guide.narrow.question}</b>
+              {guide.narrow.heading && <div className="faint">{guide.narrow.heading}</div>}
+              <div className="form-row">{guide.narrow.options.map((o) => (
+                <button key={o.hs_code} className={`btn sm${mark === o.hs_code ? " primary" : ""}`} aria-pressed={mark === o.hs_code} onClick={() => { setMark(o.hs_code); pick(o.hs_code); }}><b className="mono">{o.hs_code}</b> · {o.label}</button>))}
+              </div>
+              <div className="faint">Wording is taken from the official tariff. Choosing one highlights its code below.</div>
+            </div>
+          )}
           {!hits ? <div className="empty">Enter a product description.</div> : hits.length === 0 ? <div className="empty">No confident match for this description. Try the product's common trade name, its material or its use.</div> : (
             <table className="t">
               <thead><tr><th>HS code</th><th>Description</th><th>Policy</th><th className="num">Match</th></tr></thead>
               <tbody>{hits.map((h) => (
-                <tr key={h.hs_code} className="click" onClick={() => pick(h.hs_code)}>
+                <tr key={h.hs_code} className="click" style={mark === h.hs_code ? { background: "var(--blue-bg)" } : undefined} onClick={() => { setMark(h.hs_code); pick(h.hs_code); }}>
                   <td className="mono"><b>{h.hs_code}</b></td><td>{h.description}<div className="faint">{[h.epc, h.rodtep_rate ? `RoDTEP ${h.rodtep_rate}%` : "", h.drawback_rate ? `DBK ${h.drawback_rate}%` : ""].filter(Boolean).join(" · ")}</div>
+                  {h.memory && <div><Badge tone="ok">Used before</Badge> <span className="faint">{h.memory.label}</span></div>}
                   {h.heading_only && <div className="faint">Heading only: the full 8-digit line is not identified.</div>}</td>
                   <td><Badge tone={h.policy === "Free" ? "ok" : "warning"}>{h.policy}</Badge>{h.policy === "Not reviewed" && <div className="warn-text" style={{ fontSize: 11.5 }}>Export policy not reviewed</div>}</td><td className="num">{h.score}%</td>
                 </tr>))}</tbody>

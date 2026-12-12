@@ -49,6 +49,16 @@ export function StepHs({ s, onChange, onToast }: { s: Shipment; onChange: (x: Sh
           right={s.confirmed_hs ? <Badge tone="ok">{s.confirmed_hs} confirmed</Badge> : <Badge tone="warning">not confirmed</Badge>} />
         <div className="panel-body stack">
           {s.hs_recommendation?.question && !s.confirmed_hs && <div className="warnbox" style={{ margin: 0 }}>{s.hs_recommendation.question}</div>}
+          {s.hs_recommendation?.memory_removed && !s.confirmed_hs && <div className="warnbox" style={{ margin: 0 }}>{s.hs_recommendation.memory_removed.label}</div>}
+          {s.hs_recommendation?.narrow && !s.confirmed_hs && (
+            <div className="stack">
+              <b>{s.hs_recommendation.narrow.question}</b>
+              <div className="form-row">{s.hs_recommendation.narrow.options.filter((o) => cands.some((c) => c.hs_code === o.hs_code)).map((o) => (
+                <button key={o.hs_code} className={`btn sm${pick === o.hs_code ? " primary" : ""}`} aria-pressed={pick === o.hs_code} onClick={() => setPick(o.hs_code)}><b className="mono">{o.hs_code}</b> · {o.label}</button>))}
+              </div>
+              <div className="faint">Wording is from the official tariff. Choosing one selects it below; you still confirm it yourself.</div>
+            </div>
+          )}
           {s.hs_recommendation?.no_match && <div className="warnbox" style={{ margin: 0 }}>No confident match was found for this description. Enter the 8-digit code below if you know it.</div>}
           {cands.length > 0 ? (
             <div style={{ overflowX: "auto" }}>
@@ -59,7 +69,7 @@ export function StepHs({ s, onChange, onToast }: { s: Shipment; onChange: (x: Sh
                   <tr key={c.hs_code}>
                     <td><input type="radio" name="hs" aria-label={`Choose ${c.hs_code}`} checked={pick === c.hs_code} onChange={() => setPick(c.hs_code)} /></td>
                     <td className="mono"><b>{c.hs_code}</b></td>
-                    <td>{c.description}</td>
+                    <td>{c.description}{c.memory && <div><Badge tone="ok">Used before</Badge> <span className="faint">{c.memory.label}</span></div>}</td>
                     <td className="num">{Math.round(c.confidence * 100)}% <div className="faint">{c.confidence_label}</div></td>
                     <td><ul style={{ margin: 0, paddingLeft: 16 }}>{c.reasons.map((r) => <li key={r}>{r}</li>)}</ul></td>
                     <td>{c.source}{!c.policy_verified && <div className="faint">export policy not checked against the source</div>}</td>
