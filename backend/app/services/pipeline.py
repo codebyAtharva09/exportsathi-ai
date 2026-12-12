@@ -252,8 +252,9 @@ def analyze(db: Session, shipment: Shipment) -> dict:
     first = next((i.get("description") for i in golden.get("items", []) if i.get("description")), None)
     if chosen and first and not shipment.hs_recommendation:  # a shipment that starts from documents gets suggestions too
         from .intake import hs_recommend
+        from .radar import product_memory
 
-        shipment.hs_recommendation = hs_recommend(first)
+        shipment.hs_recommendation = hs_recommend(first, memory=product_memory(db))
     hs_codes = sorted({shipment.confirmed_hs} if shipment.confirmed_hs else {i.get("hs_code") for i in golden.get("items", []) if i.get("hs_code")})
     plan = knowledge.compliance_plan(hs_codes, golden.get("destination_country") or (shipment.intake or {}).get("fields", {}).get("destination_country"))
     inc_items = [dict(i, hs_code=shipment.confirmed_hs or i.get("hs_code")) if len(golden.get("items", [])) == 1 else i for i in golden.get("items", [])]

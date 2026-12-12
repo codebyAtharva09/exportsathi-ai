@@ -212,6 +212,20 @@ def requirement_map(hs: str, destination: str | None, category: str | None) -> d
 
 
 # ------------------------------------------------------------------ masters (from approved shipments only)
+def product_memory(db: Session, exclude: int | None = None) -> list[dict]:
+    """Products on approved shipments with the HS code the exporter confirmed for them, oldest first (so the latest wins a tie)."""
+    from . import approval
+
+    out = []
+    for s in db.scalars(select(Shipment).order_by(Shipment.updated_at)).all():
+        if s.id == exclude or not approval.is_approved(s):
+            continue
+        for it in _items(s):
+            if it.get("description") and re.fullmatch(r"\d{8}", it.get("hs_code") or ""):
+                out.append({"description": it["description"], "hs_code": it["hs_code"], "reference": s.reference, "approved_at": (s.approval or {}).get("at")})
+    return out
+
+
 def masters(db: Session) -> dict:
     from . import approval
 

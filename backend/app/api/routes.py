@@ -373,8 +373,11 @@ def update_document(did: int, body: FieldsUpdate, db: Session = Depends(get_db))
 
 # ------------------------------------------------------------------ knowledge
 @router.get("/hs/search", tags=["knowledge"])
-def hs_search(q: str = Query(..., min_length=2), limit: int = 5):
-    return knowledge.hs_search(q, limit)
+def hs_search(q: str = Query(..., min_length=2), limit: int = 5, guided: bool = False, db: Session = Depends(get_db)):
+    """Ranked HS candidates (a list). With guided=true the answer is {results, narrow, memory_removed} instead: the same list plus an
+    optional narrowing question and a note when a code confirmed on an earlier approved shipment has since been omitted."""
+    memory = radar.product_memory(db)
+    return knowledge.hs_search_guided(q, limit, memory) if guided else knowledge.hs_search(q, limit, memory)
 
 
 @router.get("/compliance", tags=["knowledge"])
@@ -424,14 +427,14 @@ def similar(sid: int, db: Session = Depends(get_db)):
 
 # ------------------------------------------------------------------ intake (natural-language shipment) and HS confirmation
 @router.post("/intake/parse", tags=["intake"])
-def intake_parse(body: IntakeText):
+def intake_parse(body: IntakeText, db: Session = Depends(get_db)):
     """Preview: structured fields, missing information, clarifying questions and HS candidates. Nothing is saved."""
-    return intake.parse(body.text)
+    return intake.parse(body.text, radar.product_memory(db))
 
 
 @router.post("/shipments/from-intake", response_model=ShipmentDetail, tags=["intake"])
 def shipment_from_intake(body: IntakeText, db: Session = Depends(get_db)):
-    parsed = intake.parse(body.text)
+    parsed = intake.parse(body.text, radar.product_memory(db))
     f = parsed["fields"]
     count = (db.scalar(select(func.count(Shipment.id))) or 0) + 1
     title = body.title or (f"{f.get('product', 'Shipment')} → {f['destination_country']}" if f.get("destination_country") else f.get("product")) or "New shipment"
@@ -454,7 +457,7 @@ def update_intake(sid: int, body: IntakeUpdate, db: Session = Depends(get_db)):
     data["source"] = {**(data.get("source") or {}), **{k: "edited by exporter" for k in body.fields}}
     s.intake = data
     if "product" in body.fields or "specifications" in body.fields:
-        s.hs_recommendation = intake.hs_recommend(fields.get("product") or "", fields.get("specifications") or [])
+        s.hs_recommendation = intake.hs_recommend(fields.get("product") or "", fields.get("specifications") or [], radar.product_memory(db, exclude=sid))
     pipeline.audit(db, sid, "shipment_details_edited", keys=list(body.fields))
     pipeline.analyze(db, s)
     db.commit()

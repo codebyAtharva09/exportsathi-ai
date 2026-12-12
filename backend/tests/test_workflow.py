@@ -485,3 +485,48 @@ def test_entered_exchange_rate_replaces_the_indicative_one(client):
     # a rate for another currency is ignored
     c.post(f"/api/shipments/{sid}/exchange-rate", json={"currency": "EUR", "rate": 95.0, "reference": "CBIC test"})
     assert get(c, sid)["analysis"]["incentives"]["fx_entered"] is False
+
+
+def _approved_basmati(c):
+    sid = seed(c)
+    make_ready(c, sid)
+    assert c.post(f"/api/shipments/{sid}/approve", json=PERSON).json()["approval"]["status"] == "approved"
+    return sid
+
+
+def test_product_memory_puts_the_confirmed_code_first(client):
+    c = client
+    sid = _approved_basmati(c)
+    ref = get(c, sid)["reference"]
+    desc = get(c, sid)["golden_record"]["items"][0]["description"]
+    # a new shipment with the same product: the earlier confirmed code leads, labelled, and is still only a suggestion
+    new = c.post("/api/shipments/from-intake", json={"text": f"Export 5 MT of {desc} to Dubai, FOB USD 6000"}).json()
+    top = new["hs_recommendation"]["candidates"][0]
+    assert top["hs_code"] == "10063012" and top["memory"]["reference"] == ref and top["memory"]["label"].startswith(f"Confirmed on approved shipment {ref}")
+    assert new["confirmed_hs"] == ""
+    hits = c.get("/api/hs/search", params={"q": desc}).json()
+    assert hits[0]["hs_code"] == "10063012" and hits[0]["memory"]["reference"] == ref
+    # an unrelated product is unaffected
+    other = c.get("/api/hs/search", params={"q": "cotton t-shirts"}).json()
+    assert other and not any(h.get("memory") for h in other) and [h["hs_code"] for h in other] == [h["hs_code"] for h in knowledge.hs_search("cotton t-shirts")]
+    assert not any(x.get("memory") for x in hs_recommend("frozen shrimp")["candidates"])
+
+
+def test_product_memory_ignores_codes_the_tariff_has_omitted():
+    mem = [{"description": "old parboiled rice", "hs_code": "10063010", "reference": "EXP-OLD", "approved_at": "2025-01-05T10:00:00+00:00"}]
+    g = knowledge.hs_search_guided("old parboiled rice", 5, mem)
+    assert "10063010" not in [r["hs_code"] for r in g["results"]] and not any(r.get("memory") for r in g["results"])
+    assert g["memory_removed"]["hs_code"] == "10063010" and g["memory_removed"]["replaced_by"]
+    assert hs_recommend("old parboiled rice", memory=mem)["memory_removed"]["reference"] == "EXP-OLD"
+
+
+def test_close_candidates_get_a_narrowing_question(client):
+    g = knowledge.hs_search_guided("cumin seeds", 6)
+    n = g["narrow"]
+    labels = {o["hs_code"]: o["label"] for o in n["options"]}
+    assert n["question"] and {"09093111", "09093200"} <= set(labels)
+    assert labels["09093111"].startswith("Of seed quality") and "Neither crushed nor ground" in labels["09093111"]
+    assert labels["09093200"].startswith("Crushed or ground")
+    assert knowledge.hs_search("cumin seeds") and isinstance(client.get("/api/hs/search", params={"q": "cumin seeds"}).json(), list)
+    assert client.get("/api/hs/search", params={"q": "cumin seeds", "guided": "true"}).json()["narrow"]["options"]
+    assert hs_recommend("cumin seeds")["narrow"]["options"]

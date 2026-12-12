@@ -94,7 +94,7 @@ def _supplement() -> tuple:
     return tuple((k, r["description"], r["keywords"].replace(";", " ; ")) for k, r in hs_master().items())
 
 
-def hs_search(query: str, limit: int = 5) -> list[dict]:
+def _rank(query: str, limit: int = 5) -> list[dict]:
     """Rank tariff lines for a product description (up to `limit`, best first).
 
     The text match runs over the whole tariff plus the curated lines (see services/tariff.py). A curated line whose own keywords
@@ -124,6 +124,94 @@ def hs_search(query: str, limit: int = 5) -> list[dict]:
         else:
             out.append(dict(with_itc2023_policy(_from_tariff(r)), score=score, heading=r["heading"], heading_only=r["heading_only"], matched=r["matched"]))
     return sorted((r for r in out if r["score"] >= MIN_MATCH), key=lambda r: (-r["score"], r["hs_code"]))[:limit]
+
+
+MEMORY_MIN = 90  # token_set_ratio between the new description and an earlier approved product
+NARROW_GAP = 6  # candidates this close (in score points) to the best one are "close"
+NARROW_MAX = 5
+
+
+def _same_product(a: str, b: str) -> int:
+    """Similarity of two product descriptions, 0 when one is only a fragment of the other ("rice" vs "basmati rice")."""
+    ta, tb = set(re.findall(r"\w+", a.lower())), set(re.findall(r"\w+", b.lower()))
+    if not ta or not tb or min(len(ta), len(tb)) / max(len(ta), len(tb)) < 0.6:
+        return 0
+    return round(fuzz.token_set_ratio(a.lower(), b.lower()))
+
+
+def _approved_label(m: dict) -> str:
+    from datetime import date
+
+    at = str(m.get("approved_at") or "")[:10]
+    try:
+        d = date.fromisoformat(at)
+        when = f" on {d.day} {d:%b}" + (f" {d.year}" if d.year != date.today().year else "")
+    except ValueError:
+        when = ""
+    return f"Confirmed on approved shipment {m.get('reference') or ''}{when}".replace("  ", " ")
+
+
+def _memory_hit(query: str, memory: list[dict] | None) -> tuple[dict, int] | None:
+    """The most recent earlier approved product whose description closely matches the query."""
+    best = None
+    for m in memory or []:
+        sc = _same_product(query, m.get("description") or "")
+        if sc >= MEMORY_MIN and (best is None or sc >= best[1]):  # later entries are more recent, so they win a tie
+            best = (m, sc)
+    return best
+
+
+def narrow(results: list[dict]) -> dict | None:
+    """A short question when the best candidates are close, share a 4-digit heading and differ only at the 8-digit level.
+    Every option is the official tariff text of that candidate; nothing is written by the app."""
+    if len(results) < 2 or results[0].get("memory"):
+        return None
+    top = results[0]
+    close = [r for r in results if r["score"] >= top["score"] - NARROW_GAP and r["hs_code"][:4] == top["hs_code"][:4] and not r.get("memory")]
+    if len(close) < 2:
+        return None
+    opts = []
+    for r in close[:NARROW_MAX]:
+        ln = tariff.get(r["hs_code"]) or {}
+        own = ln.get("description") or r["description"]
+        sub = ln.get("subheading", "")
+        label = f"{own} ({sub})" if sub and sub.lower() != own.lower() else own
+        opts.append({"hs_code": r["hs_code"], "label": label[:1].upper() + label[1:]})
+    return {"question": "Which describes your product?", "heading": (tariff.get(top["hs_code"]) or {}).get("heading", ""), "options": opts}
+
+
+def hs_search_guided(query: str, limit: int = 5, memory: list[dict] | None = None) -> dict:
+    """Ranked candidates plus, when relevant, product memory and a narrowing question.
+
+    memory: products on earlier approved shipments ({description, hs_code, reference, approved_at}). A close match puts that
+    confirmed code first, if it is still current in the tariff; if the tariff has omitted it, it is reported in `memory_removed`
+    with the replacement codes and not suggested. Either way the person still has to confirm the code.
+    """
+    q = query.lower().strip()
+    res = _rank(query, limit)
+    removed = None
+    hit = None if q.replace(".", "").isdigit() else _memory_hit(q, memory)
+    if hit:
+        from . import evidence
+
+        m, sc = hit
+        code = m.get("hs_code") or ""
+        ts = evidence.tariff_status(code) if code else None
+        row = hs_lookup(code) if re.fullmatch(r"\d{8}", code) else None
+        info = {"label": _approved_label(m), "reference": m.get("reference"), "approved_at": m.get("approved_at"), "product": m.get("description")}
+        if ts and ts["status"] == "omitted":
+            removed = dict(info, hs_code=code, replaced_by=ts["replaced_by"], effective=ts["effective"],
+                           label=f"{info['label']}: code {code} was omitted from the tariff w.e.f. {ts['effective']}. Choose a current line"
+                                 + (f": {', '.join(ts['replaced_by'])}." if ts["replaced_by"] else "."))
+        elif row:
+            first = dict(row, score=sc, matched=[], heading_only=False, memory=info)
+            res = ([first] + [r for r in res if r["hs_code"] != code])[:limit]
+    return {"results": res, "narrow": narrow(res), "memory_removed": removed}
+
+
+def hs_search(query: str, limit: int = 5, memory: list[dict] | None = None) -> list[dict]:
+    """Ranked candidates for a product description; see _rank and hs_search_guided."""
+    return hs_search_guided(query, limit, memory)["results"] if memory else _rank(query, limit)
 
 
 def compliance_plan(hs_codes: list[str], destination: str | None) -> dict:

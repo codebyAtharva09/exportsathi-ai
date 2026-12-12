@@ -80,7 +80,7 @@ def _place(text: str, table: dict, after: str) -> str | None:
     return None
 
 
-def parse(text: str) -> dict:
+def parse(text: str, memory: list[dict] | None = None) -> dict:
     t = " ".join(text.split())
     out: dict = {"raw_text": text, "fields": {}, "source": {}}
     f, src = out["fields"], out["source"]
@@ -155,7 +155,7 @@ def parse(text: str) -> dict:
     if f.get("fob_value") and f.get("incoterm") in NON_FOB:
         f["fob_value"]["basis"] = f["incoterm"]
         out["questions"].append({"field": "fob_value", "question": f"The value given is on {f['incoterm']} terms. What is the FOB value? Incentives are calculated on FOB."})
-    out["hs"] = hs_recommend(f.get("product") or "", f.get("specifications") or [])
+    out["hs"] = hs_recommend(f.get("product") or "", f.get("specifications") or [], memory)
     if out["hs"]["needs_clarification"] and out["hs"]["question"]:
         out["questions"].append({"field": "hs_code", "question": out["hs"]["question"]})
     return out
@@ -172,16 +172,19 @@ def _line_source(code: str) -> str:
     return f"{doc[:90]}, p. {ln['page']}"
 
 
-def hs_recommend(product: str, specs: list[str] | None = None) -> dict:
+def hs_recommend(product: str, specs: list[str] | None = None, memory: list[dict] | None = None) -> dict:
     """Top-3 HS candidates with confidence, reasons and, when unsure, a clarifying question."""
     if not product.strip():
         return {"candidates": [], "needs_clarification": True, "question": REQUIRED["product"]}
     query = product.lower()
-    hits = knowledge.hs_search(query, limit=4)
+    guided = knowledge.hs_search_guided(query, limit=4, memory=memory)
+    hits = guided["results"]
     cands = []
     for h in hits:
         kws = [k for k in h["keywords"].split(";") if k and knowledge.kw_hit(k, query)]
         reasons = []
+        if h.get("memory"):
+            reasons.append(h["memory"]["label"] + ". Please confirm it still fits this product.")
         if h.get("matched"):
             reasons.append(f"Official tariff text contains {', '.join(repr(k) for k in dict.fromkeys(h['matched']))}")
             if h.get("heading_only"):
@@ -195,9 +198,10 @@ def hs_recommend(product: str, specs: list[str] | None = None) -> dict:
         cands.append({"hs_code": h["hs_code"], "description": h["description"], "chapter": h["chapter"], "confidence": round(conf, 2),
                       "confidence_label": "high" if conf >= 0.8 else "medium" if conf >= 0.6 else "low",
                       "policy": h["policy"], "policy_verified": h.get("policy_verified") == "yes", "reasons": reasons,
-                      "source": _line_source(h["hs_code"])})
+                      "source": _line_source(h["hs_code"]), **({"memory": h["memory"]} if h.get("memory") else {})})
+    extra = {k: v for k, v in (("narrow", guided["narrow"]), ("memory_removed", guided["memory_removed"])) if v}
     if not cands:
-        return {"candidates": [], "needs_clarification": True, "no_match": True,
+        return {**extra, "candidates": [], "needs_clarification": True, "no_match": True,
                 "question": f"No confident match for '{product}' in the tariff. Describe the material, form and use, or enter the 8-digit code.",
                 "rule": RULE}
     top = cands[0]["confidence"] if cands else 0
@@ -207,7 +211,7 @@ def hs_recommend(product: str, specs: list[str] | None = None) -> dict:
     if needs and len(cands) >= 2:
         plausible = [c for c in cands if c["confidence"] >= max(0.35, top - 0.3)] or cands[:2]
         question = "Which description matches your product? " + " / ".join(f"{c['hs_code']}: {c['description']}" for c in plausible)
-    return {"candidates": cands, "needs_clarification": needs, "question": question,
+    return {**extra, "candidates": cands, "needs_clarification": needs, "question": question,
             "rule": RULE}
 
 
