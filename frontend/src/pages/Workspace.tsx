@@ -4,13 +4,14 @@ import { api, DOC_LABEL, DOC_SHORT, inr, num } from "../api";
 import type { Discrepancy, DocumentT, Item, Shipment } from "../api";
 import { go } from "../App";
 import { Badge, Gauge, Heading, Icon, Panel, Spinner, statusTone } from "../ui";
+import { HsPicker } from "./NewShipment";
 
-type Tab = "documents" | "crosscheck" | "issues" | "compliance" | "generate" | "audit";
+type Tab = "plan" | "documents" | "crosscheck" | "issues" | "compliance" | "generate" | "audit";
 const ORDER = ["purchase_order", "proforma_invoice", "commercial_invoice", "packing_list", "shipping_instructions"];
 
 export default function Workspace({ id }: { id: number }) {
   const [s, setS] = useState<Shipment | null>(null);
-  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("tab") as Tab) || "documents");
+  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("tab") as Tab) || "plan");
   const [err, setErr] = useState("");
   const [toast, setToast] = useState("");
   const [busy, setBusy] = useState(false);
@@ -87,8 +88,8 @@ export default function Workspace({ id }: { id: number }) {
 
       <Panel>
         <div className="tabs">
-          {([["documents", "Documents", "doc"], ["crosscheck", "Cross-check matrix", "grid"], ["issues", "Issues & fixes", "alert"],
-             ["compliance", "Compliance & incentives", "shield"], ["generate", "Generate & file", "download"], ["audit", "History", "clock"]] as const)
+          {([["plan", "Plan & readiness", "shield"], ["documents", "Documents", "doc"], ["crosscheck", "Cross-check matrix", "grid"], ["issues", "Issues & fixes", "alert"],
+             ["compliance", "Compliance & incentives", "layers"], ["generate", "Generate & file", "download"], ["audit", "History", "clock"]] as const)
             .map(([k, label, ic]) => (
               <button key={k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>
                 <Icon name={ic} size={16} />{label}{k === "issues" && open.length > 0 && <span className="count">{open.length}</span>}
@@ -96,6 +97,7 @@ export default function Workspace({ id }: { id: number }) {
             ))}
         </div>
         <div className="panel-body">
+          {tab === "plan" && <PlanTab s={s} setS={setS} onToast={setToast} />}
           {tab === "documents" && <Documents s={s} reload={load} onToast={setToast} />}
           {tab === "crosscheck" && <CrossCheck s={s} />}
           {tab === "issues" && <Issues s={s} reload={load} onToast={setToast} />}
@@ -363,26 +365,29 @@ function ComplianceTab({ s }: { s: Shipment }) {
             <div key={p.hs_code} className="row" style={{ alignItems: "flex-start", marginBottom: 10 }}>
               <span className="mono" style={{ fontWeight: 700 }}>{p.hs_code}</span>
               <div style={{ flex: 1 }}><b>{p.description}</b> · {p.policy}{p.note && <div className="faint">{p.note}</div>}<div className="faint">Source: {p.source} · EPC: {p.epc}</div></div>
-              {sev(p.severity)}
+              {sev(p.severity)}<Verified ok={p.verified} />
             </div>
           ))}
         </div>
       </Panel>
       <Panel>
-        <Heading title="Export incentives (estimate)" sub="RoDTEP / RoSCTL and Duty Drawback on FOB value" />
+        <Heading title="Export incentives" sub="Potentially applicable schemes · estimates only where the rate is verified" right={<Badge tone={inc?.status === "verified" ? "ok" : "warning"}>{inc?.status === "verified" ? "rates verified" : "rates not yet verified"}</Badge>} />
         <div className="panel-body">
-          <div className="money">{inr(inc?.total_benefit_inr)}</div>
-          <div className="faint" style={{ marginBottom: 10 }}>at {inc?.currency} 1 = ₹{inc?.fx_rate}</div>
-          <table className="t"><thead><tr><th>Product</th><th>Scheme</th><th className="num">Rate</th><th className="num">Benefit</th></tr></thead>
+          {inc?.total_benefit_inr != null ? <><div className="money">{inr(inc.total_benefit_inr)}</div><div className="faint" style={{ marginBottom: 10 }}>estimate at {inc.currency} 1 = ₹{inc.fx_rate} · {inc.fx_note}</div></>
+            : <div className="muted" style={{ marginBottom: 10 }}>No ₹ estimate: the applicable rates have not been verified against the current schedules. ExportSathi never guesses a rate.</div>}
+          <table className="t"><thead><tr><th>Product</th><th>Scheme</th><th className="num">Rate</th><th className="num">Estimate</th></tr></thead>
             <tbody>{inc?.lines.flatMap((l) => l.schemes.map((sc) => (
-              <tr key={l.hs_code + l.description + sc.scheme}><td>{l.description}<div className="faint mono">{l.hs_code}</div></td><td>{sc.scheme}</td><td className="num">{sc.rate_pct}%</td><td className="num">{inr(sc.benefit_inr)}</td></tr>)))}</tbody></table>
+              <tr key={l.hs_code + l.description + sc.scheme}><td>{l.description}<div className="faint mono">{l.hs_code}</div></td><td>{sc.scheme}</td>
+                <td className="num">{sc.rate_pct != null ? `${sc.rate_pct}%` : "—"}</td>
+                <td className="num">{sc.benefit_inr != null ? <>{inr(sc.benefit_inr)}<div className="faint">{sc.source} · {sc.effective_date}</div></> : <Badge tone="warning">Rate unavailable for verification</Badge>}</td></tr>)))}</tbody></table>
+          <div style={{ marginTop: 10 }}>{[...new Map((inc?.lines ?? []).flatMap((l) => l.schemes).map((sc) => [sc.scheme, sc.basis])).entries()].map(([k, v]) => <div key={k} className="faint"><b>{k}:</b> {v}</div>)}</div>
           <div className="faint" style={{ marginTop: 8 }}>{inc?.note}</div>
-          {inc?.other_schemes.map((o) => <div key={o.code} className="faint">Also check <b>{o.name}</b> ({o.basis}) · {o.source}</div>)}
+          {inc?.other_schemes.map((o) => <div key={o.code} className="faint">Also assess <b>{o.name}</b> ({o.basis}) · {o.source}</div>)}
         </div>
       </Panel>
       <Panel>
         <Heading title="Registrations" sub={`${c.action_count} action(s) before shipping`} />
-        <ul className="checklist panel-body">{c.registrations.map((r) => <li key={r.name}>{sev(r.severity)}<div><b>{r.name}</b><div className="faint">{r.source} · {r.scope}</div></div></li>)}</ul>
+        <ul className="checklist panel-body">{c.registrations.map((r) => <li key={r.name}>{sev(r.severity)}<div style={{ flex: 1 }}><b>{r.name}</b><div className="faint">{r.source} · {r.scope}</div></div><Verified ok={r.verified} /></li>)}</ul>
       </Panel>
       <Panel>
         <Heading title="Documents & destination rules" sub={c.fta ? `FTA available: ${c.fta}` : "No FTA with this destination"} />
@@ -476,5 +481,103 @@ function XportProSync({ s }: { s: Shipment }) {
         )}
       </div>
     </Panel>
+  );
+}
+
+const Verified = ({ ok }: { ok?: boolean }) => ok ? <Badge tone="ok">verified</Badge> : <span title="Not yet checked against the named official document"><Badge>unverified</Badge></span>;
+
+/* ------------------------------------------------------------------ Plan & readiness */
+function PlanTab({ s, setS, onToast }: { s: Shipment; setS: (x: Shipment) => void; onToast: (m: string) => void }) {
+  const rd = s.analysis?.readiness_detail;
+  const f = s.intake?.fields ?? {};
+  const [hs, setHs] = useState(s.confirmed_hs || "");
+  const [busy, setBusy] = useState("");
+  const run = async (key: string, fn: () => Promise<Shipment>, msg?: (x: Shipment) => string) => {
+    setBusy(key);
+    try { const before = s.readiness_score; const x = await fn(); setS(x); if (msg) onToast(msg(x)); else onToast(`Readiness ${Math.round(before)} → ${Math.round(x.readiness_score)}`); }
+    catch (e) { onToast((e as Error).message); } finally { setBusy(""); }
+  };
+  const cands = s.hs_recommendation?.candidates ?? [];
+  const pending = rd?.pending_actions ?? [], done = rd?.completed_actions ?? [];
+  return (
+    <div className="grid" style={{ gridTemplateColumns: "minmax(0, 1.15fr) minmax(0, 1fr)" }}>
+      <div className="grid" style={{ alignContent: "start" }}>
+        <Panel>
+          <Heading title={`Export readiness ${Math.round(s.readiness_score)}/100`} sub={rd?.method}
+            right={<a className="btn primary sm" href={api.planUrl(s.id)} target="_blank" rel="noreferrer"><Icon name="download" size={14} />Export plan (PDF)</a>} />
+          <div className="panel-body">
+            {(rd?.factors ?? []).length === 0 ? <div className="badge badge-ok">No deductions: ready to hand off for filing</div> : (
+              <table className="t"><thead><tr><th>Why points are deducted</th><th className="num">Points</th><th>How to recover them</th></tr></thead>
+                <tbody>{rd!.factors.map((x) => <tr key={x.key}><td>{x.label}</td><td className="num" style={{ color: "var(--red)", fontWeight: 700 }}>−{x.points}</td><td className="muted">{x.fix}</td></tr>)}</tbody></table>
+            )}
+            {rd && rd.completed_checks.length > 0 && <div style={{ marginTop: 12 }}><b style={{ fontSize: 13 }}>Completed checks</b>
+              <div className="row" style={{ flexWrap: "wrap", gap: 6, marginTop: 6 }}>{rd.completed_checks.map((c) => <Badge key={c} tone="ok">✓ {c}</Badge>)}</div></div>}
+          </div>
+        </Panel>
+        <Panel>
+          <Heading title="What-if: actions that raise readiness" sub="Tick an action when it is done; the score and the plan update" />
+          <ul className="checklist panel-body">
+            {pending.map((a) => (
+              <li key={a}><input type="checkbox" checked={false} disabled={!!busy} onChange={() => run(a, () => api.toggleAction(s.id, a, true))} />
+                <div style={{ flex: 1 }}><b>{a}</b><div className="faint">pending compliance action</div></div><Badge tone="blue">+5 → {Math.min(100, Math.round(s.readiness_score) + 5)}</Badge></li>
+            ))}
+            {done.map((a) => (
+              <li key={a}><input type="checkbox" checked disabled={!!busy} onChange={() => run(a, () => api.toggleAction(s.id, a, false))} />
+                <div style={{ flex: 1 }}><b style={{ textDecoration: "line-through" }}>{a}</b><div className="faint">marked done by exporter</div></div><Badge tone="ok">done</Badge></li>
+            ))}
+            {(rd?.what_if ?? []).filter((w) => w.key !== "action").map((w) => (
+              <li key={w.action}><Icon name="spark" size={16} /><div style={{ flex: 1 }}>{w.action}</div><Badge tone="blue">+{w.gain} → {w.score_after}</Badge></li>
+            ))}
+            {pending.length + done.length + (rd?.what_if ?? []).length === 0 && <li className="muted">Nothing pending.</li>}
+          </ul>
+        </Panel>
+      </div>
+      <div className="grid" style={{ alignContent: "start" }}>
+        <Panel>
+          <Heading title="HS code" sub={s.confirmed_hs ? "Confirmed by the exporter" : "Recommended, awaiting your confirmation"}
+            right={s.confirmed_hs ? <Badge tone="ok">{s.confirmed_hs}</Badge> : <Badge tone="warning">not confirmed</Badge>} />
+          <div className="panel-body">
+            {s.hs_recommendation?.question && !s.confirmed_hs && <div className="error" style={{ background: "var(--amber-bg)", color: "#8a5310" }}>{s.hs_recommendation.question}</div>}
+            {cands.length ? <>
+              <HsPicker cands={cands} value={hs} onChange={setHs} />
+              <button className="btn success" style={{ marginTop: 10 }} disabled={!hs || hs === s.confirmed_hs || !!busy}
+                onClick={() => run("hs", () => api.confirmHs(s.id, hs), (x) => `HS ${hs} confirmed · readiness ${Math.round(x.readiness_score)}`)}>{busy === "hs" ? <Spinner /> : <Icon name="check" />}Confirm {hs || "HS code"}</button>
+            </> : <div className="faint">Created from documents. HS codes are taken from them; start from a shipment request to get recommendations.</div>}
+          </div>
+        </Panel>
+        <Panel>
+          <Heading title="Declared shipment details" sub={s.intake?.raw_text ? <>“{s.intake.raw_text}”</> : "No request text (created from documents)"} />
+          <div className="panel-body">
+            <dl className="kv">
+              {([["Product", f.product], ["Quantity", f.quantity ? `${f.quantity.value.toLocaleString()} ${f.quantity.unit}` : null], ["FOB value", f.fob_value ? `${f.fob_value.currency ?? ""} ${f.fob_value.amount.toLocaleString("en-IN")}` : null],
+                 ["Origin → destination", f.destination_country ? `${f.origin_country ?? "India"} → ${f.destination_country}` : null], ["Ports", f.port_loading || f.port_discharge ? `${f.port_loading ?? "—"} → ${f.port_discharge ?? "—"}` : null],
+                 ["Mode / Incoterm", f.transport_mode || f.incoterm ? `${f.transport_mode ?? "—"} / ${f.incoterm ?? "—"}` : null]] as const).map(([k, v]) => (
+                <Fragment key={k}><dt>{k}</dt><dd>{v ?? <span style={{ color: "var(--red)" }}>missing</span>}</dd></Fragment>
+              ))}
+            </dl>
+            <IncotermEdit s={s} onSaved={(x) => { setS(x); onToast("Shipment details updated"); }} />
+          </div>
+        </Panel>
+      </div>
+    </div>
+  );
+}
+
+function IncotermEdit({ s, onSaved }: { s: Shipment; onSaved: (x: Shipment) => void }) {
+  const f = s.intake?.fields ?? {};
+  const [inc, setInc] = useState(f.incoterm ?? "");
+  const [mode, setMode] = useState(f.transport_mode ?? "");
+  if (!s.intake?.fields) return null;
+  return (
+    <div className="row" style={{ marginTop: 12, flexWrap: "wrap" }}>
+      <select className="inp" value={inc} onChange={(e) => setInc(e.target.value)}>
+        <option value="">Incoterm…</option>{["EXW", "FCA", "FOB", "CFR", "CIF", "CPT", "CIP", "DAP", "DDP"].map((x) => <option key={x}>{x}</option>)}
+      </select>
+      <select className="inp" value={mode} onChange={(e) => setMode(e.target.value)}>
+        <option value="">Mode…</option>{["Sea", "Air", "Road", "Rail"].map((x) => <option key={x}>{x}</option>)}
+      </select>
+      <button className="btn sm" disabled={(inc || "") === (f.incoterm || "") && (mode || "") === (f.transport_mode || "")}
+        onClick={() => api.updateIntake(s.id, { ...(inc ? { incoterm: inc } : {}), ...(mode ? { transport_mode: mode } : {}) }).then(onSaved)}>Save</button>
+    </div>
   );
 }

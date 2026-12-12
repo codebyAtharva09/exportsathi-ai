@@ -168,6 +168,7 @@ def hs_recommend(product: str, specs: list[str] | None = None) -> dict:
                       "confidence_label": "high" if conf >= 0.8 else "medium" if conf >= 0.6 else "low",
                       "policy": h["policy"], "policy_verified": h.get("policy_verified") == "yes", "reasons": reasons,
                       "source": "ExportSathi tariff master (ITC-HS based, to be verified against ITC(HS) Schedule 2)"})
+    cands = [c for i, c in enumerate(cands) if i == 0 or c["confidence"] >= 0.3]  # drop irrelevant tail suggestions
     top = cands[0]["confidence"] if cands else 0
     gap = top - (cands[1]["confidence"] if len(cands) > 1 else 0)
     needs = top < 0.75 or gap < 0.12

@@ -166,3 +166,5 @@ mark { background: #fff1b8; padding: 0 2px; border-radius: 3px; }
 .stepper .s.done { color: var(--green); font-weight: 600; } .stepper .s.done::before, .stepper .s.done::after { background: var(--green); }
 .stepper .s.now { color: var(--blue); font-weight: 600; } .stepper .s.now::after { background: var(--blue); box-shadow: 0 0 0 4px rgba(31, 120, 193, .2); }
 .content.embed { padding: 14px; max-width: none; }
+
+textarea.inp { font: inherit; line-height: 1.5; }

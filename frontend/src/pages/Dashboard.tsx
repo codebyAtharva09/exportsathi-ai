@@ -5,6 +5,7 @@ import { go } from "../App";
 import { Badge, Heading, Icon, Kpi, Panel, Spinner, statusTone } from "../ui";
 
 const STEPS = [
+  ["Describe", "One sentence: product, quantity, value, destination; HS code recommended for you to confirm"],
   ["Upload", "PO, invoice, packing list, shipping instructions: PDF, Excel, scans or email"],
   ["Understand", "Classify each document and extract buyer, seller, items, HS, qty, price, weights"],
   ["Cross-check", "Compare every document against the others; flag what does not match"],
@@ -40,7 +41,7 @@ export default function Dashboard() {
           <div className="row" style={{ flexWrap: "wrap" }}>
             <button className="btn primary" onClick={() => demo("basmati")} disabled={!!busy}>{busy === "basmati" ? <Spinner /> : <Icon name="play" />}Demo: Basmati rice → Dubai</button>
             <button className="btn" onClick={() => demo("apparel")} disabled={!!busy}>{busy === "apparel" ? <Spinner /> : <Icon name="play" />}Demo: T-shirts → UK (scanned PL)</button>
-            <button className="btn" onClick={() => go("/shipments")}><Icon name="plus" />New shipment</button>
+            <button className="btn" onClick={() => go("/new")}><Icon name="spark" />Start from a shipment request</button>
           </div>
         </div>
         <div className="pipeline">
@@ -56,7 +57,7 @@ export default function Dashboard() {
         <Kpi label="Issues caught" value={stats?.issues_caught ?? "—"} hint="before filing" icon="alert" />
         <Kpi label="Issues fixed" value={stats?.issues_resolved ?? "—"} hint="with cited suggestions" icon="check" />
         <Kpi label="Avg readiness" value={stats ? `${stats.avg_readiness}` : "—"} hint="out of 100" icon="shield" />
-        <Kpi label="Incentives surfaced" value={stats ? inr(stats.incentives_surfaced_inr) : "—"} hint="RoDTEP / RoSCTL + Drawback" icon="rupee" />
+        <Kpi label="Incentives surfaced" value={stats && stats.incentives_surfaced_inr ? inr(stats.incentives_surfaced_inr) : "—"} hint="only from verified rates" icon="rupee" />
       </div>
 
       <Panel>

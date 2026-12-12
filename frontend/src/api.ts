@@ -21,15 +21,28 @@ export interface Discrepancy {
 }
 export interface Compliance {
   rule_version: string; fta: string | null; action_count: number;
-  policies: { hs_code: string; description: string; policy: string; note: string; epc: string; source: string; severity: string }[];
+  policies: { hs_code: string; description: string; policy: string; note: string; epc: string; source: string; severity: string; verified?: boolean }[];
   documents: { name: string; note?: string; scope: string }[];
-  registrations: { name: string; source?: string; severity: string; scope: string }[];
+  registrations: { name: string; source?: string; severity: string; scope: string; verified?: boolean }[];
   destination_rules: { name: string; severity: string; source: string }[];
 }
+export interface Scheme { scheme: string; status: "estimated" | "rate_unavailable"; rate_pct: number | null; benefit_inr: number | null; basis: string; message?: string; source?: string | null; effective_date?: string | null }
 export interface Incentives {
-  fx_rate: number; currency: string; total_benefit_inr: number; note: string;
-  lines: { hs_code: string; description: string; fob_inr: number; schemes: { scheme: string; rate_pct: number; benefit_inr: number }[] }[];
+  status: "verified" | "partial" | "unavailable"; fx_rate: number | null; fx_note: string; currency: string; total_benefit_inr: number | null; note: string;
+  lines: { hs_code: string; description: string; fob_inr: number | null; schemes: Scheme[] }[];
   other_schemes: { code: string; name: string; source: string; basis: string }[];
+}
+export interface HsCandidate { hs_code: string; description: string; chapter: string; confidence: number; confidence_label: string; policy: string; policy_verified: boolean; reasons: string[]; source: string }
+export interface HsRecommendation { candidates: HsCandidate[]; needs_clarification: boolean; question: string | null; rule?: string }
+export interface IntakeFields {
+  product?: string; specifications?: string[]; quantity?: { value: number; unit: string; kg?: number }; fob_value?: { amount: number; currency: string | null; raw?: string; inr?: number | null };
+  origin_country?: string; destination_country?: string; port_loading?: string; port_discharge?: string; transport_mode?: string; incoterm?: string;
+}
+export interface IntakeParse { raw_text: string; fields: IntakeFields; source: Record<string, string>; missing: string[]; questions: { field: string; question: string }[]; hs: HsRecommendation }
+export interface Readiness {
+  score: number; method: string; factors: { key: string; label: string; points: number; fix: string }[];
+  what_if: { action: string; key: string; item?: string; gain: number; score_after: number }[];
+  blocking: string[]; completed_checks: string[]; pending_actions: string[]; completed_actions: string[];
 }
 export interface ShipmentSummary {
   id: number; reference: string; title: string; exporter: string; buyer: string; destination_country: string; status: string;
@@ -41,8 +54,10 @@ export interface Golden {
   seller_details?: Party; buyer_details?: Party; [k: string]: unknown;
 }
 export interface Shipment extends ShipmentSummary {
+  intake: { raw_text?: string; fields?: IntakeFields; source?: Record<string, string>; completed_actions?: string[] };
+  hs_recommendation: HsRecommendation; confirmed_hs: string;
   golden_record: Golden;
-  analysis: { counts?: Record<string, number>; documents_used?: Record<string, number>; compliance?: Compliance; incentives?: Incentives; readiness?: number };
+  analysis: { counts?: Record<string, number>; documents_used?: Record<string, number>; compliance?: Compliance; incentives?: Incentives; readiness?: number; readiness_detail?: Readiness };
   documents: DocumentT[]; discrepancies: Discrepancy[];
 }
 export interface Stats { shipments: number; documents: number; verified: number; avg_readiness: number; issues_caught: number; issues_resolved: number; incentives_surfaced_inr: number }
@@ -87,6 +102,12 @@ export const api = {
   hs: (q: string) => req<HsHit[]>(`/api/hs/search?q=${encodeURIComponent(q)}&limit=6`),
   seed: (set = "basmati") => post<{ shipment_id: number }>(`/api/demo/seed?set=${set}`),
   samples: () => req<{ name: string; size: number }[]>("/api/demo/samples"),
+  parseIntake: (text: string) => post<IntakeParse>("/api/intake/parse", { text }),
+  fromIntake: (text: string) => post<Shipment>("/api/shipments/from-intake", { text }),
+  updateIntake: (sid: number, fields: Partial<IntakeFields>) => req<Shipment>(`/api/shipments/${sid}/intake`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fields }) }),
+  confirmHs: (sid: number, hs_code: string) => post<Shipment>(`/api/shipments/${sid}/hs/confirm`, { hs_code }),
+  toggleAction: (sid: number, name: string, done: boolean) => post<Shipment>(`/api/shipments/${sid}/actions`, { name, done }),
+  planUrl: (sid: number) => `${BASE}/api/shipments/${sid}/export-plan.pdf`,
   xpStatus: () => req<XpStatus>("/api/integrations/xportpro/status"),
   xpPush: (sid: number) => post<{ status: string; export_order_ref: string; response: Record<string, unknown> }>(`/api/integrations/xportpro/push/${sid}`),
   xpHistory: (sid: number) => req<{ id: number; direction: string; status: string; ref: string; at: string; response: Record<string, unknown> }[]>(`/api/integrations/xportpro/history/${sid}`),

@@ -8,6 +8,7 @@ import Workspace from "./pages/Workspace";
 import Repository from "./pages/Repository";
 import HsFinder from "./pages/HsFinder";
 import XportPro from "./pages/XportPro";
+import NewShipment from "./pages/NewShipment";
 
 /** Tiny hash router: #/ , #/shipments , #/shipments/12 , #/repository , #/hs */
 function useRoute() {
@@ -24,6 +25,7 @@ export const go = (path: string) => { window.location.hash = path; };
 const NAV = [
   { group: "Workspace" },
   { path: "/", label: "Dashboard", icon: "home" },
+  { path: "/new", label: "New shipment request", icon: "plus" },
   { path: "/shipments", label: "Shipments", icon: "ship" },
   { group: "Intelligence" },
   { path: "/repository", label: "Document Repository", icon: "search" },
@@ -41,6 +43,7 @@ export default function App() {
   let page = <Dashboard />, crumb = "Dashboard";
   if (m) { page = <Workspace id={Number(m[1])} />; crumb = "Shipments / Workspace"; }
   else if (route.startsWith("/shipments")) { page = <Shipments />; crumb = "Shipments"; }
+  else if (route.startsWith("/new")) { page = <NewShipment />; crumb = "New shipment request"; }
   else if (route.startsWith("/repository")) { page = <Repository />; crumb = "Document Repository"; }
   else if (route.startsWith("/hs")) { page = <HsFinder />; crumb = "HS Code & Compliance"; }
   else if (route.startsWith("/xportpro")) { page = <XportPro />; crumb = "XportPRO Connector"; }

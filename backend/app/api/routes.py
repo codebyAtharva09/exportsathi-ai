@@ -50,7 +50,7 @@ def stats(db: Session = Depends(get_db)):
             "avg_readiness": round(sum(s.readiness_score for s in ships) / len(ships), 1) if ships else 0,
             "issues_caught": len([d for d in discs if d.severity != "info"]) + resolved,
             "issues_resolved": resolved,
-            "incentives_surfaced_inr": sum((s.analysis or {}).get("incentives", {}).get("total_benefit_inr", 0) for s in ships)}
+            "incentives_surfaced_inr": sum(((s.analysis or {}).get("incentives") or {}).get("total_benefit_inr") or 0 for s in ships)}
 
 
 # ------------------------------------------------------------------ shipments
