@@ -1,0 +1,31 @@
+hs_code,description,chapter,policy,policy_note,epc,rodtep_rate,rodtep_cap_per_unit,drawback_rate,keywords
+10063020,Basmati rice,10,Free,Export subject to registration of contracts with APEDA (RCAC),APEDA,0.5,,0.4,basmati;rice
+10063090,Rice other than basmati (semi/wholly milled),10,Restricted,Check current DGFT notification on non-basmati rice exports,APEDA,0.5,,0.4,non-basmati;rice;sona masoori
+09103030,Turmeric powder,09,Free,,Spices Board,1.0,,0.8,turmeric;haldi;curcuma
+09042211,Chilli powder,09,Free,,Spices Board,1.0,,0.8,chilli;chili;red chilli
+09083110,Cardamom (small),09,Free,,Spices Board,1.2,,0.8,cardamom;elaichi
+09011112,Coffee arabica plantation A,09,Free,,Coffee Board,1.0,,0.9,coffee;arabica
+09024020,Black tea in packets,09,Free,,Tea Board,1.2,,1.0,tea;black tea
+08013220,Cashew kernels W240,08,Free,,CEPCI,1.5,,1.2,cashew;kernel
+17011490,Cane sugar raw,17,Restricted,Check current DGFT quota notification,APEDA,0.0,,0.0,sugar
+61091000,T-shirts of cotton knitted,61,Free,,AEPC,3.0,,1.5,t-shirt;tshirt;tee;cotton knit
+62052000,Men's shirts of cotton,62,Free,,AEPC,3.0,,1.5,shirt;mens shirt
+63023100,Bed linen of cotton,63,Free,,TEXPROCIL,3.5,,1.8,bed linen;bedsheet
+52051200,Cotton yarn single,52,Free,,TEXPROCIL,1.0,,1.0,cotton yarn
+30049099,Medicaments in measured doses (other),30,Free,Drug licence and destination registration required,Pharmexcil,0.6,,0.9,tablet;medicine;paracetamol;pharma
+30042019,Antibiotics in dosage form,30,Free,Drug licence and destination registration required,Pharmexcil,0.6,,0.9,antibiotic;amoxicillin
+87089900,Motor vehicle parts (other),87,Free,,EEPC India,1.2,,1.6,auto part;automotive;brake;gear
+84137010,Centrifugal pumps,84,Free,,EEPC India,1.3,,1.5,pump;centrifugal
+73181500,Bolts and screws of iron or steel,73,Free,,EEPC India,1.5,,1.8,bolt;screw;fastener
+72085110,Hot rolled steel plates,72,Free,,EEPC India,0.9,,1.0,steel plate;hot rolled
+39231090,Plastic boxes and containers,39,Free,,PLEXCONCIL,1.0,,1.2,plastic box;container
+48191010,Corrugated paper cartons,48,Free,,CAPEXIL,1.0,,1.0,carton;corrugated
+44219990,Wooden articles (other),44,Free,Phytosanitary/ISPM-15 may apply,EPCH,2.0,,1.3,wooden;handicraft wood
+69120010,Ceramic tableware,69,Free,,CAPEXIL,2.0,,1.5,ceramic;tableware
+71131910,Gold jewellery,71,Free,Hallmarking / GJEPC rules apply,GJEPC,0.0,,0.0,gold jewellery;jewelry
+42022210,Handbags of leather,42,Free,,CLE,2.4,,1.5,handbag;leather bag
+64039990,Leather footwear (other),64,Free,,CLE,2.5,,1.6,footwear;leather shoe
+03061790,Frozen shrimps,03,Free,EIC health certificate and approved establishment required,MPEDA,2.5,,1.6,shrimp;prawn;frozen
+04090000,Natural honey,04,Free,EIC certificate and residue monitoring required,APEDA,1.5,,1.0,honey
+20089911,Mango pulp,20,Free,,APEDA,1.5,,1.0,mango pulp
+15091000,Olive oil virgin,15,Free,,IOPEPC,0.5,,0.5,olive oil

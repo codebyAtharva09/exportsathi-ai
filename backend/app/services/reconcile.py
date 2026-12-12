@@ -1,0 +1,290 @@
+"""Cross-document reconciliation: compare PO, invoice, packing list and shipping instructions,
+detect discrepancies, suggest corrections and build a verified 'golden record' for the shipment.
+
+Every suggestion is explainable: it names the documents that agree and the authority rule used
+(e.g. 'the Purchase Order is the source of truth for price').
+"""
+from __future__ import annotations
+
+import re
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import Any
+
+from rapidfuzz import fuzz
+
+from .extractor import DOC_LABELS, REQUIRED
+
+# Which document is the source of truth for which field (first = strongest).
+AUTHORITY = {
+    "commercial": ["purchase_order", "proforma_invoice", "commercial_invoice", "packing_list", "shipping_instructions"],
+    "weights": ["packing_list", "commercial_invoice", "shipping_instructions", "purchase_order", "proforma_invoice"],
+    "logistics": ["shipping_instructions", "commercial_invoice", "purchase_order", "proforma_invoice", "packing_list"],
+    "exporter": ["commercial_invoice", "packing_list", "shipping_instructions", "proforma_invoice", "purchase_order"],
+    "classification": ["commercial_invoice", "packing_list", "shipping_instructions", "purchase_order", "proforma_invoice"],
+}
+HEADER_FIELDS = [
+    # field, path, kind, authority, severity when different
+    ("buyer", ("buyer", "name"), "name", "commercial", "warning"),
+    ("seller", ("seller", "name"), "name", "exporter", "warning"),
+    ("currency", ("currency",), "code", "commercial", "critical"),
+    ("incoterm", ("incoterm",), "code", "commercial", "critical"),
+    ("payment_terms", ("payment_terms",), "text", "commercial", "info"),
+    ("port_loading", ("port_loading",), "place", "logistics", "warning"),
+    ("port_discharge", ("port_discharge",), "place", "logistics", "warning"),
+    ("destination_country", ("destination_country",), "code", "logistics", "critical"),
+]
+ITEM_FIELDS = [
+    ("hs_code", "code", "classification", "critical"),
+    ("qty", "number", "commercial", "critical"),
+    ("unit_price", "number", "commercial", "critical"),
+    ("amount", "number", "commercial", "critical"),
+    ("net_wt_kg", "number", "weights", "warning"),
+    ("gross_wt_kg", "number", "weights", "warning"),
+    ("packages", "number", "weights", "warning"),
+]
+TOTAL_FIELDS = [
+    ("amount", "commercial", "critical"),
+    ("qty", "commercial", "critical"),
+    ("net_wt_kg", "weights", "warning"),
+    ("gross_wt_kg", "weights", "warning"),
+    ("packages", "weights", "warning"),
+]
+FIELD_LABELS = {
+    "buyer": "Buyer / consignee", "seller": "Seller / exporter", "currency": "Currency", "incoterm": "Incoterm",
+    "payment_terms": "Payment terms", "port_loading": "Port of loading", "port_discharge": "Port of discharge",
+    "destination_country": "Destination country", "hs_code": "HS code", "qty": "Quantity", "unit_price": "Unit price",
+    "amount": "Amount", "net_wt_kg": "Net weight (kg)", "gross_wt_kg": "Gross weight (kg)", "packages": "Packages",
+    "doc_no": "Document number", "date": "Date", "items": "Line items", "totals": "Totals", "hs_codes": "HS codes",
+}
+
+
+@dataclass
+class Finding:
+    code: str
+    severity: str
+    field: str
+    message: str
+    values: dict = field(default_factory=dict)
+    suggestion: dict = field(default_factory=dict)
+    item_index: int | None = None
+
+
+@dataclass
+class Doc:
+    id: int
+    doc_type: str
+    fields: dict
+
+
+def _get(d: dict, path: tuple) -> Any:
+    for p in path:
+        if not isinstance(d, dict):
+            return None
+        d = d.get(p)
+    return d
+
+
+def _canon(val: Any, kind: str) -> Any:
+    if val is None or val == "":
+        return None
+    if kind == "number":
+        try:
+            return float(val)
+        except (TypeError, ValueError):
+            return None
+    s = re.sub(r"[^a-z0-9 ]", " ", str(val).lower())
+    s = re.sub(r"\b(pvt|private|ltd|limited|llc|l l c|fze|fzco|co|inc|the|port|of)\b", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _same(a: Any, b: Any, kind: str) -> bool:
+    if a is None or b is None:
+        return True
+    if kind == "number":
+        return abs(a - b) <= max(0.005 * max(abs(a), abs(b)), 0.01)
+    if kind in {"name", "place", "text"}:
+        return a == b or fuzz.token_set_ratio(a, b) >= 88
+    return a == b
+
+
+def _pick(values: dict[str, Any], canon: dict[str, Any], authority: str, kind: str) -> tuple[str, Any, str]:
+    """Majority vote among documents; ties broken by the authority order."""
+    groups: list[list[str]] = []
+    for dt in values:
+        for g in groups:
+            if _same(canon[g[0]], canon[dt], kind):
+                g.append(dt)
+                break
+        else:
+            groups.append([dt])
+    order = AUTHORITY[authority]
+    rank = lambda dt: order.index(dt) if dt in order else 99  # noqa: E731
+    groups.sort(key=lambda g: (-len(g), min(rank(d) for d in g)))
+    winner = groups[0]
+    source = min(winner, key=rank)
+    labels = [DOC_LABELS.get(d, d) for d in winner]
+    if len(winner) > 1:
+        reason = f"Agreed by {len(winner)} of {len(values)} documents ({', '.join(labels)})"
+    else:
+        reason = f"{DOC_LABELS.get(source, source)} is the source of truth for {authority} details"
+    return source, values[source], reason
+
+
+def _match_items(docs: list[Doc]) -> list[dict[str, tuple[int, dict]]]:
+    """Align line items across documents by HS code, then by description similarity."""
+    groups: list[dict[str, tuple[int, dict]]] = []
+    for d in docs:
+        for idx, it in enumerate(d.fields.get("items") or []):
+            best, best_score = None, 0.0
+            for g in groups:
+                if d.doc_type in g:
+                    continue
+                ref = next(iter(g.values()))[1]
+                score = fuzz.token_set_ratio(_canon(ref.get("description"), "text") or "", _canon(it.get("description"), "text") or "")
+                if ref.get("hs_code") and it.get("hs_code") and ref["hs_code"][:6] == it["hs_code"][:6]:
+                    score += 25
+                if score > best_score:
+                    best, best_score = g, score
+            if best is not None and best_score >= 70:
+                best[d.doc_type] = (idx, it)
+            else:
+                groups.append({d.doc_type: (idx, it)})
+    return groups
+
+
+def reconcile(docs: list[Doc], hs_lookup=None) -> tuple[dict, list[Finding]]:
+    findings: list[Finding] = []
+    golden: dict[str, Any] = {"sources": {}}
+    present = {d.doc_type for d in docs}
+
+    # -- documents missing from the set
+    for needed in ["purchase_order", "commercial_invoice", "packing_list"]:
+        if needed not in present:
+            findings.append(Finding("missing_document", "info", "documents",
+                                    f"No {DOC_LABELS[needed]} uploaded; cross-checks involving it were skipped.",
+                                    suggestion={"reason": f"Upload the {DOC_LABELS[needed]} to complete verification."}))
+
+    # -- missing required fields per document
+    for d in docs:
+        for req in REQUIRED.get(d.doc_type, []):
+            if d.fields.get(req) in (None, "", [], {}):
+                findings.append(Finding("missing_field", "warning", req,
+                                        f"{DOC_LABELS.get(d.doc_type)} is missing {FIELD_LABELS.get(req, req)}.",
+                                        values={d.doc_type: None}, suggestion={"reason": "Fill from the verified golden record.", "apply_to": [d.id]}))
+
+    by_type = {d.doc_type: d for d in docs}
+    # -- header fields
+    for name, path, kind, authority, sev in HEADER_FIELDS:
+        vals = {dt: _get(d.fields, path) for dt, d in by_type.items() if _get(d.fields, path) not in (None, "")}
+        if not vals:
+            continue
+        canon = {dt: _canon(v, kind) for dt, v in vals.items()}
+        source, value, reason = _pick(vals, canon, authority, kind)
+        golden[name] = value
+        golden["sources"][name] = source
+        wrong = [dt for dt in vals if not _same(canon[dt], canon[source], kind)]
+        if wrong:
+            findings.append(Finding(f"{name}_mismatch", sev, name,
+                                    f"{FIELD_LABELS[name]} differs: " + "; ".join(f"{DOC_LABELS.get(dt)} says '{vals[dt]}'" for dt in vals),
+                                    values=vals,
+                                    suggestion={"value": value, "reason": reason, "apply_to": [by_type[dt].id for dt in wrong]}))
+    for extra in ["doc_no", "date"]:
+        for dt in ["commercial_invoice", "purchase_order"]:
+            if by_type.get(dt) and by_type[dt].fields.get(extra):
+                golden[f"{dt}_{extra}"] = by_type[dt].fields[extra]
+    for side, auth in [("buyer", "commercial"), ("seller", "exporter")]:
+        for dt in AUTHORITY[auth]:
+            party = (by_type.get(dt).fields.get(side) if by_type.get(dt) else None) or {}
+            if party:
+                golden[f"{side}_details"] = {**party, **(golden.get(f"{side}_details") or {})}
+
+    # -- line items
+    golden_items = []
+    for gi, group in enumerate(_match_items(docs)):
+        item_out = {"description": next(iter(group.values()))[1].get("description")}
+        for fname, kind, authority, sev in ITEM_FIELDS:
+            vals = {dt: it.get(fname) for dt, (_, it) in group.items() if it.get(fname) not in (None, "")}
+            if not vals:
+                continue
+            canon = {dt: _canon(v, kind) for dt, v in vals.items()}
+            source, value, reason = _pick(vals, canon, authority, kind)
+            item_out[fname] = value
+            wrong = [dt for dt in vals if not _same(canon[dt], canon[source], kind)]
+            if wrong:
+                desc = item_out["description"] or f"item {gi + 1}"
+                findings.append(Finding(f"item_{fname}_mismatch", sev, fname,
+                                        f"{FIELD_LABELS[fname]} for '{desc}' differs: " + "; ".join(f"{DOC_LABELS.get(dt)} {vals[dt]}" for dt in vals),
+                                        values=vals, item_index=gi,
+                                        suggestion={"value": value, "reason": reason, "apply_to": [by_type[dt].id for dt in wrong],
+                                                    "item_positions": {str(by_type[dt].id): group[dt][0] for dt in wrong}}))
+        for k in ["unit"]:
+            u = next((it.get(k) for _, it in group.values() if it.get(k)), None)
+            if u:
+                item_out[k] = u
+        item_out["present_in"] = sorted(group)
+        missing_in = [dt for dt in present if dt in {"purchase_order", "commercial_invoice", "packing_list"} and dt not in group]
+        if missing_in and len(present) > 1:
+            findings.append(Finding("item_missing", "critical", "items",
+                                    f"'{item_out['description']}' appears in {', '.join(DOC_LABELS[d] for d in group)} but not in {', '.join(DOC_LABELS[d] for d in missing_in)}.",
+                                    item_index=gi, values={d: True for d in group},
+                                    suggestion={"reason": "Add the line to the documents that miss it, or remove it if it was cancelled.",
+                                                "apply_to": [by_type[d].id for d in missing_in]}))
+        golden_items.append(item_out)
+    golden["items"] = golden_items
+
+    # -- totals across documents
+    golden_totals = {}
+    for tname, authority, sev in TOTAL_FIELDS:
+        vals = {dt: (d.fields.get("totals") or {}).get(tname) for dt, d in by_type.items() if (d.fields.get("totals") or {}).get(tname) is not None}
+        if not vals:
+            continue
+        canon = {dt: float(v) for dt, v in vals.items()}
+        source, value, reason = _pick(vals, canon, authority, "number")
+        golden_totals[tname] = value
+        wrong = [dt for dt in vals if not _same(canon[dt], canon[source], "number")]
+        if wrong:
+            findings.append(Finding(f"total_{tname}_mismatch", sev, f"totals.{tname}",
+                                    f"Total {FIELD_LABELS[tname].lower()} differs: " + "; ".join(f"{DOC_LABELS.get(dt)} {vals[dt]:,}" for dt in vals),
+                                    values=vals, suggestion={"value": value, "reason": reason, "apply_to": [by_type[dt].id for dt in wrong]}))
+    golden["totals"] = golden_totals
+
+    # -- arithmetic and sanity checks inside each document
+    for d in docs:
+        items = d.fields.get("items") or []
+        for idx, it in enumerate(items):
+            q, p, a = it.get("qty"), it.get("unit_price"), it.get("amount")
+            if q and p and a and abs(q * p - a) > max(0.01 * a, 0.5):
+                findings.append(Finding("arithmetic", "critical", "amount",
+                                        f"{DOC_LABELS.get(d.doc_type)}: {q:,} × {p:,} = {q * p:,.2f}, but the line amount says {a:,.2f}.",
+                                        item_index=idx, values={d.doc_type: a},
+                                        suggestion={"value": round(q * p, 2), "reason": "Quantity × unit price", "apply_to": [d.id],
+                                                    "item_positions": {str(d.id): idx}}))
+            n, g = it.get("net_wt_kg"), it.get("gross_wt_kg")
+            if n and g and g < n:
+                findings.append(Finding("weight_logic", "critical", "gross_wt_kg",
+                                        f"{DOC_LABELS.get(d.doc_type)}: gross weight {g:,} kg is less than net weight {n:,} kg.",
+                                        item_index=idx, values={d.doc_type: g}, suggestion={"reason": "Gross weight must include packing, so it cannot be below net weight.", "apply_to": [d.id]}))
+            hs = it.get("hs_code")
+            if hs and len(hs) < 8:
+                findings.append(Finding("hs_incomplete", "warning", "hs_code",
+                                        f"{DOC_LABELS.get(d.doc_type)}: HS code {hs} has {len(hs)} digits; Indian export documents need the 8-digit ITC-HS code.",
+                                        item_index=idx, values={d.doc_type: hs}, suggestion={"reason": "Use the full 8-digit ITC(HS) code.", "apply_to": [d.id]}))
+            elif hs and hs_lookup and not hs_lookup(hs):
+                findings.append(Finding("hs_unknown", "warning", "hs_code",
+                                        f"HS code {hs} is not in the ExportSathi tariff master; check it against ITC(HS) Schedule 2.",
+                                        item_index=idx, values={d.doc_type: hs}))
+        tot = (d.fields.get("totals") or {}).get("amount")
+        line_sum = sum(i["amount"] for i in items if i.get("amount") is not None)
+        if tot and line_sum and abs(line_sum - tot) > max(0.005 * tot, 1):
+            findings.append(Finding("total_vs_lines", "critical", "totals.amount",
+                                    f"{DOC_LABELS.get(d.doc_type)}: line amounts add up to {line_sum:,.2f} but the total says {tot:,.2f}.",
+                                    values={d.doc_type: tot}, suggestion={"value": round(line_sum, 2), "reason": "Sum of line amounts", "apply_to": [d.id]}))
+
+    return golden, findings
+
+
+def score(findings: list[Finding], compliance_actions: int = 0) -> float:
+    penalty = Counter(f.severity for f in findings)
+    raw = 100 - min(60, 15 * penalty["critical"]) - min(25, 5 * penalty["warning"]) - min(5, penalty["info"]) - min(15, 5 * compliance_actions)
+    return float(max(0, min(100, raw)))

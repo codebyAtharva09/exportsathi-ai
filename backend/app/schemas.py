@@ -1,0 +1,71 @@
+"""API request/response models."""
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class ShipmentCreate(BaseModel):
+    reference: str | None = None
+    title: str = ""
+
+
+class DocumentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    shipment_id: int
+    filename: str
+    source_format: str
+    doc_type: str
+    doc_type_confidence: float
+    fields: dict[str, Any]
+    field_confidence: dict[str, float]
+    extraction_method: str
+    status: str
+    parent_id: int | None
+    created_at: datetime
+
+
+class DiscrepancyOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    code: str
+    severity: str
+    field: str
+    item_index: int | None
+    message: str
+    values: dict[str, Any]
+    suggestion: dict[str, Any]
+    status: str
+
+
+class ShipmentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    reference: str
+    title: str
+    exporter: str
+    buyer: str
+    destination_country: str
+    status: str
+    readiness_score: float
+    created_at: datetime
+    updated_at: datetime
+    document_count: int = 0
+    open_issues: int = 0
+
+
+class ShipmentDetail(ShipmentOut):
+    golden_record: dict[str, Any] = Field(default_factory=dict)
+    analysis: dict[str, Any] = Field(default_factory=dict)
+    documents: list[DocumentOut] = Field(default_factory=list)
+    discrepancies: list[DiscrepancyOut] = Field(default_factory=list)
+
+
+class FieldsUpdate(BaseModel):
+    fields: dict[str, Any]
+    doc_type: str | None = None
+
+
+class DiscrepancyAction(BaseModel):
+    action: str = "apply"  # apply | ignore | reopen

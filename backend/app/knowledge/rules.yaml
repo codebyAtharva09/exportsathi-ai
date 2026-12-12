@@ -1,0 +1,92 @@
+# ExportSathi compliance rule base (versioned). Teammates: extend by adding entries, not code.
+# Every rule carries the official source it came from so plans stay cited.
+version: "2026.12.12"
+
+common_documents:
+  - {name: Commercial Invoice, note: "Seller to buyer; states value, Incoterm, currency"}
+  - {name: Packing List, note: "Weights, packages, marks and numbers"}
+  - {name: Shipping Bill, note: "Filed on ICEGATE by the exporter or CHA"}
+  - {name: Bill of Lading / Air Waybill, note: "Issued by carrier or forwarder"}
+  - {name: Certificate of Origin, note: "Preferential under an FTA where available"}
+
+common_registrations:
+  - {name: "Importer-Exporter Code (IEC)", source: "DGFT, FTP 2023 Para 2.05", severity: info}
+  - {name: "AD code registered at port", source: "ICEGATE / CBIC", severity: info}
+  - {name: "GST LUT for zero-rated export", source: "CGST Rule 96A", severity: info}
+
+chapters:
+  "10":
+    registrations:
+      - {name: "APEDA RCMC", source: "APEDA Act 1985; FTP 2023 Para 2.54", severity: action}
+      - {name: "Basmati contract registration (RCAC) with APEDA", source: "DGFT notification, ITC(HS) Sch. 2 Ch. 10", severity: action, hs_prefix: "100630"}
+    documents:
+      - {name: Phytosanitary Certificate, note: "NPPO / Plant Quarantine (PQMS)"}
+      - {name: Fumigation Certificate, note: "Accredited fumigation agency"}
+      - {name: Certificate of Analysis, note: "As per buyer contract"}
+  "09":
+    registrations:
+      - {name: "Spices Board CRES", source: "Spices Board Act 1986", severity: action}
+    documents:
+      - {name: Phytosanitary Certificate, note: "If required by importing country"}
+      - {name: Pesticide residue analysis, note: "Strongly advised for EU / US"}
+  "03":
+    registrations:
+      - {name: "MPEDA registration", source: "MPEDA Act 1972", severity: action}
+      - {name: "EIC approved establishment", source: "Export (Quality Control and Inspection) Act 1963", severity: action}
+    documents:
+      - {name: Health Certificate (EIC), note: "Per consignment"}
+  "30":
+    registrations:
+      - {name: "Pharmexcil RCMC", source: "FTP 2023 Para 2.54", severity: action}
+      - {name: "Drug manufacturing licence", source: "Drugs and Cosmetics Act 1940", severity: action}
+    documents:
+      - {name: "COPP / WHO-GMP certificate", note: "From CDSCO / State FDA"}
+      - {name: Batch Certificate of Analysis, note: "Per batch"}
+  "61":
+    registrations:
+      - {name: "AEPC RCMC", source: "FTP 2023 Para 2.54", severity: info}
+    documents:
+      - {name: Textile labelling declaration, note: "Fibre content, care, origin"}
+  "62":
+    registrations:
+      - {name: "AEPC RCMC", source: "FTP 2023 Para 2.54", severity: info}
+  "87":
+    registrations:
+      - {name: "EEPC India RCMC", source: "FTP 2023 Para 2.54", severity: info}
+    documents:
+      - {name: Material test certificate, note: "Per buyer specification"}
+
+destinations:
+  UAE:
+    fta: "India–UAE CEPA"
+    coo: "Preferential Certificate of Origin (CEPA)"
+    food_rule: {name: "Arabic/English labelling + UAE food import registration", severity: info}
+  USA:
+    fta: null
+    coo: "Non-preferential Certificate of Origin (if buyer asks)"
+    food_rule: {name: "US FDA food facility registration + Prior Notice", severity: action}
+  UK:
+    fta: "India–UK CETA (check entry into force)"
+    coo: "Certificate of Origin"
+    food_rule: {name: "UK MRL (pesticide residue) limits", severity: info}
+  Germany:
+    fta: null
+    coo: "Non-preferential Certificate of Origin"
+    food_rule: {name: "EU MRL limits: residue testing advised", severity: action}
+  Netherlands:
+    fta: null
+    coo: "Non-preferential Certificate of Origin"
+    food_rule: {name: "EU MRL limits: residue testing advised", severity: action}
+  Australia:
+    fta: "India–Australia ECTA"
+    coo: "Preferential Certificate of Origin (ECTA)"
+    food_rule: {name: "BICON biosecurity import conditions", severity: action}
+
+food_chapters: ["03", "04", "07", "08", "09", "10", "11", "12", "15", "16", "17", "19", "20", "21"]
+
+incentive_schemes:
+  - {code: RoDTEP, name: "Remission of Duties and Taxes on Exported Products", source: "DGFT RoDTEP Appendix 4R", basis: "% of FOB, per HS line"}
+  - {code: RoSCTL, name: "Rebate of State and Central Taxes and Levies", source: "Ministry of Textiles", basis: "Chapters 61, 62, 63"}
+  - {code: DBK, name: "Duty Drawback (All Industry Rate)", source: "CBIC Drawback Schedule", basis: "% of FOB, per tariff item"}
+  - {code: AA, name: "Advance Authorisation", source: "FTP 2023 Chapter 4", basis: "Duty-free import of inputs"}
+  - {code: EPCG, name: "Export Promotion Capital Goods", source: "FTP 2023 Chapter 5", basis: "Duty-free capital goods against export obligation"}

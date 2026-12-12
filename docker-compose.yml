@@ -1,0 +1,20 @@
+services:
+  api:
+    build: ./backend
+    env_file: ./backend/.env.example
+    environment:
+      DATABASE_URL: postgresql+psycopg://exportsathi:exportsathi@db:5432/exportsathi
+    ports: ["8000:8000"]
+    volumes: ["files:/app/data/files"]
+    depends_on:
+      db: {condition: service_healthy}
+    restart: unless-stopped
+  db:
+    image: postgres:16-alpine
+    environment: {POSTGRES_USER: exportsathi, POSTGRES_PASSWORD: exportsathi, POSTGRES_DB: exportsathi}
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U exportsathi"], interval: 5s, retries: 10}
+    restart: unless-stopped
+volumes:
+  pgdata:
+  files:
