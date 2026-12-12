@@ -36,6 +36,19 @@ Shipment ─▶ reconcile across documents ──┴─▶ discrepancies + sugge
 * **Explainable.** Every suggestion names the documents that agree and the authority rule used.
 * **Deploy-ready.** FastAPI, SQLAlchemy (SQLite or PostgreSQL), Docker + docker-compose, health check, optional API key, OpenAPI docs.
 
+## XportPRO integration
+
+ExportSathi plugs into **XportPRO** as its AI document assistant: XportPRO posts an export order's documents to a
+signed webhook, ExportSathi analyses them and calls back with verified data, open issues, compliance actions and the
+incentive estimate; users can also push results manually, and XportPRO can embed the workspace (`?embed=1`).
+A built-in sandbox makes the full loop work offline. See [docs/XPORTPRO_INTEGRATION.md](docs/XPORTPRO_INTEGRATION.md).
+
+## Web app
+
+React + TypeScript (Vite) in a Softlink-style enterprise theme: Dashboard, Shipments, Shipment workspace
+(Documents · Cross-check matrix · Issues & fixes · Compliance & incentives · Generate & file · History),
+Document Repository, HS Code & Compliance, XportPRO Connector.
+
 ## Run locally
 
 ```bash
@@ -46,12 +59,15 @@ uvicorn app.main:app --reload           # http://localhost:8000/docs
 python -m pytest -q                     # end-to-end tests
 ```
 
-One-click demo: `POST /api/demo/seed`, then `GET /api/shipments/1`, then `POST /api/shipments/1/fix-all`.
+Web app (dev): `cd frontend && npm install && npm run dev` → http://localhost:5173 (proxies /api to :8000).
+Web app (served by the API): `cd frontend && npm run build`, then open http://localhost:8000.
+
+One-click demo: press **Run the live demo shipment** on the dashboard (or `POST /api/demo/seed`).
 
 ## Run with Docker
 
 ```bash
-docker compose up --build               # API on :8000 with PostgreSQL
+docker compose up --build               # web app + API on :8000, with PostgreSQL
 ```
 
 ## Key API endpoints

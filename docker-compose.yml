@@ -1,9 +1,10 @@
 services:
-  api:
-    build: ./backend
+  app:
+    build: .
     env_file: ./backend/.env.example
     environment:
       DATABASE_URL: postgresql+psycopg://exportsathi:exportsathi@db:5432/exportsathi
+      PUBLIC_BASE_URL: http://localhost:8000
     ports: ["8000:8000"]
     volumes: ["files:/app/data/files"]
     depends_on:

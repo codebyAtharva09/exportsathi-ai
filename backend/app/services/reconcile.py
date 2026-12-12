@@ -77,6 +77,14 @@ class Doc:
     fields: dict
 
 
+def fmt(v: Any) -> str:
+    if isinstance(v, float):
+        return f"{v:,.0f}" if v.is_integer() else f"{v:,.2f}".rstrip("0").rstrip(".")
+    if isinstance(v, int):
+        return f"{v:,}"
+    return str(v)
+
+
 def _get(d: dict, path: tuple) -> Any:
     for p in path:
         if not isinstance(d, dict):
@@ -214,7 +222,7 @@ def reconcile(docs: list[Doc], hs_lookup=None) -> tuple[dict, list[Finding]]:
             if wrong:
                 desc = item_out["description"] or f"item {gi + 1}"
                 findings.append(Finding(f"item_{fname}_mismatch", sev, fname,
-                                        f"{FIELD_LABELS[fname]} for '{desc}' differs: " + "; ".join(f"{DOC_LABELS.get(dt)} {vals[dt]}" for dt in vals),
+                                        f"{FIELD_LABELS[fname]} for '{desc}' differs: " + "; ".join(f"{DOC_LABELS.get(dt)} {fmt(vals[dt])}" for dt in vals),
                                         values=vals, item_index=gi,
                                         suggestion={"value": value, "reason": reason, "apply_to": [by_type[dt].id for dt in wrong],
                                                     "item_positions": {str(by_type[dt].id): group[dt][0] for dt in wrong}}))
@@ -245,7 +253,7 @@ def reconcile(docs: list[Doc], hs_lookup=None) -> tuple[dict, list[Finding]]:
         wrong = [dt for dt in vals if not _same(canon[dt], canon[source], "number")]
         if wrong:
             findings.append(Finding(f"total_{tname}_mismatch", sev, f"totals.{tname}",
-                                    f"Total {FIELD_LABELS[tname].lower()} differs: " + "; ".join(f"{DOC_LABELS.get(dt)} {vals[dt]:,}" for dt in vals),
+                                    f"Total {FIELD_LABELS[tname].lower()} differs: " + "; ".join(f"{DOC_LABELS.get(dt)} {fmt(vals[dt])}" for dt in vals),
                                     values=vals, suggestion={"value": value, "reason": reason, "apply_to": [by_type[dt].id for dt in wrong]}))
     golden["totals"] = golden_totals
 

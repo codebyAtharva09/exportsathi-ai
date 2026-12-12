@@ -6,8 +6,14 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from pathlib import Path
+
+from fastapi.staticfiles import StaticFiles
+
 from .api.demo import router as demo_router
+from .api.integrations import router as integrations_router
 from .api.routes import router
+from .integrations.sandbox import router as sandbox_router
 from .core.config import get_settings
 from .core.db import init_db
 
@@ -41,8 +47,16 @@ def _startup() -> None:
 
 app.include_router(router)
 app.include_router(demo_router)
+app.include_router(integrations_router)
+app.include_router(sandbox_router)
 
-
-@app.get("/", include_in_schema=False)
-def root():
-    return {"app": "ExportSathi AI", "docs": "/docs", "health": "/api/health"}
+# Serve the built web app (frontend/dist) from the same origin when present: one deployable unit.
+WEB = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+if not WEB.exists():
+    WEB = Path(__file__).resolve().parents[1] / "web"
+if WEB.exists():
+    app.mount("/", StaticFiles(directory=WEB, html=True), name="web")
+else:
+    @app.get("/", include_in_schema=False)
+    def root():
+        return {"app": "ExportSathi AI", "docs": "/docs", "health": "/api/health"}

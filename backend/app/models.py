@@ -75,3 +75,17 @@ class AuditLog(Base):
     action: Mapped[str] = mapped_column(String(64))
     detail: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class IntegrationSync(Base):
+    """Every exchange with XportPRO (outbound push, inbound webhook, callback), kept for audit and retry."""
+    __tablename__ = "integration_sync"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    shipment_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
+    system: Mapped[str] = mapped_column(String(32), default="xportpro")
+    direction: Mapped[str] = mapped_column(String(16))  # outbound | inbound | callback
+    external_ref: Mapped[str] = mapped_column(String(128), default="")
+    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending | sent | failed | received
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    response: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

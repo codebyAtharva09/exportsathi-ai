@@ -24,6 +24,13 @@ class Settings(BaseSettings):
     ollama_url: str = "http://localhost:11434"
     llm_timeout: float = 45.0
 
+    # XportPRO integration. "sandbox" uses the built-in mock so the full flow works offline.
+    xportpro_mode: str = "sandbox"  # sandbox | live | off
+    xportpro_base_url: str = ""  # e.g. https://xportpro.softlinkglobal.com
+    xportpro_api_key: str = ""
+    xportpro_webhook_secret: str = ""  # shared secret XportPRO sends in X-XportPRO-Signature (HMAC-SHA256)
+    public_base_url: str = "http://localhost:8000"
+
     max_upload_mb: int = 25
     ocr_enabled: bool = True
 
