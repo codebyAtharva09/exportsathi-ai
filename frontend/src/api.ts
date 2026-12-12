@@ -107,6 +107,23 @@ export interface Masters {
   products: { description: string; hs_code?: string; unit?: string; last_price?: number | null; currency?: string; last_reference?: string }[];
 }
 
+export type XStage = "inquiry" | "inward_po" | "pre_shipment" | "post_shipment" | "realization" | "closed";
+export interface XRow {
+  shipment_id: number; job_no: string | null; reference: string; title: string; buyer: string; destination: string; po_no: string | null; invoice_no: string | null;
+  stage: XStage; next_action: string; stale: boolean; due_date: string | null; overdue: boolean;
+  currency: string | null; invoice_value: number | null; received: number | null; balance: number | null;
+}
+export interface XRegister { stages: { key: XStage; label: string; count: number }[]; rows: XRow[]; outstanding: { currency: string; amount: number }[] }
+export interface XHandoff {
+  approval: { by: string | null }; exporter: Record<string, string>; buyer: Record<string, string>; terms: Record<string, string>; references: Record<string, string>; totals: Record<string, number>;
+  items: { line: number; description?: string; hs_code?: string; quantity?: number; unit?: string; unit_price?: number; amount?: number }[];
+}
+export interface XJob extends XRow {
+  stages: { key: XStage; label: string }[]; approval: { status: string; by: string | null; blockers: string[] };
+  job: { data: XHandoff; received_at: string; values_filled: number; shipping: Record<string, string>; bank: { sent_date?: string; due_date?: string };
+    receipts: { id: number; date: string; amount: number; reference: string }[]; found: Record<string, { value: string; from: string }> } | null;
+}
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(BASE + path, init);
   if (!r.ok) {
@@ -119,6 +136,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 }
 const post = <T,>(path: string, body?: unknown) =>
   req<T>(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+const put = <T,>(path: string, body: unknown) => req<T>(path, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 export const api = {
   health: () => req<Health>("/api/health"),
@@ -173,6 +191,14 @@ export const api = {
   deleteRegistration: (id: number) => req<Passport>(`/api/passport/${id}`, { method: "DELETE" }),
   whatIf: (sid: number) => req<WhatIf>(`/api/shipments/${sid}/what-if`),
   reqMap: (hs: string, destination: string, category?: string) => req<ReqMap>(`/api/requirement-map?hs=${encodeURIComponent(hs)}&destination=${encodeURIComponent(destination)}${category ? `&category=${encodeURIComponent(category)}` : ""}`),
+  xRegister: () => req<XRegister>("/api/xport/register"),
+  xJob: (sid: number) => req<XJob>(`/api/xport/jobs/${sid}`),
+  xSend: (sid: number) => post<XJob>(`/api/xport/jobs/${sid}`),
+  xShipping: (sid: number, b: Record<string, string>) => put<XJob>(`/api/xport/jobs/${sid}/shipping`, b),
+  xBank: (sid: number, b: { sent_date: string; due_date: string }) => put<XJob>(`/api/xport/jobs/${sid}/bank`, b),
+  xReceipt: (sid: number, b: { date: string; amount: number; reference: string }) => post<XJob>(`/api/xport/jobs/${sid}/receipts`, b),
+  xRemoveReceipt: (sid: number, rid: number) => req<XJob>(`/api/xport/jobs/${sid}/receipts/${rid}`, { method: "DELETE" }),
+  xAdviceUrl: (sid: number) => `${BASE}/api/xport/jobs/${sid}/shipment-advice.pdf`,
   masters: () => req<Masters>("/api/masters"),
   compliance: (hs: string, destination: string) => req<Compliance>(`/api/compliance?hs=${encodeURIComponent(hs)}&destination=${encodeURIComponent(destination)}`),
   fileUrl: (did: number) => `${BASE}/api/documents/${did}/file`,

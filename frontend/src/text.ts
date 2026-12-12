@@ -43,6 +43,11 @@ export function describeActivity(rows: Activity[]): ActivityLine[] {
       case "shipment_created": case "shipment_created_from_request": one = "Shipment created"; break;
       case "data_approved": one = `Data approved${str(d.by ?? d.name) ? ` by ${str(d.by ?? d.name)}` : ""}`; break;
       case "approval_superseded": one = "Approval withdrawn because the data changed"; break;
+      case "sent_to_xport_replica": one = `Sent to the XportPRO replica${str(d.job) ? ` (${str(d.job)})` : ""}`; break;
+      case "shipping_details_saved": one = "Shipping Bill and BL / AWB details saved"; break;
+      case "bank_documents_sent": one = "Documents sent to the bank"; break;
+      case "payment_recorded": one = "Payment recorded"; break;
+      case "payment_removed": one = "Payment entry removed"; break;
       case "registration_saved": one = `Registration saved${str(d.kind) ? `: ${str(d.kind)}` : ""}`; break;
     }
     const minute = asDate(a.at).toISOString().slice(0, 16);

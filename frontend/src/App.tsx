@@ -14,6 +14,7 @@ import Passport from "./pages/Passport";
 import Masters from "./pages/Masters";
 import HowWeCheck from "./pages/HowWeCheck";
 import Quality from "./pages/Quality";
+import { XportJob, XportRegister } from "./pages/Xport";
 import NewShipment from "./pages/NewShipment";
 
 /** Tiny hash router: #/ , #/shipments , #/shipments/12 , #/repository , #/hs */
@@ -31,11 +32,12 @@ export const go = (path: string) => { window.location.hash = path; };
 const NAV = [
   { path: "/", label: "Overview", icon: "home" },
   { path: "/shipments", label: "Shipments", icon: "ship" },
+  { path: "/xport", label: "XportPRO replica", icon: "layers" },
   { path: "/hs", label: "HS code finder", icon: "tag" },
   { path: "/radar", label: "Regulatory updates", icon: "clock" },
   { path: "/passport", label: "Registrations", icon: "check" },
   { path: "/repository", label: "Documents", icon: "search" },
-  { path: "/masters", label: "Masters", icon: "layers" },
+  { path: "/masters", label: "Masters", icon: "doc" },
   { path: "/sources", label: "Official sources", icon: "shield" },
   { path: "/how", label: "How we check", icon: "grid" },
 ] as const;
@@ -48,9 +50,12 @@ export default function App() {
   useEffect(() => { api.health().then(setHealth).catch(() => setHealth(null)); }, []);
 
   const m = route.match(/^\/shipments\/(\d+)/);
+  const job = route.match(/^\/xport\/(\d+)/);
   let page = <Dashboard />, crumb = "Overview";
   if (m) { page = <Workspace id={Number(m[1])} />; crumb = "Shipments / Shipment"; }
   else if (route.startsWith("/shipments")) { page = <Shipments />; crumb = "Shipments"; }
+  else if (job) { page = <XportJob id={Number(job[1])} />; crumb = "XportPRO replica / Job"; }
+  else if (route.startsWith("/xport")) { page = <XportRegister />; crumb = "XportPRO replica"; }
   else if (route.startsWith("/new")) { page = <NewShipment />; crumb = "New shipment"; }
   else if (route.startsWith("/repository")) { page = <Repository />; crumb = "Documents"; }
   else if (route.startsWith("/hs")) { page = <HsFinder />; crumb = "HS code finder"; }

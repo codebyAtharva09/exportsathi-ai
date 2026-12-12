@@ -29,7 +29,7 @@ const VALUE = [
 const LIMITS = [
   "Accuracy is measured on invented test documents only. Poor scans, handwriting and other languages are not covered.",
   "The exchange rate is indicative until you enter the CBIC-notified rate.",
-  "Not connected to Xport-Pro or ICEGATE. The hand-off is designed for integration and nothing is filed from this app.",
+  "Not connected to the live XportPRO or ICEGATE. The XportPRO screens here are our own replica, and nothing is filed from this app.",
 ];
 
 function Rows({ rows }: { rows: string[][] }) {

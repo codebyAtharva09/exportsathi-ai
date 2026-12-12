@@ -556,3 +556,17 @@ table.t a.mono, table.t td .mono { white-space: nowrap; }
 @media (max-width: 1150px) { .flow { grid-template-columns: 1fr; } }
 
 button.link { text-align: left; }
+
+/* XportPRO replica */
+.xstages { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }
+.xstages li { padding: 8px 12px; border-left: 1px solid var(--line-2); border-bottom: 3px solid transparent; display: flex; flex-direction: column; font-size: 12.5px; color: var(--muted); }
+.xstages li:first-child { border-left: 0; }
+.xstages li.done { border-bottom-color: var(--green); } .xstages li.done span { color: var(--green); }
+.xstages li.cur { border-bottom-color: var(--blue); background: var(--blue-bg); } .xstages li.cur span { color: var(--blue); font-weight: 600; }
+.xform { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.xf { display: flex; flex-direction: column; gap: 3px; } .xf label { color: var(--muted); font-size: 13px; } .xf .faint { font-size: 11.5px; }
+@media (max-width: 700px) { .xstages { grid-template-columns: repeat(2, 1fr); } .xform { grid-template-columns: 1fr; } }
+.xcol { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+@media (max-width: 700px) { .xcol .panel-heading { flex-wrap: wrap; } }
+/* A later rule set the sidebar width again and undid the phone layout */
+@media (max-width: 900px) { .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; } }
