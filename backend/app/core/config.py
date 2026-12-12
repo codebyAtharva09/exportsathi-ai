@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     environment: str = "development"
     database_url: str = f"sqlite:///{(BASE_DIR / 'data' / 'exportsathi.db').as_posix()}"
     storage_dir: Path = BASE_DIR / "data" / "files"
-    cors_origins: str = "*"
+    cors_origins: str = ""  # other sites allowed to call the API, comma separated; empty = only the app's own pages
     api_key: str = ""  # when set, every /api request must send X-API-Key
 
     # Optional LLM. "none" keeps everything offline (rules + OCR).

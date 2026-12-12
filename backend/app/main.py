@@ -24,8 +24,16 @@ app = FastAPI(
     version="1.0.0",
     description="Pre-filing document intelligence for Indian exporters: extract, reconcile, correct, generate, and surface compliance and incentives.",
 )
-app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.cors_origins.split(",")],
-                   allow_methods=["*"], allow_headers=["*"])
+origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
+if origins:
+    app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
+
+# The app's own scripts only, and no framing by other sites (the app frames its own PDFs).
+SECURITY = {
+    "X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN", "Referrer-Policy": "same-origin",
+    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+                               "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; object-src 'self'; frame-ancestors 'self'; base-uri 'self'",
+}
 
 
 @app.middleware("http")
@@ -35,6 +43,9 @@ async def api_key_and_timing(request: Request, call_next):
             return JSONResponse({"detail": "Invalid or missing X-API-Key"}, status_code=401)
     start = time.perf_counter()
     response = await call_next(request)
+    for k, v in SECURITY.items():
+        if k != "Content-Security-Policy" or not request.url.path.startswith(("/docs", "/redoc")):  # the API docs page loads its scripts from a CDN
+            response.headers.setdefault(k, v)
     response.headers["X-Response-Time-ms"] = f"{(time.perf_counter() - start) * 1000:.1f}"
     return response
 

@@ -195,7 +195,7 @@ def proof_pack_pdf(s: Shipment, events: list) -> bytes:
 
     story.append(Paragraph("3c. Decisions recorded in the audit log", h3))
     keep = {"suggestion_applied": "Corrected", "discrepancy_ignore": "Ignored", "discrepancy_review": "Manual review", "discrepancy_reopen": "Reopened",
-            "hs_confirmed_by_exporter": "HS confirmed", "exchange_rate_entered": "Exchange rate entered", "data_approved": "Approved", "approval_superseded": "Superseded"}
+            "hs_confirmed_by_exporter": "HS confirmed", "exchange_rate_entered": "Exchange rate entered", "data_approved": "Approved", "approval_superseded": "Superseded", "document_removed": "Document removed"}
     rows = [["When", "Decision", "Detail"]] + [[_ts(e.created_at), keep[e.action], _detail(e.detail)] for e in events if e.action in keep]
     story.append(table(rows if len(rows) > 1 else rows + [["—", "No decisions recorded", ""]], [34, 32, 116]))
 

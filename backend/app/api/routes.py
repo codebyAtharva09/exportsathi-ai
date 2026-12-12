@@ -1,6 +1,7 @@
 """REST API for ExportSathi AI (documented at /docs)."""
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from ..core.db import get_db, is_sqlite
 from ..models import AuditLog, Discrepancy, Document, GeneratedDocument, Registration, Shipment
 from ..schemas import (ActionToggle, ApprovalIn, DiscrepancyAction, ExchangeRate, ExporterCategory, DocumentOut, FieldsUpdate, HsConfirm, IntakeText, IntakeUpdate, RegistrationIn, ShipmentCreate,
                        ShipmentDetail, ShipmentOut)
-from ..services import proofpack, approval, dgft_watch, docgen, evidence, extractor, highlight, impact, intake, knowledge, letters, llm, pipeline, progress, provenance, radar, rag, priority
+from ..services import proofpack, approval, dgft_watch, docgen, evidence, extractor, highlight, impact, intake, knowledge, letters, llm, pipeline, progress, provenance, radar, rag, priority, tariff
 from ..services.ingest import check_file
 
 router = APIRouter(prefix="/api")
@@ -174,8 +175,14 @@ def act_on_discrepancy(sid: int, did: int, body: DiscrepancyAction, db: Session 
     else:
         if body.action not in ("ignore", "reopen", "review"):
             raise HTTPException(422, "Unknown action")
+        reason = (body.reason or "").strip()
+        if body.action == "ignore" and d.severity == "critical" and len(reason) < 5:
+            raise HTTPException(422, "Say why this critical difference is acceptable. The reason is kept in the history and the proof pack.")
         d.status = {"ignore": "ignored", "review": "review"}.get(body.action, "open")
-        pipeline.audit(db, sid, f"discrepancy_{body.action}", code=d.code)
+        pipeline.audit(db, sid, f"discrepancy_{body.action}", code=d.code, field=d.field, message=d.message, **({"reason": reason} if reason else {}))
+        if body.action in ("ignore", "reopen"):
+            db.flush()
+            pipeline.analyze(db, s)
     db.commit()
     return {"changed_documents": changed, "readiness": s.readiness_score}
 
@@ -354,11 +361,68 @@ def document_text(did: int, db: Session = Depends(get_db)):
     return {"text": d.text}
 
 
+_NUMBERS = ("qty", "unit_price", "amount", "net_wt_kg", "gross_wt_kg", "packages")
+
+
+def _bad_fields(fields: dict) -> str | None:
+    """Reason edited fields cannot be used (None = fine). The checks rely on these shapes."""
+    number = lambda v: v is None or (isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 1e15)  # noqa: E731
+    for k, v in fields.items():
+        if k == "items":
+            if not isinstance(v, list) or not all(isinstance(i, dict) for i in v):
+                return "items must be a list of lines"
+            bad = next((f"line {n}: {c} must be a number" for n, i in enumerate(v, 1) for c in _NUMBERS if not number(i.get(c))), None)
+            if bad:
+                return bad
+        elif k == "totals":
+            if not isinstance(v, dict) or not all(number(x) for x in v.values()):
+                return "totals must hold numbers"
+        elif k in ("buyer", "seller"):
+            if v is not None and not isinstance(v, dict):
+                return f"{k} must have a name and an address"
+        elif k in ("hs_codes", "charges"):
+            if v is not None and not isinstance(v, list):
+                return f"{k} must be a list"
+        elif not k.startswith("_") and isinstance(v, (list, dict)):
+            return f"{k} must be a single value"
+    return None
+
+
+@router.delete("/documents/{did}", tags=["documents"])
+def remove_document(did: int, db: Session = Depends(get_db)):
+    """Take a wrong or outdated file off a shipment. The history keeps its name and SHA-256."""
+    import hashlib
+
+    d = db.get(Document, did)
+    if not d:
+        raise HTTPException(404, "Document not found")
+    s, path = d.shipment, Path(d.stored_path)
+    sha = hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+    pipeline.audit(db, s.id, "document_removed", filename=d.filename, doc_type=d.doc_type, sha256=sha)
+    for child in [x for x in s.documents if x.parent_id == did]:
+        child.parent_id = None
+    if is_sqlite:
+        db.execute(text("DELETE FROM doc_fts WHERE doc_id = :i"), {"i": did})
+    shared = any(x.stored_path == d.stored_path for x in s.documents if x.id != did)  # several documents can come from one file
+    s.documents.remove(d)
+    db.flush()
+    pipeline.analyze(db, s)
+    db.commit()
+    if not shared:
+        path.unlink(missing_ok=True)
+    return {"removed": did, "readiness": s.readiness_score}
+
+
 @router.patch("/documents/{did}", response_model=DocumentOut, tags=["documents"])
 def update_document(did: int, body: FieldsUpdate, db: Session = Depends(get_db)):
     d = db.get(Document, did)
     if not d:
         raise HTTPException(404, "Document not found")
+    why = _bad_fields(body.fields)
+    if why:
+        raise HTTPException(422, why)
+    if body.doc_type and body.doc_type not in extractor.DOC_LABELS:
+        raise HTTPException(422, f"Unknown document type '{body.doc_type}'")
     before = d.fields or {}
     d.fields = {**before, **{k: v for k, v in body.fields.items() if not k.startswith('_')}}
     pipeline.record_corrections(d, before, d.fields, "Edited by the exporter")
@@ -391,15 +455,27 @@ def doc_types():
 
 
 # ------------------------------------------------------------------ repository search
+_FILLER = set("a an and the of to from for in on at by with show find me my our all any which what when where how did we is are was were last latest old past please documents document".split())
+
+
 @router.get("/search", tags=["repository"])
 def search(q: str = Query("", description="Full-text query"), doc_type: str | None = None, db: Session = Depends(get_db)):
     if is_sqlite and q.strip():
-        terms = " ".join(f'"{t}"*' for t in q.replace('"', " ").split() if t)
-        rows = db.execute(text("SELECT doc_id, shipment_id, filename, doc_type, buyer, hs_codes, "
-                               "snippet(doc_fts, 7, '[', ']', ' … ', 12) AS snip FROM doc_fts WHERE doc_fts MATCH :q "
-                               + ("AND doc_type = :t " if doc_type else "") + "ORDER BY rank LIMIT 50"),
-                          {"q": terms, "t": doc_type}).mappings().all()
-        return [dict(r) for r in rows]
+        words = [t for t in tariff.to_english(q.replace('"', " ")).split() if re.search(r"\w", t)]
+        words = [t for t in words if t.lower() not in _FILLER] or words
+        if not words:
+            return []
+        sql = text("SELECT doc_id, shipment_id, filename, doc_type, buyer, hs_codes, snippet(doc_fts, 7, '[', ']', ' … ', 12) AS snip "
+                   "FROM doc_fts WHERE doc_fts MATCH :q " + ("AND doc_type = :t " if doc_type else "") + "ORDER BY rank LIMIT 50")
+
+        def run(terms: str):
+            return db.execute(sql, {"q": terms, "t": doc_type} if doc_type else {"q": terms}).mappings().all()
+
+        rows = run(" ".join(f'"{t}"*' for t in words))
+        part = not rows and len(words) > 1
+        if part:  # nothing holds every word: show the closest files, and say so
+            rows = run(" OR ".join(f'"{t}"*' for t in words))
+        return [{**dict(r), "partial": part} for r in rows]
     stmt = select(Document).order_by(Document.created_at.desc()).limit(50)
     if doc_type:
         stmt = stmt.where(Document.doc_type == doc_type)

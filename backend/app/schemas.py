@@ -81,6 +81,7 @@ class FieldsUpdate(BaseModel):
 class DiscrepancyAction(BaseModel):
     action: str = "apply"  # apply | ignore | reopen | review | edit
     value: str | float | int | None = None  # for edit: the value the user typed
+    reason: str | None = Field(None, max_length=500)  # for ignore: why the difference is acceptable (required when critical)
 
 
 class IntakeText(BaseModel):
