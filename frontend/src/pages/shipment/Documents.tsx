@@ -23,7 +23,7 @@ function DocStandards() {
         <div className="panel-body stack" style={{ fontSize: 13 }}>
           <div><b>India, mandatory for every export</b> (Foreign Trade Policy 2023, para 2.06): 1. Bill of lading, airway bill, lorry, railway or postal receipt. 2. Commercial invoice cum packing list (separate ones accepted). 3. Shipping Bill or Bill of Export. Other goods-specific documents are added by the regulator concerned.</div>
           <table className="t">
-            <thead><tr><th>Document</th><th>UN code</th><th>In ExportSathi</th></tr></thead>
+            <thead><tr><th>Document</th><th>UN code</th><th>In LogiSEAL</th></tr></thead>
             <tbody>{STANDARD_DOCS.map(([n, c, st]) => <tr key={c}><td>{n}</td><td>{c}</td><td className={st === "not yet" ? "faint" : ""}>{st}</td></tr>)}</tbody>
           </table>
           <div className="faint">UN codes: UN/EDIFACT code list 1001, document name code. Shipping terms follow Incoterms 2020.</div>
@@ -106,7 +106,7 @@ export function Documents({ s, reload, onToast }: { s: Shipment; reload: () => v
           </Panel>
         ))}
       </div>
-      <div>{doc ? <DocDetail key={doc.id} d={doc} /> : <div className="empty">Select a document to see what ExportSathi extracted.</div>}</div>
+      <div>{doc ? <DocDetail key={doc.id} d={doc} /> : <div className="empty">Select a document to see what LogiSEAL extracted.</div>}</div>
     </div>
   );
 }

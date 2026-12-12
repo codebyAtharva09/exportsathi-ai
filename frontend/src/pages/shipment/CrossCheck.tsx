@@ -70,7 +70,7 @@ export function CrossCheck({ s }: { s: Shipment }) {
 
   return (
     <>
-      <p className="muted" style={{ marginTop: 0 }}>Every field of every document, side by side. <Badge tone="red">red</Badge> = disagrees with the verified value, <Badge tone="green">green</Badge> = agrees. The last column is the verified value ExportSathi will use.</p>
+      <p className="muted" style={{ marginTop: 0 }}>Every field of every document, side by side. <Badge tone="red">red</Badge> = disagrees with the verified value, <Badge tone="green">green</Badge> = agrees. The last column is the verified value LogiSEAL will use.</p>
       <div style={{ overflowX: "auto" }}>
         <table className="t matrix" style={{ minWidth: docs.length > 4 ? (docs.length + 3) * 104 : undefined }}>
           <thead><tr><th>Field</th>{docs.map((d) => <th key={d.id}>{DOC_SHORT[d.doc_type] ?? d.doc_type}<div className="faint" style={{ textTransform: "none", letterSpacing: 0 }}>{d.source_format}</div></th>)}<th>Status</th><th>Verified value</th></tr></thead>

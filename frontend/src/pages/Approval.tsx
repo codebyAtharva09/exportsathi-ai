@@ -38,8 +38,8 @@ export default function Approval({ s, onChange, onToast }: { s: Shipment; onChan
           <Heading title="Approval of shipment data" sub="Documents generated after approval carry the approver's name; before approval they are marked draft"
             right={<Badge tone={approved ? "ok" : ap.status === "superseded" ? "warning" : "neutral"}>{approved ? "Approved" : ap.status === "superseded" ? "Approval superseded" : "Not approved"}</Badge>} />
           <div className="panel-body stack">
-            {approved && <div className="okbox pop-in" style={{ margin: 0 }}>Approved by <b>{ap.by}</b>{ap.role ? `, ${ap.role}` : ""}{ap.at ? ` on ${when(ap.at)}` : ""}. Any change to the documents or values withdraws this approval.</div>}
-            {ap.status === "superseded" && <div className="warnbox" style={{ margin: 0 }}>This data was approved by <b>{ap.by ?? "someone"}</b>{ap.role ? `, ${ap.role}` : ""}{ap.at ? ` on ${when(ap.at)}` : ""}, but the data has changed since. Approve again after checking the changes.</div>}
+            {approved && <div className="okbox pop-in" style={{ margin: 0 }}><b>Sealed.</b> Approved by <b>{ap.by}</b>{ap.role ? `, ${ap.role}` : ""}{ap.at ? ` on ${when(ap.at)}` : ""}. Any change to the documents or values withdraws this approval.</div>}
+            {ap.status === "superseded" && <div className="warnbox" style={{ margin: 0 }}><b>Seal broken.</b> This data was approved by <b>{ap.by ?? "someone"}</b>{ap.role ? `, ${ap.role}` : ""}{ap.at ? ` on ${when(ap.at)}` : ""}, but the data has changed since. Approve again after checking the changes.</div>}
             {blocked && <div>
               <b>Cannot approve yet</b>
               <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>{ap.blockers.map((b) => <li key={b}>{b}</li>)}</ul>

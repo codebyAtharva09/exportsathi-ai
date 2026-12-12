@@ -43,7 +43,7 @@ export default function HowWeCheck() {
   return (
     <>
       <div className="page-head"><div><h1>How we check</h1>
-        <p>The same shipment is typed into many documents. ExportSathi finds where they disagree and says on what basis.</p></div></div>
+        <p>The same shipment is typed into many documents. LogiSEAL finds where they disagree and says on what basis.</p></div></div>
       <ol className="flow">{FLOW.map(([h, t], i) => <li key={h}><span className="n">{i + 1}</span><b>{h}</b><p>{t}</p></li>)}</ol>
       <div className="grid g2">
         <Panel>

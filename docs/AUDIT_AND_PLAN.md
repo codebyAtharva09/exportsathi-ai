@@ -1,4 +1,4 @@
-# ExportSathi AI · Audit and execution plan (12 Dec 2026)
+# LogiSEAL · Audit and execution plan (12 Dec 2026)
 
 Audit method: read every module, ran the test suite (9/9 pass), ran the app end to end on two document sets
 (PDF/Excel/email; Excel/grid-PDF/scan/email) and checked every screen in a browser.
@@ -31,7 +31,7 @@ SQLite (default) / PostgreSQL via DATABASE_URL · Docker (single image) · docke
 | 6b | Compare documents against the *shipment details* the exporter entered | **NOT STARTED** | Documents are compared with each other only |
 | 7 | Transparent readiness score + blocking issues + actions | **PARTIALLY DONE** | Score exists (penalty formula) but no breakdown shown; no "completed checks" list |
 | 8 | Export plan PDF (summary, HS, policy, docs, registrations, incentives, validation, score, citations, actions) | **NOT STARTED** | Only CI / PL / Shipping Bill draft PDFs |
-| 9 | Softlink hand-off JSON, simulated integration clearly labelled | **DONE** | `shipping_bill_json` + neutral hand-off payload `exportsathi.shipment/v1` (`/api/v1`); no vendor connector |
+| 9 | Softlink hand-off JSON, simulated integration clearly labelled | **DONE** | `shipping_bill_json` + neutral hand-off payload `logiseal.shipment/v1` (`/api/v1`); no vendor connector |
 | A | Readiness what-if | **NOT STARTED** | |
 | B | Compliance knowledge graph | **NOT STARTED** | |
 | C | Regulatory change radar (versioned sample changes) | **NOT STARTED** | |

@@ -1,10 +1,10 @@
-# ExportSathi AI · Finale demo script (about 6 minutes)
+# LogiSEAL · Finale demo script (about 6 minutes)
 
 Open http://localhost:8000 (or the deployed URL) before the judges arrive. Have `backend/sample_docs` open in a file window.
 
 ## 0:00 · The problem (30 s, Dashboard)
 "An MSME exporter types the same shipment into a PO, an invoice, a packing list and shipping instructions.
-One wrong number means a port hold, demurrage or a rejected incentive claim. ExportSathi reads all of them,
+One wrong number means a port hold, demurrage or a rejected incentive claim. LogiSEAL reads all of them,
 catches every mismatch and fixes it before anything reaches ICEGATE."
 
 ## 0:30 · Upload real documents in four formats (60 s)
@@ -45,7 +45,7 @@ list read by OCR, and an email. It catches GBP vs USD, 2,500 vs 2,400 pieces, a 
 
 ## 5:45 · Close (15 s)
 "Deploy-ready today: one Docker image, PostgreSQL, API docs at /docs, 9 automated tests, offline OCR and rules,
-optional free LLM. ExportSathi makes sure every shipment you file is the right shipment."
+optional free LLM. LogiSEAL makes sure every shipment you file is the right shipment."
 
 ---
 ### If a judge asks…
@@ -54,6 +54,6 @@ optional free LLM. ExportSathi makes sure every shipment you file is the right s
 - **"Where is the AI?"** Document understanding (classification, layout reading, OCR, item alignment) plus optional
   LLM gap-filling; decisions use transparent rules so every fix is auditable.
 - **"How does it reach our system?"** A neutral REST API (`/api/v1`): send documents, read the versioned JSON
-  (`exportsathi.shipment/v1`) or the workbook, or embed the workspace. See `docs/API_INTEGRATION.md`. No vendor adapter is built yet.
+  (`logiseal.shipment/v1`) or the workbook, or embed the workspace. See `docs/API_INTEGRATION.md`. No vendor adapter is built yet.
 - **"Incentive numbers?"** Indicative rates from our master, clearly labelled; production reads the current
   RoDTEP Appendix 4R and Drawback schedule.

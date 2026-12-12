@@ -26,7 +26,7 @@ export default function Workspace({ id }: { id: number }) {
     setS(x); setErr("");
     // When embedded in another page, tell the host page what happened.
     if (window.parent !== window) {
-      window.parent.postMessage({ type: x.approval?.status === "approved" ? "exportsathi:approved" : "exportsathi:analysed", shipmentId: x.id,
+      window.parent.postMessage({ type: x.approval?.status === "approved" ? "logiseal:approved" : "logiseal:analysed", shipmentId: x.id,
         reference: x.reference, readiness: x.readiness_score, openIssues: x.discrepancies.filter((d) => d.status === "open").length }, "*");
     }
   }).catch((e) => setErr(`Could not load this shipment: ${e.message}. Check the server is running, then reload the page.`)), [id]);

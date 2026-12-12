@@ -38,7 +38,7 @@ export default function Sources() {
         <Panel>
           <Heading title={`${hits.length} passages`} sub="Hybrid retrieval: BM25 full-text + TF-IDF vectors · every passage shows its document and page" />
           <div className="panel-body">
-            {hits.length === 0 && <div className="empty">No passage in the official source set matches. ExportSathi does not answer from outside these documents.</div>}
+            {hits.length === 0 && <div className="empty">No passage in the official source set matches. LogiSEAL does not answer from outside these documents.</div>}
             {hits.map((h, i) => (
               <div key={i} style={{ marginBottom: 14 }}>
                 <div className="row" style={{ alignItems: "baseline", gap: 8 }}>

@@ -1,6 +1,6 @@
 # Integration API
 
-ExportSathi is a standalone app. Other systems talk to it through a small, system-neutral REST API. Interactive
+LogiSEAL is a standalone app. Other systems talk to it through a small, system-neutral REST API. Interactive
 documentation is at `/docs`. Nothing is fetched from URLs and nothing is sent out: documents arrive in the request body.
 
 ## Authentication
@@ -24,10 +24,10 @@ Accepted: PDF, Excel (xlsx, xlsm, xls), CSV, Word (docx), e-mail (eml), text and
 
 ## 2. Read the result
 
-`GET /api/v1/shipments/{reference}` returns `exportsathi.shipment/v1`: exporter, buyer, terms, line items, totals,
+`GET /api/v1/shipments/{reference}` returns `logiseal.shipment/v1`: exporter, buyer, terms, line items, totals,
 approval state, open issues with suggested values, compliance requirements and the incentive assessment. Incentive
 figures are empty unless the rate and the scheme are verified against an official source; the payload says why.
-`approval.status` is `approved` only after a person approved the data in ExportSathi; treat other values as draft.
+`approval.status` is `approved` only after a person approved the data in LogiSEAL; treat other values as draft.
 
 ## 3. Workbook
 
@@ -41,4 +41,4 @@ Open the web app with `?embed=1` (for example in an iframe) to hide the applicat
 ## Connecting a specific system
 
 An adapter for a given system (for example Xport-Pro) would map this payload to that system's own format and call the
-endpoints above. No such adapter is built yet; nothing in ExportSathi claims an integration with any vendor.
+endpoints above. No such adapter is built yet; nothing in LogiSEAL claims an integration with any vendor.

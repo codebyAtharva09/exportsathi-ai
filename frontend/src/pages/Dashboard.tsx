@@ -62,7 +62,7 @@ export default function Dashboard() {
 
       {!rows ? <Skeleton label="Loading shipments…" rows={5} /> : list.length === 0 ? (
         <Panel className="panel-body">
-          <p style={{ margin: "0 0 12px", maxWidth: 640 }}>ExportSathi reads your export documents, finds where they disagree, works out the policy, registration and document requirements for the product and destination, and prepares approved data for filing.</p>
+          <p style={{ margin: "0 0 12px", maxWidth: 640 }}>LogiSEAL reads your export documents, finds where they disagree, works out the policy, registration and document requirements for the product and destination, and prepares approved data for filing.</p>
           <div className="row" style={{ flexWrap: "wrap" }}>
             <button className="btn primary" onClick={() => go("/new")}><Icon name="plus" size={15} />New shipment</button>
             {sampleMenu}

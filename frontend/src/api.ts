@@ -1,4 +1,4 @@
-/** Typed client for the ExportSathi API. */
+/** Typed client for the LogiSEAL API. */
 export const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
 
 export interface Party { name?: string; address?: string | null; country?: string | null; iec?: string | null; gstin?: string | null }

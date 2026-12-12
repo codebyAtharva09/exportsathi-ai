@@ -69,7 +69,7 @@ export default function App() {
     <div className="shell">
       <aside className={`sidebar ${menu ? "open" : ""}`}>
         <div className="brand">
-          <div className="name"><BrandMark size={24} />ExportSathi</div>
+          <div className="name"><BrandMark size={24} />LogiSEAL</div>
           <button className="menu-btn" aria-expanded={menu} aria-controls="main-nav" onClick={() => setMenu(!menu)}>{menu ? "Close menu" : "Menu"}</button>
         </div>
         <nav className="nav" id="main-nav" aria-label="Main">
@@ -82,7 +82,7 @@ export default function App() {
       </aside>
       <div className="main">
         <header className="topbar">
-          <span className="crumbs"><span className="crumb-root">ExportSathi</span><span className="sep">/</span><b>{crumb}</b></span>
+          <span className="crumbs"><span className="crumb-root">LogiSEAL</span><span className="sep">/</span><b>{crumb}</b></span>
           <div className="right">
             {health && <span className="hide-sm">Rules v{health.rule_version}</span>}
             <span className={`conn ${health ? "" : "off"}`}>{health ? "Connected" : "Server offline"}</span>

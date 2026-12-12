@@ -1,15 +1,15 @@
-# ExportSathi AI
+# LogiSEAL
 
-**Pre-filing document intelligence for Indian exporters.** Team Regnum Carya · LogiTHON 3.0 · Problem Statement 2 (AI-Powered Export Documentation & Intelligence).
+**Pre-filing document intelligence for Indian exporters.** Team Regnum Carya · LogiTHON 3.0 · Problem Statement 2 (AI-Powered Export Documentation & Intelligence). Round 1 name: ExportSathi AI. Not a Softlink product.
 
-ExportSathi reads an exporter's trade documents in any format, extracts the shipment data, cross-checks the
+LogiSEAL reads an exporter's trade documents in any format, extracts the shipment data, cross-checks the
 Purchase Order, Commercial Invoice, Packing List and Shipping Instructions against each other, explains every
 discrepancy with a cited fix, and generates corrected export documents plus a structured Shipping Bill hand-off for
 any filing system. It then surfaces compliance actions and export incentives for the shipment.
 
 ## What it does (mapped to the PS2 brief)
 
-| PS2 expectation | ExportSathi |
+| PS2 expectation | LogiSEAL |
 |---|---|
 | Extract from PDF, Excel, scanned documents and emails | `services/ingest.py`: pdfplumber (text + tables), pandas/openpyxl, offline OCR (RapidOCR), `.eml` with attachments |
 | Identify buyer, seller, product, HS code, qty, price, currency, shipment details | `services/extractor.py`: document classifier + rules extractor into one canonical schema; optional LLM fills gaps |
@@ -38,7 +38,7 @@ Shipment ─▶ reconcile across documents ──┴─▶ discrepancies + sugge
 
 ## Integration API
 
-ExportSathi is standalone. Any export, ERP or filing system can send documents and read the result over a small
+LogiSEAL is standalone. Any export, ERP or filing system can send documents and read the result over a small
 neutral API under `/api/v1` (documents as base64 in the request body, structured JSON and an Excel workbook back,
 `X-API-Key` header when a key is configured). The workspace can also be embedded with `?embed=1`.
 There is no vendor-specific connector. See [docs/API_INTEGRATION.md](docs/API_INTEGRATION.md).
