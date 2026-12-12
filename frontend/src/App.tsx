@@ -15,6 +15,7 @@ import Masters from "./pages/Masters";
 import HowWeCheck from "./pages/HowWeCheck";
 import Quality from "./pages/Quality";
 import { XportJob, XportRegister } from "./pages/Xport";
+import Welcome from "./pages/Welcome";
 import NewShipment from "./pages/NewShipment";
 
 /** Tiny hash router: #/ , #/shipments , #/shipments/12 , #/repository , #/hs */
@@ -65,6 +66,9 @@ export default function App() {
   else if (route.startsWith("/quality")) { page = <Quality />; crumb = "Accuracy"; }
   else if (route.startsWith("/how")) { page = <HowWeCheck />; crumb = "How we check"; }
   else if (route.startsWith("/masters")) { page = <Masters />; crumb = "Masters"; }
+
+  // The public entry page has its own header and footer, outside the workspace shell.
+  if (route.startsWith("/welcome")) return <Welcome />;
 
   // Embedded in another page: no sidebar or top bar.
   if (window.location.hash.includes("embed=1")) return <main className="content embed">{page}</main>;
