@@ -21,11 +21,14 @@ shows its confidence and the page it came from.
 
 ## 0:50 · HS code (20 s)
 All three documents carry 10063020. DGFT removed that code on 1 May 2025; the government page is linked. LogiSEAL
-does not choose the new code. It shows the two current basmati codes and the person confirms one (10063012).
+does not choose the new code, and it does not copy one line's code to another: the table **One code per goods line**
+asks for each line. Confirm 10063012 for the 1121 Sella line, then for the Pusa Steam line (both parboiled in this
+invented sample). It never offers the removed code as a fix, even where most documents carry it.
 
 ## 1:10 · Check and correct (40 s)
-- Incoterm: order and shipping instructions say **FOB**, the invoice says **CIF**. Suggests FOB because 2 of 3
-  documents agree, and says so.
+- Incoterm: order and shipping instructions say **FOB**, the invoice says **CIF**. Suggests FOB because the buyer's
+  order is the contract; the 2 of 3 agreement is shown as support. Had the invoice and shipping instructions both
+  said CIF, it would still follow the order and tell the person to check for an amended order.
 - Total: the invoice is **USD 2,550** higher than the agreed order. The mistakes panel shows how: 2,000 + 550.
 - 13 differences trace back to 5 mistakes. Correct those and the rest follow.
 - The person can apply, type another value, send for review, or ignore (a critical difference needs a reason).
