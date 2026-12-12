@@ -7,11 +7,12 @@ import { Badge, Heading, Icon, Panel, Spinner } from "../../ui";
 const ACCEPT = ".pdf,.xlsx,.xlsm,.xls,.csv,.txt,.md,.docx,.eml,image/*";
 /* ------------------------------------------------------------------ Documents */
 /** Standard document names. UN/EDIFACT code list 1001 (document name code); Indian list from Foreign Trade Policy 2023, para 2.06. */
-export const UN_CODE: Record<string, string> = { purchase_order: "220", proforma_invoice: "325", shipping_instructions: "340", commercial_invoice: "380", packing_list: "271" };
+export const UN_CODE: Record<string, string> = { purchase_order: "220", proforma_invoice: "325", shipping_instructions: "340", commercial_invoice: "380", packing_list: "271",
+  supplier_invoice: "380", shipping_bill: "830", transport_document: "705" };
 const STANDARD_DOCS: [string, string, string][] = [
   ["Purchase order", "220", "read"], ["Proforma invoice", "325", "read"], ["Shipping instructions", "340", "read"],
-  ["Commercial invoice", "380", "read and made"], ["Packing list", "271", "read and made"], ["Shipping Bill (goods declaration for export)", "830", "draft made"],
-  ["Bill of lading", "705", "not yet"], ["Air waybill", "740", "not yet"], ["Phytosanitary certificate", "851", "listed when required"], ["Certificate of origin", "861", "listed when required"],
+  ["Commercial invoice", "380", "read and made"], ["Packing list", "271", "read and made"], ["Shipping Bill (goods declaration for export)", "830", "read, draft made"],
+  ["Bill of lading", "705", "read"], ["Air waybill", "740", "read"], ["Phytosanitary certificate", "851", "listed when required"], ["Certificate of origin", "861", "listed when required"],
 ];
 function DocStandards() {
   return (
@@ -60,7 +61,7 @@ export function Documents({ s, reload, onToast }: { s: Shipment; reload: () => v
         <div className={`dropzone ${over ? "over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}>
           <Icon name="upload" size={26} />
           <div style={{ fontWeight: 600, marginTop: 6 }}>{busy ? "Reading documents…" : "Drop trade documents here"}</div>
-          <div className="faint">Purchase order, commercial invoice, packing list, shipping instructions, or an email with attachments</div>
+          <div className="faint">Purchase order, proforma invoice, supplier invoice, commercial invoice, packing list, shipping instructions, shipping bill, bill of lading or air waybill, or an email with attachments</div>
           <div className="formats"><Badge>PDF</Badge><Badge>Word</Badge><Badge>Excel / CSV</Badge><Badge>Scan / photo (OCR)</Badge><Badge>Email .eml</Badge></div>
           <button className="btn primary sm" style={{ marginTop: 12 }} onClick={() => input.current?.click()} disabled={busy}>{busy ? <Spinner /> : <Icon name="upload" size={15} />}Choose files</button>
           <input ref={input} type="file" multiple hidden accept={ACCEPT} onChange={(e) => upload(Array.from(e.target.files ?? []))} />

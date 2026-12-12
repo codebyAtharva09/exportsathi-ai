@@ -176,10 +176,12 @@ export const api = {
 
 export const DOC_LABEL: Record<string, string> = {
   purchase_order: "Purchase Order", commercial_invoice: "Commercial Invoice", packing_list: "Packing List",
-  shipping_instructions: "Shipping Instructions", proforma_invoice: "Proforma Invoice", unknown: "Unclassified",
+  shipping_instructions: "Shipping Instructions", proforma_invoice: "Proforma Invoice", supplier_invoice: "Supplier Invoice",
+  shipping_bill: "Shipping Bill", transport_document: "Bill of Lading / Air Waybill", unknown: "Unclassified",
 };
 export const DOC_SHORT: Record<string, string> = {
   purchase_order: "PO", commercial_invoice: "Invoice", packing_list: "Packing List", shipping_instructions: "Shipping Instr.", proforma_invoice: "Proforma",
+  supplier_invoice: "Supplier inv.", shipping_bill: "Shipping Bill", transport_document: "BL / AWB",
 };
 export interface Highlight { page: number; width: number; height: number; image: string; boxes: number[][] }
 export const inr = (n?: number) => "₹" + Math.round(n ?? 0).toLocaleString("en-IN");
