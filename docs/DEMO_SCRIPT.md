@@ -61,7 +61,7 @@ handed to them is consistent, explained and approved by a person."
   workbook or an embedded view. The XportPRO screens in the app are our own replica. No adapter for the real product
   is built; it would be built with Softlink's data model. See `docs/API_INTEGRATION.md`.
 - **"Part shipment, another currency, a blurry scan?"** No value is offered; the app says why and a person decides.
-- **"Incentive numbers?"** (choose the exporter type in Requirements first; no amount is shown before that) RoDTEP only: 0.9% of FOB for this rice, ₹27,216 at an indicative ₹84 per USD, for a
+- **"Incentive numbers?"** (choose the exporter type in Requirements first; no amount is shown before that) RoDTEP only: 0.9% of FOB for this rice, ₹29,808 at the ICEGATE export rate of ₹92 per USD (notification 34/2026), for a
   Domestic Tariff Area exporter. Duty drawback and RoSCTL are shown without amounts, and India–UAE CEPA origin rules
   are marked unverified. See `docs/REGULATORY_AUDIT.md`.
 - **"How accurate is it?"** On 3 unseen synthetic sets, first run: 200 of 219 fields, 4 of 4 planted errors, 12 false alarms; after fixes 217 of 219 and 1 false alarm.

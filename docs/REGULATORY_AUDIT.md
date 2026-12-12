@@ -30,7 +30,7 @@ Demo, USD 36,000 FOB, shipment dated 12.12.2026:
 | DTA | 0.9% | ₹27,216 |
 | AA/EOU/SEZ | 0.5% | ₹15,120 |
 
-These figures use the indicative rate of ₹84 per USD.
+These figures were recorded at ₹84 per USD. The app now uses the customs export rate from ICEGATE (₹92 per USD in notification 34/2026), so it shows ₹29,808 for the DTA line.
 
 ## Unavailable (not used)
 

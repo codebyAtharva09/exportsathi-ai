@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-from . import knowledge, llm, rag, tariff
+from . import fx_rates, knowledge, llm, rag, tariff
 from .extractor import COUNTRIES, INCOTERMS, country_of
 
 _NUM = r"\d[\d,]*(?:\.\d+)?"
@@ -34,7 +34,11 @@ REQUIRED = {"product": "What exactly is the product (variety, grade, material)?"
             "destination_country": "Which country is the buyer in (final destination)?",
             "transport_mode": "Will it go by sea, air or road?",
             "incoterm": "Which Incoterm is agreed with the buyer (FOB, CIF, CFR, EXW…)?"}
-INR_FX = knowledge.INDICATIVE_FX
+
+
+def _rupees(amount: float, cur: str | None) -> int | None:
+    r = fx_rates.rate(cur) if cur else None
+    return round(amount * r) if r else None
 
 
 def _money(text: str) -> dict | None:
@@ -50,7 +54,7 @@ def _money(text: str) -> dict | None:
         if words and i >= 2:  # "about 18k dollars": the currency is named after the amount
             cur, mult = _CUR_WORDS[words.group(3).lower()], (words.group(2) or "").lower()
             amount = float(words.group(1).replace(",", "")) * {"k": 1e3, "t": 1e3, "m": 1e6, "l": 1e5, "c": 1e7}.get(mult[:1], 1)
-            return {"amount": amount, "currency": cur, "raw": words.group(0).strip(), "inr": round(amount * INR_FX[cur])}
+            return {"amount": amount, "currency": cur, "raw": words.group(0).strip(), "inr": _rupees(amount, cur)}
         if not m:
             continue
         if i == 3:
@@ -65,7 +69,7 @@ def _money(text: str) -> dict | None:
         amount = val * factor
         cur = cur or None
         return {"amount": amount, "currency": cur, "raw": m.group(0).strip(),
-                "inr": round(amount * INR_FX[cur]) if cur in INR_FX else None}
+                "inr": _rupees(amount, cur)}
     return None
 
 

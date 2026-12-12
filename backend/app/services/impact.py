@@ -7,20 +7,22 @@ get an impact: total amount, item amount, unit price, and quantity when a unit p
 from __future__ import annotations
 
 from ..models import Discrepancy, Shipment
-from . import knowledge
+from . import fx_rates
 from .reconcile import fmt
 
 MONEY = {"total_amount_mismatch", "item_amount_mismatch", "item_unit_price_mismatch", "item_qty_mismatch", "arithmetic", "total_vs_lines"}
-FX_SAY = "converted at the indicative rate {fx} INR per {cur} (not the CBIC-notified rate)"
 
 
-def _fx(cur: str | None) -> float | None:
-    return knowledge.INDICATIVE_FX.get((cur or "").upper())
-
-
-def _inr(amount: float, cur: str | None) -> tuple[int | None, str]:
-    fx = _fx(cur)
-    return (round(amount * fx) if fx else None), (FX_SAY.format(fx=fx, cur=cur) if fx else "no indicative rate for this currency, so no INR figure")
+def _inr(s: Shipment, amount: float, cur: str | None) -> tuple[int | None, str]:
+    """Rupees at the rate this shipment already uses, so every figure on it agrees; otherwise at the ICEGATE rate held now."""
+    inc = (s.analysis or {}).get("incentives") or {}
+    if inc.get("fx_rate") and (inc.get("currency") or "").upper() == (cur or "").upper():
+        fx, why = inc["fx_rate"], inc.get("fx_note") or ""
+    else:
+        fx, why = (fx_rates.rate(cur) if cur else None), fx_rates.note()
+    if not fx:
+        return None, "no ICEGATE rate for this currency, so no INR figure"
+    return round(amount * fx), f"converted at {fmt(float(fx))} INR per {cur}. {why}".rstrip(". ")
 
 
 def _num(v) -> float | None:
@@ -81,7 +83,7 @@ def of(s: Shipment, d: Discrepancy) -> dict | None:
         amount = (old - new) * price
         basis = f"({fmt(old)} - {fmt(new)}){unit} x {fmt(price)} {cur} per unit = {fmt(round(amount, 2))} {cur}"
     amount = round(amount, 2)
-    inr, fx_note = _inr(amount, cur)
+    inr, fx_note = _inr(s, amount, cur)
     rate = _rodtep_rate(s, d.item_index) if d.code != "total_amount_mismatch" and d.code != "total_vs_lines" else None
     rodtep = round(inr * rate / 100) if (rate is not None and inr is not None) else None
     if rodtep is not None:
@@ -105,4 +107,4 @@ def at_stake(s: Shipment) -> dict | None:
     if agreed is None or total is None or not cur or (inv.fields.get("currency") or cur) != cur or abs(total - agreed) <= max(0.005 * agreed, 1):
         return None
     diff = round(total - agreed, 2)
-    return {"amount": diff, "currency": cur, "inr": _inr(diff, cur)[0]}
+    return {"amount": diff, "currency": cur, "inr": _inr(s, diff, cur)[0]}

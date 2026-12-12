@@ -172,7 +172,7 @@ export default function Welcome() {
             <ul>
               <li><b>It prepares and checks.</b> It supports shipment preparation and document review. It is not customs clearance and does not file anything.</li>
               <li><b>Regulatory information is cited, not certified.</b> Items not checked against their official source are marked not verified. Confirm with your customs broker before relying on them.</li>
-              <li><b>Incentive figures are indicative.</b> A rate is used only when it is verified on its official page, and the exchange rate stays indicative until you enter the notified one.</li>
+              <li><b>Incentive figures are indicative.</b> A rate is used only when it is verified on its official page, and rupee figures use the newest customs export rate on ICEGATE, which can change before you file.</li>
               <li><b>Approval names are typed, not signed in.</b> The approver's name and role are recorded as entered.</li>
             </ul>
           </div>

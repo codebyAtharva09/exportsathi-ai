@@ -30,7 +30,7 @@ const VALUE = [
 
 const LIMITS = [
   "Accuracy is measured on invented test documents only. Poor scans, handwriting and other languages are not covered.",
-  "The exchange rate is indicative until you enter the CBIC-notified rate.",
+  "Rupee figures use the newest customs export rate published on ICEGATE. The Shipping Bill uses the rate in force on the filing day, which can differ.",
   "Not connected to the live XportPRO or ICEGATE. The XportPRO screens here are our own replica, and nothing is filed from this app.",
 ];
 

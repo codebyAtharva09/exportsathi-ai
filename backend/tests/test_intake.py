@@ -6,6 +6,7 @@ os.environ.setdefault("DATABASE_URL", f"sqlite:///{tempfile.mkdtemp()}/intake.db
 
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app.services import fx_rates  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services import knowledge  # noqa: E402
 from app.services.intake import hs_recommend, parse  # noqa: E402
@@ -53,7 +54,7 @@ def test_no_fabricated_incentive_rates():
 def test_calculation_only_inside_verified_window():
     inc = knowledge.incentives([{"hs_code": "10063012", "amount": 36000}], "USD", on="01-02-2026", exporter_category="DTA")
     rod = inc["lines"][0]["schemes"][0]
-    assert rod["status"] == "estimated" and rod["benefit_inr"] == round(36000 * 84.0 * 0.009)
+    assert rod["status"] == "estimated" and rod["benefit_inr"] == round(36000 * fx_rates.rate("USD") * 0.009)
     assert all(c["verification"] in ("verified_on_page", "verified_absent") for c in rod["citations"])
 
 

@@ -60,5 +60,5 @@ export function describeActivity(rows: Activity[]): ActivityLine[] {
 }
 
 export const stakeText = (a?: { amount: number; currency: string; inr: number | null } | null) =>
-  a ? `${a.currency} ${Math.abs(a.amount).toLocaleString("en-IN", { maximumFractionDigits: 2 })}${a.inr != null ? ` (about ₹${Math.round(Math.abs(a.inr)).toLocaleString("en-IN")}, indicative rate)` : ""}` : "";
+  a ? `${a.currency} ${Math.abs(a.amount).toLocaleString("en-IN", { maximumFractionDigits: 2 })}${a.inr != null ? ` (about ₹${Math.round(Math.abs(a.inr)).toLocaleString("en-IN")})` : ""}` : "";
 export const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;

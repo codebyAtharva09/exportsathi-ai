@@ -108,6 +108,7 @@ export interface WhatIf {
   categories: { category: string; label: string; total_inr: number | null; rates: number[] }[];
 }
 export interface DgftNotification { number: string; title: string; date: string; url: string | null; topic: string; codes: string[]; reviewed: boolean; shipments: { id: number; reference: string; title: string; reason: string }[] }
+export interface FxRates { source: string; number: string; effective: string; checked_at: string | null; error: string | null; changed: { from: string; to: string } | null; shipments_updated: number; rates: { currency: string; export: number; import: number }[] }
 export interface DgftWatch { source: string; checked_at: string | null; error: string | null; total: number; not_reviewed: number; notifications: DgftNotification[] }
 export interface ReqNode { id: string; col: number; type: string; label: string; detail: string; verified: boolean; citations: Citation[]; source: string }
 export interface ReqEdge { from: string; to: string; why: string }
@@ -197,6 +198,8 @@ export const api = {
   workbookUrl: (ref: string) => `${BASE}/api/v1/shipments/${encodeURIComponent(ref)}/workbook`,
   provenance: (did: number) => req<Record<string, string>>(`/api/documents/${did}/provenance`),
   radar: () => req<{ events: RadarEvent[] }>("/api/radar"),
+  fxLast: () => req<FxRates>("/api/radar/fx"),
+  fxCheck: () => post<FxRates>("/api/radar/fx"),
   dgftLast: () => req<DgftWatch>("/api/radar/dgft"),
   dgftCheck: () => post<DgftWatch>("/api/radar/dgft"),
   passport: () => req<Passport>("/api/passport"),

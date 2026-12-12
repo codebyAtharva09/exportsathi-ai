@@ -15,7 +15,7 @@ from ..core.db import get_db, is_sqlite
 from ..models import AuditLog, Discrepancy, Document, GeneratedDocument, Registration, Shipment
 from ..schemas import (ActionToggle, ApprovalIn, DiscrepancyAction, ExchangeRate, ExporterCategory, DocumentOut, FieldsUpdate, HsConfirm, IntakeText, IntakeUpdate, RegistrationIn, ShipmentCreate,
                        ShipmentDetail, ShipmentOut)
-from ..services import proofpack, approval, dgft_watch, docgen, evidence, extractor, highlight, history, impact, intake, knowledge, letters, llm, pipeline, progress, provenance, radar, rag, priority, tariff
+from ..services import proofpack, approval, dgft_watch, docgen, evidence, extractor, fx_rates, highlight, history, impact, intake, knowledge, letters, llm, pipeline, progress, provenance, radar, rag, priority, tariff
 from ..services.ingest import check_file
 
 router = APIRouter(prefix="/api")
@@ -612,7 +612,7 @@ def set_exporter_category(sid: int, body: ExporterCategory, db: Session = Depend
 
 @router.post("/shipments/{sid}/exchange-rate", response_model=ShipmentDetail, tags=["intake"])
 def set_exchange_rate(sid: int, body: ExchangeRate, db: Session = Depends(get_db)):
-    """The CBIC-notified export exchange rate, typed by the user with its notification reference. Replaces the indicative rate."""
+    """An export exchange rate typed by the user with its notification reference. Used on this shipment instead of the ICEGATE rate held by the app."""
     s = _shipment(db, sid)
     data = dict(s.intake or {})
     data["fx"] = {"currency": body.currency.upper(), "rate": body.rate, "reference": body.reference.strip()}
@@ -739,6 +739,18 @@ def dgft_last(db: Session = Depends(get_db)):
 def dgft_check(db: Session = Depends(get_db)):
     """Read DGFT's public notification list now. It only warns; no rule or rate is changed."""
     return dgft_watch.check(db)
+
+
+@router.get("/radar/fx", tags=["radar"])
+def fx_last():
+    """The ICEGATE exchange rates in use (nothing is fetched here)."""
+    return fx_rates.last()
+
+
+@router.post("/radar/fx", tags=["radar"])
+def fx_check(db: Session = Depends(get_db)):
+    """Read ICEGATE's public list of exchange rate notifications now and use the newest one in force."""
+    return fx_rates.check(db)
 
 
 @router.get("/passport", tags=["radar"])

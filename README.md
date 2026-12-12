@@ -20,7 +20,7 @@ any filing system. It then surfaces compliance actions and export incentives for
 | Searchable repository with history | SQLite FTS5 full-text search, similar past shipments, full audit trail |
 | Beyond the brief: will the bank pay? | `services/credit.py`: reads a letter of credit (SWIFT MT700) and tests the documents with UCP 600; says whether to correct a document or request an amendment |
 | Beyond the brief: which mistake caused it? | `services/rootcause.py`: traces the differences back to the few mistakes behind them, linked only when the arithmetic adds up |
-| Schemes and incentives | `services/knowledge.py`: ITC(HS) policy, registrations, destination/FTA rules, RoDTEP amount from the verified Appendix 4R rate (indicative exchange rate, labelled); RoSCTL and duty drawback shown without amounts until their sources are verified |
+| Schemes and incentives | `services/knowledge.py`: ITC(HS) policy, registrations, destination/FTA rules, RoDTEP amount from the verified Appendix 4R rate (customs export rate read from ICEGATE, labelled); RoSCTL and duty drawback shown without amounts until their sources are verified |
 
 ## Architecture
 

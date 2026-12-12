@@ -468,7 +468,7 @@ def test_priority_explains_itself_and_drops_after_fixes(client):
     assert p2["score"] < p["score"] and p2["level"] in ("done", "low")
 
 
-def test_entered_exchange_rate_replaces_the_indicative_one(client):
+def test_entered_exchange_rate_replaces_the_icegate_one(client):
     c = client
     sid = seed(c)
     make_ready(c, sid)
@@ -480,7 +480,7 @@ def test_entered_exchange_rate_replaces_the_indicative_one(client):
     after = r.json()["analysis"]["incentives"]
     assert after["fx_entered"] and after["fx_rate"] == 90.0 and "CBIC Notification test reference" in after["fx_note"]
     assert before["total_benefit_inr"] and after["total_benefit_inr"]
-    assert abs(after["total_benefit_inr"] / before["total_benefit_inr"] - 90 / 84) < 0.01
+    assert abs(after["total_benefit_inr"] / before["total_benefit_inr"] - 90 / before["fx_rate"]) < 0.01
     assert c.post(f"/api/shipments/{sid}/exchange-rate", json={"currency": "USD", "rate": -1, "reference": "x"}).status_code == 422
     # a rate for another currency is ignored
     c.post(f"/api/shipments/{sid}/exchange-rate", json={"currency": "EUR", "rate": 95.0, "reference": "CBIC test"})

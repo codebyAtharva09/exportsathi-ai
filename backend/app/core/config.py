@@ -26,6 +26,7 @@ class Settings(BaseSettings):
 
     max_upload_mb: int = 25
     ocr_enabled: bool = True
+    live_checks: bool = True  # read ICEGATE exchange rates and the DGFT list at start and every few hours
 
 
 @lru_cache

@@ -1,0 +1,95 @@
+{
+ "number": "34/2026",
+ "effective": "2026-12-04",
+ "rates": {
+  "AED": {
+   "export": 24.55,
+   "import": 26.05
+  },
+  "AUD": {
+   "export": 60.05,
+   "import": 62.9
+  },
+  "BHD": {
+   "export": 230.85,
+   "import": 261.15
+  },
+  "CAD": {
+   "export": 64.0,
+   "import": 66.15
+  },
+  "CHF": {
+   "export": 106.8,
+   "import": 111.4
+  },
+  "CNY": {
+   "export": 13.7,
+   "import": 14.2
+  },
+  "DKK": {
+   "export": 13.25,
+   "import": 13.6
+  },
+  "EUR": {
+   "export": 98.7,
+   "import": 102.25
+  },
+  "GBP": {
+   "export": 118.45,
+   "import": 122.35
+  },
+  "HKD": {
+   "export": 11.7,
+   "import": 12.0
+  },
+  "JPY": {
+   "export": 0.568,
+   "import": 0.586
+  },
+  "KRW": {
+   "export": 0.0685,
+   "import": 0.0725
+  },
+  "KWD": {
+   "export": 289.5,
+   "import": 308.0
+  },
+  "NOK": {
+   "export": 9.3,
+   "import": 9.55
+  },
+  "NZD": {
+   "export": 48.85,
+   "import": 51.45
+  },
+  "QAR": {
+   "export": 23.75,
+   "import": 27.15
+  },
+  "SAR": {
+   "export": 23.35,
+   "import": 26.2
+  },
+  "SEK": {
+   "export": 8.85,
+   "import": 9.05
+  },
+  "SGD": {
+   "export": 70.45,
+   "import": 72.9
+  },
+  "TRY": {
+   "export": 1.75,
+   "import": 1.9
+  },
+  "USD": {
+   "export": 92.0,
+   "import": 93.7
+  },
+  "ZAR": {
+   "export": 5.2,
+   "import": 5.5
+  }
+ },
+ "source": "https://foservices.icegate.gov.in/#/services/notifyPublishScreen"
+}

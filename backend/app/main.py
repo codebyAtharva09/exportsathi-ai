@@ -57,6 +57,10 @@ def _startup() -> None:
     from .services import rag
 
     rag.build_in_background()  # official-source index; rebuilt only when the manifest or a PDF changes
+    if settings.live_checks:
+        from .services import live
+
+        live.start()
 
 
 app.include_router(router)

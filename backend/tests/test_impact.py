@@ -37,13 +37,13 @@ def ship(analysis=None, currency="USD"):
 # ------------------------------------------------------------------ arithmetic of impact.of
 def test_unit_price_impact_is_signed_difference_times_quantity_with_inr_and_basis():
     r = impact.of(ship(), disc("item_unit_price_mismatch", "unit_price", {"commercial_invoice": 1.35}, 1.25, [7], 0))
-    assert r["amount"] == 2000.0 and r["currency"] == "USD" and r["inr"] == 168000 and r["rodtep_inr"] is None
-    assert "(1.35 - 1.25)" in r["basis"] and "20,000" in r["basis"] and "indicative" in r["basis"]
+    assert r["amount"] == 2000.0 and r["currency"] == "USD" and r["inr"] == 184000 and r["rodtep_inr"] is None
+    assert "(1.35 - 1.25)" in r["basis"] and "20,000" in r["basis"] and "ICEGATE" in r["basis"]
 
 
 def test_document_below_suggestion_gives_negative_amount():
     r = impact.of(ship(), disc("total_amount_mismatch", "totals.amount", {"commercial_invoice": 24000.0}, 25000.0, [7]))
-    assert r["amount"] == -1000.0 and r["inr"] == -84000
+    assert r["amount"] == -1000.0 and r["inr"] == -92000
 
 
 def test_quantity_needs_a_known_unit_price_and_other_findings_have_no_impact():
@@ -57,13 +57,13 @@ def test_quantity_needs_a_known_unit_price_and_other_findings_have_no_impact():
 
 def test_unknown_currency_gives_no_inr_figure():
     r = impact.of(ship(currency="XYZ"), disc("total_amount_mismatch", "totals.amount", {"commercial_invoice": 26000.0}, 25000.0, [7]))
-    assert r["amount"] == 1000.0 and r["inr"] is None and "no indicative rate" in r["basis"]
+    assert r["amount"] == 1000.0 and r["inr"] is None and "no ICEGATE rate" in r["basis"]
 
 
 def test_rodtep_change_only_when_the_line_estimate_is_verified():
     inc = lambda status: {"incentives": {"lines": [{"description": "Rice", "schemes": [{"scheme": "RoDTEP", "status": status, "rate_pct": 0.9}]}]}}  # noqa: E731
     d = disc("item_unit_price_mismatch", "unit_price", {"commercial_invoice": 1.35}, 1.25, [7], 0)
-    assert impact.of(ship(inc("estimated")), d)["rodtep_inr"] == round(168000 * 0.9 / 100)
+    assert impact.of(ship(inc("estimated")), d)["rodtep_inr"] == round(184000 * 0.9 / 100)
     assert impact.of(ship(inc("rate_unavailable")), d)["rodtep_inr"] is None
 
 
@@ -72,7 +72,7 @@ def test_findings_carry_impact_and_at_stake_is_only_invoice_total_minus_agreed_t
     d = seed(client)
     by = {(x["code"], x["field"]): x for x in d["discrepancies"]}
     price = by[("item_unit_price_mismatch", "unit_price")]["impact"]
-    assert price["amount"] == 2000.0 and price["inr"] == 168000
+    assert price["amount"] == 2000.0 and price["inr"] == 184000
     assert by[("incoterm_mismatch", "incoterm")]["impact"] is None
     total = by[("total_amount_mismatch", "totals.amount")]["impact"]
     assert d["at_stake"] == {"amount": total["amount"], "currency": "USD", "inr": total["inr"]}  # not the sum of overlapping findings

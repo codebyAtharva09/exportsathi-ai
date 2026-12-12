@@ -16,8 +16,6 @@ KDIR = Path(__file__).resolve().parents[1] / "knowledge"
 RATE_NOTE = ("A benefit is calculated only when the rate is found on the cited page of the official schedule AND the tariff line "
              "and the scheme are confirmed in force on the shipment date by an official document in the source set. "
              "Otherwise the cited rate is shown without a figure. Estimated eligibility is not confirmed entitlement.")
-FX_NOTE = "Indicative conversion for estimation only; the Shipping Bill uses the CBIC-notified exchange rate."
-INDICATIVE_FX = {"USD": 84.0, "EUR": 91.0, "GBP": 107.0, "AED": 22.9, "INR": 1.0}
 SCHEME_BASIS = {"RoDTEP": "% of FOB value for the 8-digit line, subject to per-unit caps, claimed on the Shipping Bill (RoDTEP Appendix 4R)",
                 "RoSCTL": "% of FOB value for apparel/made-ups (Chapters 61, 62, 63) under the RoSCTL schedule",
                 "DBK": "All Industry Rate as % of FOB for the tariff item, per the CBIC Drawback Schedule"}
@@ -283,10 +281,10 @@ def incentives(items: list[dict], currency: str | None, fx_to_inr: float | None 
     """
     from datetime import date
 
-    from . import evidence
+    from . import evidence, fx_rates
 
     on = evidence.parse_date(on) or date.today()
-    fx = fx_to_inr or INDICATIVE_FX.get((currency or "INR").upper())
+    fx = fx_to_inr or fx_rates.rate(currency)
     bag = evidence.bag_weight(golden)
     lines, total, estimated = [], 0.0, 0
     any_rate_found = False
@@ -320,6 +318,6 @@ def incentives(items: list[dict], currency: str | None, fx_to_inr: float | None 
     needs = any(sc["status"] == "needs_input" for ln in lines for sc in ln["schemes"])
     status = "verified" if estimated else "needs_input" if needs else "cited_not_calculated" if any_rate_found else "unavailable"
     return {"status": status, "as_of": on.isoformat(), "exporter_category": exporter_category,
-            "exporter_categories": evidence.CATEGORY_LABEL, "fx_rate": fx, "fx_note": (f"Exchange rate entered by the user from {fx_reference}." if fx_to_inr and fx_reference else FX_NOTE), "fx_entered": bool(fx_to_inr), "currency": currency, "lines": lines,
+            "exporter_categories": evidence.CATEGORY_LABEL, "fx_rate": fx, "fx_note": (f"Exchange rate entered by the user from {fx_reference}." if fx_to_inr and fx_reference else fx_rates.note() if fx else f"ICEGATE publishes no rate for {currency}, so no rupee figure is shown."), "fx_entered": bool(fx_to_inr), "currency": currency, "lines": lines,
             "total_benefit_inr": round(total) if estimated else None, "note": RATE_NOTE,
             "other_schemes": [s for s in rules()["incentive_schemes"] if s["code"] in {"AA", "EPCG"}]}

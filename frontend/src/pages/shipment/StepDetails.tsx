@@ -79,7 +79,7 @@ export function StepDetails({ s, onChange, onToast }: { s: Shipment; onChange: (
           <input id="fx" className="inp" style={{ width: 90 }} inputMode="decimal" value={fxRate} onChange={(e) => setFxRate(e.target.value)} placeholder={String(inc?.fx_rate ?? "")} />
           <input className="inp" style={{ minWidth: 260 }} value={fxRef} onChange={(e) => setFxRef(e.target.value)} placeholder="Source, e.g. CBIC notification no. and date" aria-label="Exchange rate source" />
           <button className="btn sm" disabled={!(Number(fxRate) > 0) || fxRef.trim().length < 3}>Use this rate</button>
-          <span className="faint">{inc?.fx_entered ? inc.fx_note : "Now using an indicative rate. Enter the CBIC-notified export rate used on the Shipping Bill."}</span>
+          <span className="faint">{inc?.fx_rate ? `Now using ₹${inc.fx_rate}. ${inc.fx_note}` : "ICEGATE publishes no rate for this currency. Enter the rate used on the Shipping Bill."}</span>
           {fxMsg && <span className="warn-text" role="alert">{fxMsg}</span>}
         </form>
       )}

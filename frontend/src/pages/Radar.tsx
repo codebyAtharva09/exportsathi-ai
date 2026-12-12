@@ -4,6 +4,7 @@ import type { RadarEvent } from "../api";
 import { prettyDates } from "../text";
 import { Badge, Cites, Heading, Panel, Spinner } from "../ui";
 import DgftWatch from "./DgftWatch";
+import FxWatch from "./FxWatch";
 
 export default function Radar() {
   const [events, setEvents] = useState<RadarEvent[] | null>(null);
@@ -15,6 +16,7 @@ export default function Radar() {
     <>
       <div className="page-head"><div><h1>Regulatory updates</h1><p>Changes in tariff lines, export policy and scheme validity, matched against your shipments. Each row cites the official document.</p></div></div>
       {err && <div className="error">{err}</div>}
+      <div style={{ marginBottom: 16 }}><FxWatch /></div>
       <div style={{ marginBottom: 16 }}><DgftWatch /></div>
       <Panel className="zone">
         <Heading title={`Changes already applied (${events?.length ?? 0})`} sub="Stored here: read by a person from the official documents and used in the checks." />

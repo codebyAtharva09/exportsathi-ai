@@ -281,6 +281,18 @@ def _key(x) -> tuple:
     return x.code, x.field, x.item_index, json.dumps(x.values or {}, sort_keys=True, default=str)
 
 
+def incentive_estimate(shipment: Shipment, golden: dict) -> dict:
+    """Incentives for the reconciled data, at the rate the user typed or the ICEGATE rate held now."""
+    own, items = shipment.intake or {}, golden.get("items") or []
+    if len(items) == 1:
+        items = [dict(items[0], hs_code=shipment.confirmed_hs or items[0].get("hs_code"))]
+    fxu = own.get("fx") or {}
+    typed = bool(fxu.get("currency")) and fxu["currency"] == (golden.get("currency") or "").upper()
+    return knowledge.incentives(items, golden.get("currency"), on=golden.get("commercial_invoice_date") or golden.get("purchase_order_date"), golden=golden,
+                                exporter_category=own.get("exporter_category"),
+                                fx_to_inr=fxu.get("rate") if typed else None, fx_reference=fxu.get("reference") if typed else None)
+
+
 def analyze(db: Session, shipment: Shipment) -> dict:
     docs = [d for d in shipment.documents if d.doc_type != "unknown" and (d.fields or {})]
     # When an email and its attachment carry the same doc type, trust the attachment.
@@ -325,13 +337,7 @@ def analyze(db: Session, shipment: Shipment) -> dict:
         shipment.hs_recommendation = hs_recommend(first, memory=product_memory(db))
     hs_codes = sorted({shipment.confirmed_hs} if shipment.confirmed_hs else {i.get("hs_code") for i in golden.get("items", []) if i.get("hs_code")})
     plan = knowledge.compliance_plan(hs_codes, golden.get("destination_country") or (shipment.intake or {}).get("fields", {}).get("destination_country"))
-    inc_items = [dict(i, hs_code=shipment.confirmed_hs or i.get("hs_code")) if len(golden.get("items", [])) == 1 else i for i in golden.get("items", [])]
-    ship_date = golden.get("commercial_invoice_date") or golden.get("purchase_order_date")
-    fxu = (shipment.intake or {}).get("fx") or {}
-    fx_ok = fxu.get("currency") and fxu.get("currency") == (golden.get("currency") or "").upper()
-    inc = knowledge.incentives(inc_items, golden.get("currency"), on=ship_date, golden=golden,
-                               exporter_category=(shipment.intake or {}).get("exporter_category"),
-                               fx_to_inr=fxu.get("rate") if fx_ok else None, fx_reference=fxu.get("reference") if fx_ok else None)
+    inc = incentive_estimate(shipment, golden)
     from . import approval, radar
 
     on_file = radar.valid_kinds(db)
