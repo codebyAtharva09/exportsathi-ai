@@ -149,6 +149,7 @@ export const api = {
   setCategory: (sid: number, category: string) => post<Shipment>(`/api/shipments/${sid}/exporter-category`, { category }),
   toggleAction: (sid: number, name: string, done: boolean) => post<Shipment>(`/api/shipments/${sid}/actions`, { name, done }),
   planUrl: (sid: number) => `${BASE}/api/shipments/${sid}/export-plan.pdf`,
+  proofPackUrl: (sid: number) => `${BASE}/api/shipments/${sid}/proof-pack.pdf`,
   sources: () => req<SourcesInfo>("/api/sources"),
   sourceSearch: (q: string) => req<{ query: string; hits: SourceHit[] }>(`/api/sources/search?q=${encodeURIComponent(q)}&k=10`),
   sourceFileUrl: (docId: string, page?: number) => `${BASE}/api/sources/${docId}/file${page ? `#page=${page}` : ""}`,

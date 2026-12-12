@@ -60,6 +60,7 @@ export default function Approval({ s, onChange, onToast }: { s: Shipment; onChan
           <div className="panel-body stack">
             {!approved && <div className="note" style={{ margin: 0 }}>Data is not approved yet. These files carry the current values and should be treated as drafts.</div>}
             <div className="form-row">
+              <a className="btn" href={api.proofPackUrl(s.id)} target="_blank" rel="noreferrer"><Icon name="download" size={15} />Download proof pack (PDF)</a>
               <a className="btn" href={api.workbookUrl(s.reference)} download><Icon name="download" size={15} />Excel workbook (.xlsx)</a>
               <a className="btn" href={api.genUrl(s.id, "shipping_bill_json")} download={`${s.reference}-shipping-bill.json`}><Icon name="download" size={15} />Shipping Bill data (JSON)</a>
             </div>
