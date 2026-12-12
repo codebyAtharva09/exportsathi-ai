@@ -16,11 +16,14 @@ const country = (v: unknown) => String(v ?? "").toLowerCase().replace(/united ki
 const norm = (v: unknown) => country(v).replace(/\b(pvt|private|ltd|limited|llc|l l c|co|inc|the|port|of)\b/g, " ").replace(/[^a-z0-9]/g, "");
 const tokens = (v: unknown) => new Set(country(v).replace(/\(.*?\)/g, " ").replace(/\b([a-z])\.(?=[a-z]\.)/g, "$1")
   .split(/[^a-z0-9]+/).map((t) => t.replace(/s$/, "")).filter((t) => t.length > 1 && !["pvt", "private", "ltd", "limited", "llc", "co", "inc", "the", "port", "of"].includes(t)));
+// Only rounding is forgiven, with the same limits as the server (services/reconcile.py).
+const rounding = (key: string, m: number) => key.endsWith("amount") ? Math.max(0.01, Math.min(1, 0.005 * m), 0.0001 * m)
+  : key.endsWith("unit_price") || key.endsWith("wt_kg") ? Math.max(0.001 * m, 0.0001) : key.endsWith("packages") ? 0.01 : Math.max(0.001, 0.0001 * m);
 // Codes must match exactly: a 6-digit HS code does not agree with the 8-digit one.
 const EXACT = ["hs_code", "currency", "incoterm"];
 function agree(a: unknown, b: unknown, key = "") {
   if (a == null || b == null || a === "" || b === "") return null;
-  if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) <= Math.max(0.005 * Math.max(Math.abs(a), Math.abs(b)), 0.01);
+  if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) <= rounding(key, Math.max(Math.abs(a), Math.abs(b))) + 1e-9;
   if (EXACT.includes(key)) return String(a).trim().toUpperCase() === String(b).trim().toUpperCase();
   const x = norm(a), y = norm(b);
   if (x === y || x.includes(y) || y.includes(x)) return true;

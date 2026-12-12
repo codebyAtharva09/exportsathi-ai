@@ -9,7 +9,7 @@ export interface Item {
 export interface Correction { path: string; from: unknown; to: unknown; reason?: string }
 export interface Fields {
   doc_no?: string; date?: string; buyer?: Party; seller?: Party; currency?: string; incoterm?: string; port_loading?: string;
-  port_discharge?: string; destination_country?: string; payment_terms?: string; hs_codes?: string[]; items?: Item[];
+  port_discharge?: string; destination_country?: string; payment_terms?: string; bank_account?: string; swift?: string; hs_codes?: string[]; items?: Item[];
   totals?: Record<string, number>; _warnings?: string[];
   _corrections?: Correction[];
 }
@@ -81,7 +81,7 @@ export interface Shipment extends ShipmentSummary {
 }
 export interface Stats { shipments: number; documents: number; verified: number; avg_readiness: number; issues_caught: number; issues_resolved: number; incentives_surfaced_inr: number }
 export interface Health { status: string; app: string; llm: string; ocr: boolean; rule_version: string }
-export interface SearchHit { doc_id: number; shipment_id: number; filename: string; doc_type: string; buyer: string; hs_codes: string; snip: string }
+export interface SearchHit { doc_id: number; shipment_id: number; filename: string; doc_type: string; buyer: string; hs_codes: string; snip: string; partial?: boolean }
 export interface HsHit { hs_code: string; description: string; chapter: string; policy: string; policy_note: string; epc: string; rodtep_rate?: string | null; drawback_rate?: string | null; score: number; heading?: string; heading_only?: boolean; matched?: string; memory?: HsMemory }
 export interface HsGuided { results: HsHit[]; narrow: HsNarrow | null; memory_removed: HsMemoryRemoved | null }
 
@@ -132,7 +132,8 @@ export const api = {
     files.forEach((f) => fd.append("files", f));
     return req<DocumentT[]>(`/api/shipments/${id}/documents`, { method: "POST", body: fd });
   },
-  act: (sid: number, did: number, action: "apply" | "ignore" | "reopen" | "review" | "edit", value?: string) => post<{ readiness: number }>(`/api/shipments/${sid}/discrepancies/${did}`, { action, value }),
+  act: (sid: number, did: number, action: "apply" | "ignore" | "reopen" | "review" | "edit", value?: string, reason?: string) => post<{ readiness: number }>(`/api/shipments/${sid}/discrepancies/${did}`, { action, value, reason }),
+  removeDocument: (did: number) => req<{ removed: number; readiness: number }>(`/api/documents/${did}`, { method: "DELETE" }),
   fixAll: (sid: number) => post<{ applied: number; readiness: number; status: string }>(`/api/shipments/${sid}/fix-all`),
   audit: (sid: number) => req<{ action: string; detail: Record<string, unknown>; at: string }[]>(`/api/shipments/${sid}/audit`),
   similar: (sid: number) => req<(ShipmentSummary & { reasons: string[] })[]>(`/api/shipments/${sid}/similar`),

@@ -12,7 +12,7 @@ const basisOf = (code: string) =>
   : code === "arithmetic" || code === "total_vs_lines" || code === "weight_logic" ? "Arithmetic inside one document"
   : code === "hs_incomplete" ? "ITC(HS) codes have 8 digits"
   : code === "hs_unknown" ? "Tariff list built from DGFT schedules"
-  : code.startsWith("missing") || code === "unreadable_document" ? "Completeness of the files you uploaded"
+  : code.startsWith("missing") || ["unreadable_document", "older_version", "version_unclear", "several_documents"].includes(code) ? "Completeness of the files you uploaded"
   : code.startsWith("intake") ? "Compared with the details you declared"
   : "Your documents compared with each other";
 
@@ -71,6 +71,8 @@ export function StepCheck({ s, reload, onToast, setErr }: { s: Shipment; reload:
   const docName = (id: number) => DOC_SHORT[s.documents.find((d) => d.id === id)?.doc_type ?? ""] ?? `document ${id}`;
   const [editing, setEditing] = useState<number | null>(null);
   const [editVal, setEditVal] = useState("");
+  const [excusing, setExcusing] = useState<number | null>(null);
+  const [why, setWhy] = useState("");
   // Flash a card once when it moves from open to resolved/ignored.
   const prevSt = useRef<Map<number, boolean> | null>(null);
   const [flash, setFlash] = useState<Record<number, string>>({});
@@ -87,13 +89,13 @@ export function StepCheck({ s, reload, onToast, setErr }: { s: Shipment; reload:
     });
     prevSt.current = now;
   }, [s.discrepancies]);
-  const act = async (d: Discrepancy, action: "apply" | "ignore" | "reopen" | "review" | "edit", value?: string) => {
+  const act = async (d: Discrepancy, action: "apply" | "ignore" | "reopen" | "review" | "edit", value?: string, reason?: string) => {
     setBusy(d.id);
     try {
       const before = s.readiness_score;
-      const r = await api.act(s.id, d.id, action, value);
+      const r = await api.act(s.id, d.id, action, value, reason);
       await reload();
-      setEditing(null);
+      setEditing(null); setExcusing(null);
       if (action === "apply" || action === "edit") onToast(`Corrected ${d.field}. Readiness ${Math.round(before)} to ${Math.round(r.readiness)}`);
       if (action === "review") onToast(`${d.field} marked for manual review. It stays open until someone resolves it.`);
     } catch (e) { onToast((e as Error).message); } finally { setBusy(null); }
@@ -173,6 +175,15 @@ export function StepCheck({ s, reload, onToast, setErr }: { s: Shipment; reload:
                       <span className="faint">Written to the verified data; the uploaded file is not changed.</span>
                     </form>
                   )}
+                  {excusing === d.id && (
+                    <form className="form-row" style={{ margin: "8px 0" }} onSubmit={(e) => { e.preventDefault(); act(d, "ignore", undefined, why.trim()); }}>
+                      <label className="muted" htmlFor={`why-${d.id}`}>Why is this acceptable?</label>
+                      <input id={`why-${d.id}`} className="inp" style={{ minWidth: 280 }} value={why} autoFocus maxLength={500} onChange={(e) => setWhy(e.target.value)} />
+                      <button className="btn primary sm" disabled={busy === d.id || why.trim().length < 5}>Ignore with this reason</button>
+                      <button type="button" className="btn ghost sm" onClick={() => setExcusing(null)}>Cancel</button>
+                      <span className="faint">Kept in the history and the proof pack.</span>
+                    </form>
+                  )}
                   {(d.suggestion.reason || d.suggestion.value !== undefined) && (
                     <div className="fix">
                       {repl.length > 0 && d.status === "open" && d.code === "item_hs_code_mismatch" ? <b>Confirm a current code first: {repl.join(", ")}</b> : (
@@ -190,7 +201,7 @@ export function StepCheck({ s, reload, onToast, setErr }: { s: Shipment; reload:
                     {d.suggestion.value !== undefined && repl.length === 0 && <button className="btn success sm" disabled={busy === d.id} onClick={() => act(d, "apply")}>{busy === d.id ? <Spinner /> : <Icon name="check" size={14} />}Apply</button>}
                     {repl.length === 0 && d.field !== "documents" && <button className="btn sm" disabled={busy === d.id} onClick={() => { setEditing(d.id); setEditVal(d.suggestion.value != null ? String(d.suggestion.value) : ""); }}>Edit value</button>}
                     {d.status === "open" && <button className="btn sm" disabled={busy === d.id} onClick={() => act(d, "review")}>Needs review</button>}
-                    <button className="btn sm" disabled={busy === d.id} onClick={() => act(d, "ignore")}>Ignore</button>
+                    <button className="btn sm" disabled={busy === d.id} onClick={() => { if (d.severity === "critical") { setExcusing(d.id); setWhy(""); } else act(d, "ignore"); }}>Ignore</button>
                   </> : <button className="btn ghost sm" onClick={() => act(d, "reopen")}>Reopen</button>}
                 </div>
               </Panel>

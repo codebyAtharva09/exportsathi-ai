@@ -63,13 +63,18 @@ export function Documents({ s, reload, onToast }: { s: Shipment; reload: () => v
       setSel(docs[0]?.id ?? null);
     } catch (e) { setUpErr((e as Error).message); } finally { setBusy(false); if (input.current) input.current.value = ""; }
   };
+  const remove = async (d: DocumentT) => {
+    if (!window.confirm(`Remove ${d.filename} from this shipment? The stored file is deleted and cannot be restored. The history keeps its name and fingerprint.`)) return;
+    try { await api.removeDocument(d.id); setSel(null); await reload(); onToast(`${d.filename} removed. The shipment was checked again.`); }
+    catch (e) { setUpErr((e as Error).message); }
+  };
   const drop = (e: DragEvent) => { e.preventDefault(); setOver(false); upload(Array.from(e.dataTransfer.files)); };
   const doc = s.documents.find((d) => d.id === sel);
 
   return (
     <div className="grid" style={{ gridTemplateColumns: "minmax(260px, .7fr) minmax(0, 2.3fr)" }}>
       <div className="grid" style={{ alignContent: "start" }}>
-        {upErr && <div className="error" role="alert" style={{ margin: 0 }}>Upload refused: {upErr}</div>}
+        {upErr && <div className="error" role="alert" style={{ margin: 0 }}>Not done: {upErr}</div>}
         <div className={`dropzone ${over ? "over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}>
           <DocStackIcon size={64} />
           <div style={{ fontWeight: 600, marginTop: 6 }}>{busy ? "Reading documents…" : "Drop trade documents here"}</div>
@@ -93,6 +98,7 @@ export function Documents({ s, reload, onToast }: { s: Shipment; reload: () => v
                   {d.status === "needs_review" && <Badge tone="warning">needs review</Badge>}
                 </div>
               </div>
+              <button className="btn ghost sm" aria-label={`Remove ${d.filename}`} title="Remove this document" onClick={(e) => { e.stopPropagation(); remove(d); }}><Icon name="trash" size={15} /></button>
             </div>
             <div className="row faint" onClick={() => setSel(d.id)}>
               <span>Type confidence</span><div className="conf" style={{ flex: 1 }}><i style={{ width: `${d.doc_type_confidence * 100}%` }} /></div><span>{Math.round(d.doc_type_confidence * 100)}%</span>
@@ -140,7 +146,7 @@ function DocDetail({ d }: { d: DocumentT }) {
     ["Document no.", f.doc_no, "doc_no"], ["Date", f.date, "date"], ["Buyer / consignee", f.buyer?.name, "buyer"], ["Buyer address", f.buyer?.address],
     ["Seller / exporter", f.seller?.name, "seller"], ["IEC", f.seller?.iec], ["GSTIN", f.seller?.gstin], ["Currency", f.currency, "currency"],
     ["Incoterm", f.incoterm, "incoterm"], ["Port of loading", f.port_loading, "port_loading"], ["Port of discharge", f.port_discharge, "port_discharge"],
-    ["Destination", f.destination_country, "destination_country"], ["Payment terms", f.payment_terms, "payment_terms"], ["HS codes", f.hs_codes?.join(", "), "hs_codes"],
+    ["Destination", f.destination_country, "destination_country"], ["Payment terms", f.payment_terms, "payment_terms"], ["Bank account", f.bank_account, "bank_account"], ["SWIFT code", f.swift, "swift"], ["HS codes", f.hs_codes?.join(", "), "hs_codes"],
   ];
   const src = api.fileUrl(d.id);
   const original = d.source_format === "pdf" || d.source_format === "image";

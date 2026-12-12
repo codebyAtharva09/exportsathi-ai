@@ -27,7 +27,7 @@ export default function Repository() {
       </Panel>
       <div style={{ height: 16 }} />
       <Panel>
-        <Heading title={hits ? `${hits.length} result(s)` : "Results"} />
+        <Heading title={hits ? `${hits.length} result(s)` : "Results"} sub={hits?.[0]?.partial ? "No document holds all of these words. These are the closest." : undefined} />
         {!hits ? <div className="empty">Type a word or number and press Search.</div> : hits.length === 0 ? <div className="empty">Nothing found.</div> : (
           <div style={{ overflowX: "auto" }}><table className="t">
             <thead><tr><th>Document</th><th>Type</th><th>Buyer</th><th>HS codes</th><th>Match</th></tr></thead>
