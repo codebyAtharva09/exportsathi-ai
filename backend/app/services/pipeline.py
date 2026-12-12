@@ -3,7 +3,9 @@ and shipment analysis: reconcile -> discrepancies -> compliance -> incentives ->
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
+import re
 from pathlib import Path
 
 from sqlalchemy import select, text
@@ -12,8 +14,8 @@ from sqlalchemy.orm import Session
 from ..core.config import get_settings
 from ..core.db import is_sqlite
 from ..models import AuditLog, Discrepancy, Document, Shipment
-from . import extractor, knowledge, llm
-from .ingest import check_file, ingest
+from . import casefile, extractor, knowledge, llm
+from .ingest import IngestResult, check_file, ingest, split_documents
 from rapidfuzz import fuzz
 
 from .reconcile import DOC_LABELS, Doc, Finding, fmt, reconcile
@@ -48,7 +50,24 @@ def process_file(db: Session, shipment: Shipment, filename: str, data: bytes, mi
     path.write_bytes(data)
 
     res = ingest(filename, data, s.ocr_enabled)
-    doc_type, conf = extractor.classify(res.text, filename)
+    out: list[Document] = []
+    parts = split_documents(filename, res)
+    for name, part in parts:
+        out.append(_store(db, shipment, name, path, mime, part, parent_id, filename if len(parts) == 1 else ""))
+    if len(parts) > 1:
+        audit(db, shipment.id, "file_split", filename=filename, parts=[f"{d.filename}: {d.doc_type}" for d in out])
+    for att in res.attachments:  # email attachments become their own documents
+        why = check_file(att.filename, att.data)
+        if why:
+            audit(db, shipment.id, "attachment_skipped", filename=att.filename, reason=why, email_document_id=out[0].id)
+            continue
+        out += process_file(db, shipment, att.filename, att.data, parent_id=out[0].id)
+    return out
+
+
+def _store(db: Session, shipment: Shipment, filename: str, path: Path, mime: str, res: IngestResult, parent_id: int | None, hint: str) -> Document:
+    """Classify one document, read its fields and save it. hint: the file name, when it describes this document alone."""
+    doc_type, conf = extractor.classify(res.text, hint)
     fields, fconf = extractor.extract_fields(res.text, res.tables, doc_type, res.decimal_comma)
     method = "ocr+rules" if res.used_ocr else "rules"
     if llm.enabled() and res.text and (len(fields) < 8 or not fields.get("items")):
@@ -63,14 +82,7 @@ def process_file(db: Session, shipment: Shipment, filename: str, data: bytes, mi
     db.flush()
     _index(db, d)
     audit(db, shipment.id, "document_processed", document_id=d.id, filename=filename, doc_type=doc_type, method=method)
-    out = [d]
-    for att in res.attachments:  # email attachments become their own documents
-        why = check_file(att.filename, att.data)
-        if why:
-            audit(db, shipment.id, "attachment_skipped", filename=att.filename, reason=why, email_document_id=d.id)
-            continue
-        out += process_file(db, shipment, att.filename, att.data, parent_id=d.id)
-    return out
+    return d
 
 
 def _diff(old, new, path: str = "") -> list[tuple[str, object, object]]:
@@ -242,17 +254,24 @@ def _unreadable(shipment: Shipment) -> list[Finding]:
             for d in shipment.documents if d.doc_type == "unknown"]
 
 
+def _key(x) -> tuple:
+    return x.code, x.field, x.item_index, json.dumps(x.values or {}, sort_keys=True, default=str)
+
+
 def analyze(db: Session, shipment: Shipment) -> dict:
     docs = [d for d in shipment.documents if d.doc_type != "unknown" and (d.fields or {})]
     # When an email and its attachment carry the same doc type, trust the attachment.
-    chosen: dict[str, Document] = {}
-    for d in sorted(docs, key=lambda x: (x.source_format == "email", -len(x.fields or {}))):
-        chosen.setdefault(d.doc_type, d)
+    chosen, set_findings = casefile.choose(docs)
     if chosen:
         golden, findings = reconcile([Doc(d.id, d.doc_type, d.fields) for d in chosen.values()], hs_lookup=knowledge.hs_lookup,
                                      declared=_declared(shipment, chosen), confirmed_hs=shipment.confirmed_hs or None)
         findings += _compare_intake(shipment, golden, chosen)
         findings += _omitted_lines(chosen, shipment.confirmed_hs)
+        several = {f.item_index for f in set_findings if f.code == "several_documents"}
+        for f in findings:  # one of two invoices is not wrong for being smaller than the order: never offer to overwrite it
+            if several & set(f.suggestion.get("apply_to") or []) and "value" in f.suggestion and f.field.split(".")[-1] in ("qty", "amount", "packages", "net_wt_kg", "gross_wt_kg"):
+                f.suggestion = {"reason": "There is more than one document of this type on the shipment. Settle that first.", "apply_to": f.suggestion["apply_to"]}
+        findings += set_findings + casefile.checks(db, shipment, docs, chosen)
     else:
         golden, findings = {"sources": {}}, []
         intake_f = (shipment.intake or {}).get("fields") or {}
@@ -285,17 +304,22 @@ def analyze(db: Session, shipment: Shipment) -> dict:
     for r in plan.get("registrations", []):
         r["on_file"] = r["name"] in on_file
     # keep status of previously resolved/ignored findings with the same code+field+item; ignored ones cost no readiness points
-    old = {(x.code, x.field, x.item_index): x.status for x in shipment.discrepancies}
-    ready = readiness(shipment, [f for f in findings if old.get((f.code, f.field, f.item_index)) != "ignored"], plan, chosen, on_file)
+    # (an ignored finding comes back when the values behind it change)
+    old = {_key(x): x.status for x in shipment.discrepancies}
+    ready = readiness(shipment, [f for f in findings if old.get(_key(f)) != "ignored"], plan, casefile.covers(docs), on_file)
     shipment.discrepancies.clear()
     db.flush()
     for f in findings:
         shipment.discrepancies.append(Discrepancy(code=f.code, severity=f.severity, field=f.field, item_index=f.item_index,
                                                   message=f.message, values=f.values, suggestion=f.suggestion,
-                                                  status=old.get((f.code, f.field, f.item_index)) if old.get((f.code, f.field, f.item_index)) in ("ignored", "review") else "open"))
-    ignored = {(x.code, x.field, x.item_index) for x in shipment.discrepancies if x.status == "ignored"}
-    counts = {s: sum(1 for f in findings if f.severity == s and (f.code, f.field, f.item_index) not in ignored) for s in ("critical", "warning", "info")}
+                                                  status=old[_key(f)] if old.get(_key(f)) in ("ignored", "review") else "open"))
+    ignored = {_key(x) for x in shipment.discrepancies if x.status == "ignored"}
+    counts = {s: sum(1 for f in findings if f.severity == s and _key(f) not in ignored) for s in ("critical", "warning", "info")}
     shipment.golden_record = golden
+    if chosen and first and shipment.title in ("", "New export shipment"):  # created by dropping files: name it after what they say
+        short = lambda p: re.sub(r"\s*\(.*?\)|,.*$", "", p or "").strip()  # noqa: E731
+        route = " → ".join(x for x in (short(golden.get("port_loading")), short(golden.get("port_discharge"))) if x)
+        shipment.title = " · ".join(x for x in (first, route) if x)[:200]
     shipment.readiness_score = ready["score"]
     shipment.buyer = golden.get("buyer") or shipment.buyer
     shipment.exporter = golden.get("seller") or shipment.exporter

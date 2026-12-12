@@ -34,7 +34,9 @@ def blockers(s: Shipment) -> list[str]:
     if not s.documents:
         out.append("No documents have been uploaded")
     else:
-        have = {d.doc_type for d in s.documents}
+        from .casefile import covers
+
+        have = covers(s.documents)
         missing = [n for k, n in (("commercial_invoice", "commercial invoice"), ("packing_list", "packing list")) if k not in have]
         if missing:  # FTP 2023 para 2.06: both are mandatory for every export
             out.append(f"No readable {' or '.join(missing)} has been uploaded")

@@ -553,6 +553,11 @@ def _extract_fields(text: str, tables: list[list[list[str]]], doc_type: str) -> 
         if hits:
             cur, c = max(hits, key=lambda h: h[1])[0], 0.5
     put("currency", cur, c)
+    if doc_type in ("proforma_invoice", "commercial_invoice"):  # where the buyer is told to pay; compared between the two
+        acc = re.search(r"(?im)(?:\ba\s*/\s*c|\baccount|\bIBAN)\s*(?:no|number|#|IBAN)?\.?\s*[:\-]?\s*((?:[A-Z]{2}\d{2}[ ]?)?\d[\d \-]{6,32}\d)", text)
+        put("bank_account", re.sub(r"[^A-Z0-9]", "", acc.group(1).upper()) if acc else None, 0.7)
+        sw = re.search(r"(?i)\b(?:swift|bic)\b[^\n:]{0,12}[:\-\s]\s*([A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)\b", text)
+        put("swift", sw.group(1).upper() if sw else None, 0.7)
     inc = re.search(rf"\b({'|'.join(re.escape(i) for i in INCOTERMS)})\b", text)
     put("incoterm", inc.group(1).replace("CNF", "CFR").replace("C&F", "CFR") if inc else None, 0.75)
     v, c = _label(text, ["port of loading", "loading port", "port of shipment", "pol", "port of export", "airport of departure"])

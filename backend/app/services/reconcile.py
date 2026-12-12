@@ -50,12 +50,12 @@ HEADER_FIELDS = [
 ]
 ITEM_FIELDS = [
     ("hs_code", "code", "classification", "critical"),
-    ("qty", "number", "commercial", "critical"),
-    ("unit_price", "number", "commercial", "critical"),
-    ("amount", "number", "commercial", "critical"),
-    ("net_wt_kg", "number", "weights", "warning"),
-    ("gross_wt_kg", "number", "weights", "warning"),
-    ("packages", "number", "weights", "warning"),
+    ("qty", "qty", "commercial", "critical"),
+    ("unit_price", "price", "commercial", "critical"),
+    ("amount", "money", "commercial", "critical"),
+    ("net_wt_kg", "weight", "weights", "warning"),
+    ("gross_wt_kg", "weight", "weights", "warning"),
+    ("packages", "count", "weights", "warning"),
 ]
 TOTAL_FIELDS = [
     ("amount", "commercial", "critical"),
@@ -64,6 +64,7 @@ TOTAL_FIELDS = [
     ("gross_wt_kg", "weights", "warning"),
     ("packages", "weights", "warning"),
 ]
+TOTAL_KIND = {"amount": "money", "qty": "qty", "net_wt_kg": "weight", "gross_wt_kg": "weight", "packages": "count"}
 FIELD_LABELS = {
     "buyer": "Buyer / consignee", "seller": "Seller / exporter", "currency": "Currency", "incoterm": "Incoterm",
     "payment_terms": "Payment terms", "port_loading": "Port of loading", "port_discharge": "Port of discharge",
@@ -110,24 +111,55 @@ def _get(d: dict, path: tuple) -> Any:
 def _canon(val: Any, kind: str) -> Any:
     if val is None or val == "":
         return None
-    if kind == "number":
+    if kind in NUMERIC:
         try:
             return float(val)
         except (TypeError, ValueError):
             return None
+    if kind == "name":
+        return _company(val)
     s = re.sub(r"[^a-z0-9 ]", " ", str(val).lower())
     s = re.sub(r"\b(pvt|private|ltd|limited|llc|l l c|fze|fzco|co|inc|the|port|of)\b", " ", s)
     return re.sub(r"\s+", " ", s).strip()
 
 
+NUMERIC = {"qty", "price", "money", "weight", "count"}
+
+
+def _tolerance(kind: str, m: float) -> float:
+    """Largest difference that is only rounding. Anything bigger is reported, however small its share of the total."""
+    return {"money": max(0.01, min(1.0, 0.005 * m), 0.0001 * m), "price": 0.001 * m, "qty": max(0.001, 0.0001 * m),
+            "weight": max(0.01, 0.001 * m), "count": 0.01}[kind]
+
+
+_LEGAL = re.compile(r"\b(?:pvt|private|ltd|limited|llc|l\.?\s*l\.?\s*c\.?|fze|fzco|fzc|gmbh|b\.?v\.?|inc|plc|llp|corp|co)\b\.?", re.I)
+
+
+def _company(v: str) -> tuple[str, bool]:
+    """(trading name, whether a legal ending such as Ltd or LLC closed it). An address after the name is dropped."""
+    s = re.sub(r"\(.*?\)", " ", str(v))
+    m = list(_LEGAL.finditer(s.split(",")[0]))
+    core = s[:m[0].start()] if m and m[0].start() > 2 else s.split(",")[0]
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", " ", core.lower())).strip(), bool(m)
+
+
+def _same_company(a: tuple[str, bool], b: tuple[str, bool]) -> bool:
+    """'Al Noor Trading LLC' is not 'Al Noor Foodstuff Trading LLC': a missing word is a difference when both names are complete."""
+    x, y = a[0].replace(" ", ""), b[0].replace(" ", "")
+    if x == y or fuzz.ratio(x, y) >= 90 or fuzz.token_sort_ratio(a[0], b[0]) >= 92:
+        return True
+    return not (a[1] and b[1]) and min(len(x), len(y)) >= 8 and (x.startswith(y) or y.startswith(x))
+
+
 def _same(a: Any, b: Any, kind: str) -> bool:
     if a is None or b is None:
         return True
-    if kind == "number":
-        return abs(a - b) <= max(0.005 * max(abs(a), abs(b)), 0.01)
-    if kind in {"name", "place", "text"}:
-        sa, sb = a.replace(" ", ""), b.replace(" ", "")  # OCR drops spaces: "HandToolsLimited"
-        return a == b or fuzz.token_set_ratio(a, b) >= 88 or (kind == "name" and min(len(sa), len(sb)) >= 8 and (sa in sb or sb in sa))
+    if kind in NUMERIC:
+        return abs(a - b) <= _tolerance(kind, max(abs(a), abs(b))) + 1e-9
+    if kind == "name":
+        return _same_company(a, b)
+    if kind in {"place", "text"}:
+        return a == b or fuzz.token_set_ratio(a, b) >= 88
     return a == b
 
 
@@ -152,6 +184,11 @@ def _pick(values: dict[str, Any], canon: dict[str, Any], authority: str, kind: s
     else:
         reason = f"{DOC_LABELS.get(source, source)} is the source of truth for {authority} details"
     return source, values[source], reason
+
+
+def _half_step(price: float) -> float:
+    """Half of the last printed decimal of a price: 1.25 could stand for anything from 1.245 to 1.255."""
+    return 0.5 * 10 ** -len(f"{price:.6f}".rstrip("0").partition(".")[2])
 
 
 MASS_KG = {"KG": 1, "KGS": 1, "KILOGRAM": 1, "KILOGRAMS": 1, "MT": 1000, "MTS": 1000, "TON": 1000, "TONS": 1000, "TONNE": 1000, "TONNES": 1000,
@@ -285,9 +322,9 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
         if not vals:
             continue
         canon = {dt: float(v) for dt, v in vals.items()}
-        source, value, reason = _pick(vals, canon, authority, "number")
+        source, value, reason = _pick(vals, canon, authority, TOTAL_KIND[tname])
         golden_totals[tname] = value
-        wrong = [dt for dt in vals if not _same(canon[dt], canon[source], "number")]
+        wrong = [dt for dt in vals if not _same(canon[dt], canon[source], TOTAL_KIND[tname])]
         if wrong:
             findings.append(Finding(f"total_{tname}_mismatch", sev, f"totals.{tname}",
                                     f"Total {FIELD_LABELS[tname].lower()} differs: " + "; ".join(f"{DOC_LABELS.get(dt)} {fmt(vals[dt])}" for dt in vals),
@@ -366,7 +403,7 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
         items = d.fields.get("items") or []
         for idx, it in enumerate(items):
             q, p, a = it.get("qty"), it.get("unit_price"), it.get("amount")
-            if q and p and a and abs(q * p - a) > max(0.01 * a, 0.5):
+            if q and p and a and abs(q * p - a) > max(min(0.01 * abs(a), q * _half_step(p)), 0.5):
                 findings.append(Finding("arithmetic", "critical", "amount",
                                         f"{DOC_LABELS.get(d.doc_type)}: {q:,} × {p:,} = {q * p:,.2f}, but the line amount says {a:,.2f}.",
                                         item_index=idx, values={d.doc_type: a},

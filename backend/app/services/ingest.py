@@ -76,6 +76,7 @@ class IngestResult:
     attachments: list[Attachment] = field(default_factory=list)
     used_ocr: bool = False
     warnings: list[str] = field(default_factory=list)
+    sections: list[tuple[str, str, list]] = field(default_factory=list)  # (page or sheet, text, tables) of a file with several
     decimal_comma: bool = False  # a ';'-separated CSV is what spreadsheets in decimal-comma locales save
 
 
@@ -110,7 +111,46 @@ def ingest(filename: str, data: bytes, ocr_enabled: bool = True) -> IngestResult
         return IngestResult("text", text=data.decode("utf-8", errors="ignore"))
     except Exception as exc:  # never crash an upload; surface the reason instead
         log.exception("ingest failed for %s", filename)
-        return IngestResult(fmt, warnings=[f"Could not read file: {exc}"])
+        why = "The file is password protected. Remove the password and upload it again." if "password" in f"{type(exc).__name__} {exc}".lower() else \
+            "The file is damaged or incomplete and could not be read."
+        return IngestResult(fmt, warnings=[why])
+
+
+# ---------------------------------------------------------------- several documents in one file
+_TITLES = {
+    "purchase_order": r"purchase order", "proforma_invoice": r"pro\s?-?forma invoice", "packing_list": r"(?:detailed )?packing list(?: and weight note)?|weight list",
+    "commercial_invoice": r"(?:commercial |export )?invoice(?: cum packing list)?", "shipping_instructions": r"shipping instructions?", "shipping_bill": r"shipping bill(?: for export)?",
+    "transport_document": r"(?:ocean )?bill of lading|air\s?way\s?bill", "supplier_invoice": r"tax invoice|supplier invoice",
+}
+
+
+def _title(text: str) -> str | None:
+    """The document type a page or sheet announces in its heading. Lines such as 'Purchase Order No: 12' are references, not headings."""
+    for ln in [x.strip(" .:-*_=#").lower() for x in text.splitlines() if x.strip()][:8]:
+        for kind, rx in _TITLES.items():
+            if re.fullmatch(rf"(?:original |copy |draft )?(?:{rx})(?: \((?:original|copy|draft)\))?", re.sub(r"\s+", " ", ln)):
+                return kind
+    return None
+
+
+def split_documents(filename: str, res: IngestResult) -> list[tuple[str, IngestResult]]:
+    """[(name, content)]: one entry per document when a PDF or workbook holds, say, an invoice and then a packing list."""
+    groups: list[tuple[str | None, list]] = []
+    for sec in res.sections:
+        kind = _title(sec[1])
+        if not groups or (kind and groups[-1][0] and kind != groups[-1][0]):
+            groups.append((kind, [sec]))
+        else:
+            groups[-1] = (groups[-1][0] or kind, [*groups[-1][1], sec])
+    if len({k for k, _ in groups if k}) < 2:
+        return [(filename, res)]
+    stem, ext = Path(filename).stem, Path(filename).suffix
+    out = []
+    for _, secs in groups:
+        where = secs[0][0] if len(secs) == 1 else f"{secs[0][0]} to {secs[-1][0].split(' ', 1)[1]}"
+        out.append((f"{stem} ({where}){ext}", IngestResult(res.source_format, text="\n".join(s[1] for s in secs).strip(), tables=[t for s in secs for t in s[2]],
+                                                           used_ocr=res.used_ocr, warnings=list(res.warnings), decimal_comma=res.decimal_comma)))
+    return out
 
 
 # ---------------------------------------------------------------- PDF
@@ -120,8 +160,9 @@ def _pdf(data: bytes, ocr_enabled: bool) -> IngestResult:
     res = IngestResult("pdf")
     texts: list[str] = []
     with pdfplumber.open(io.BytesIO(data)) as pdf:
-        for page in pdf.pages:
+        for pno, page in enumerate(pdf.pages, 1):
             texts.append(page.extract_text() or "")
+            first = len(res.tables)
             ruled = []
             for tbl in page.extract_tables() or []:
                 rows = [[(c or "").strip() for c in row] for row in tbl if row and any(c for c in row)]
@@ -130,6 +171,7 @@ def _pdf(data: bytes, ocr_enabled: bool) -> IngestResult:
             res.tables += ruled
             if not any(len(extractor._map_header(r)) >= 3 for t in ruled for r in t[:20]):  # table without ruling lines: read it from the page layout
                 res.tables += extractor.tables_from_text(_cell_lines(page))
+            res.sections.append((f"page {pno}", texts[-1], res.tables[first:]))
     res.text = "\n".join(texts).strip()
     if len(res.text) < 40 and ocr_enabled:  # scanned PDF: rasterise and OCR
         import fitz
@@ -140,6 +182,7 @@ def _pdf(data: bytes, ocr_enabled: bool) -> IngestResult:
             pix = page.get_pixmap(dpi=220)
             ocr_texts.append(_ocr_bytes(pix.tobytes("png")))
         res.text = "\n".join(ocr_texts).strip()
+        res.sections = [(f"page {i}", t, []) for i, t in enumerate(ocr_texts, 1)]
         res.used_ocr = True
     return res
 
@@ -181,7 +224,8 @@ def _excel(filename: str, data: bytes) -> IngestResult:
     else:
         sheets = {k: df.fillna("").values.tolist() for k, df in pd.read_excel(io.BytesIO(data), sheet_name=None, header=None, dtype=str).items()}
     lines: list[str] = []
-    for _, raw in sheets.items():
+    for sheet, raw in sheets.items():
+        start = len(lines)
         rows = [[str(c).strip() for c in r] for r in raw]
         rows = [r for r in rows if any(r)]
         if rows:
@@ -189,6 +233,8 @@ def _excel(filename: str, data: bytes) -> IngestResult:
         for r in rows:
             cells = [c for c in r if c]
             lines.append("  ".join(cells))
+        if rows:
+            res.sections.append((f"sheet {sheet}", "\n".join(lines[start:]), [rows]))
     res.text = "\n".join(lines)
     return res
 
