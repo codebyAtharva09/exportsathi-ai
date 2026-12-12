@@ -530,3 +530,11 @@ def test_close_candidates_get_a_narrowing_question(client):
     assert knowledge.hs_search("cumin seeds") and isinstance(client.get("/api/hs/search", params={"q": "cumin seeds"}).json(), list)
     assert client.get("/api/hs/search", params={"q": "cumin seeds", "guided": "true"}).json()["narrow"]["options"]
     assert hs_recommend("cumin seeds")["narrow"]["options"]
+
+
+def test_currency_read_from_symbols_when_no_code():
+    from app.services.extractor import extract_fields
+    assert extract_fields("COMMERCIAL INVOICE\nTotal: ₹ 30,24,000", [], "commercial_invoice")[0].get("currency") == "INR"
+    assert extract_fields("COMMERCIAL INVOICE\nTotal amount Rs. 3024000", [], "commercial_invoice")[0].get("currency") == "INR"
+    assert extract_fields("INVOICE\nTotal $ 36,000", [], "commercial_invoice")[0].get("currency") == "USD"
+    assert extract_fields("INVOICE\nCurrency: EUR\nTotal $ 36,000", [], "commercial_invoice")[0].get("currency") == "EUR"

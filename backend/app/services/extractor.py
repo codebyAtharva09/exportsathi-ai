@@ -512,6 +512,14 @@ def _extract_fields(text: str, tables: list[list[list[str]]], doc_type: str) -> 
     if not cur:
         found = [cc for cc in CURRENCIES if re.search(rf"\b{cc}\b", text)]
         cur, c = (max(found, key=lambda cc: len(re.findall(rf"\b{cc}\b", text))), 0.6) if found else (None, 0)
+    if not cur:
+        # No ISO code anywhere: fall back to symbols and words. Lower confidence, because "$" alone could be another dollar.
+        signs = [("INR", r"₹|\bRs\.?\s*\d|\bINR\b|\brupees?\b"), ("USD", r"US\s?\$|\$\s*\d|\bdollars?\b"),
+                 ("EUR", r"€|\beuros?\b"), ("GBP", r"£|\bpounds? sterling\b")]
+        hits = [(code, len(re.findall(rx, text, re.I))) for code, rx in signs]
+        hits = [h for h in hits if h[1]]
+        if hits:
+            cur, c = max(hits, key=lambda h: h[1])[0], 0.5
     put("currency", cur, c)
     inc = re.search(rf"\b({'|'.join(re.escape(i) for i in INCOTERMS)})\b", text)
     put("incoterm", inc.group(1).replace("CNF", "CFR").replace("C&F", "CFR") if inc else None, 0.75)
