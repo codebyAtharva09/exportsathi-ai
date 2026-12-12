@@ -1,0 +1,756 @@
+{
+ "id": "s13_spices_multipage_errors",
+ "note": "",
+ "errors": [
+  {
+   "id": "price_invoice_line25",
+   "doc": "commercial_invoice",
+   "fields": [
+    "unit_price",
+    "amount",
+    "totals.amount"
+   ],
+   "truth": 1.95,
+   "what": "unit price of line 25 is higher on the invoice than on the order"
+  },
+  {
+   "id": "packages_pl_line4",
+   "doc": "packing_list",
+   "fields": [
+    "packages",
+    "totals.packages"
+   ],
+   "truth": 80,
+   "what": "packing list shows 7 more bags for line 4"
+  }
+ ],
+ "documents": [
+  {
+   "file": "PO.pdf",
+   "format": "pdf_plain",
+   "expected": {
+    "doc_type": "purchase_order",
+    "doc_no": "RSH-3390",
+    "date": "2026-03-30",
+    "currency": "USD",
+    "incoterm": "FOB",
+    "buyer": "Riyadh Spice House Co",
+    "seller": "Malabar Masala Company Pvt Ltd",
+    "port_discharge": "Dammam",
+    "payment_terms": "LC at sight",
+    "items": [
+     {
+      "description": "Cumin seed Europe quality lot 01",
+      "qty": 500.0,
+      "unit": "KGS",
+      "unit_price": 0.9,
+      "amount": 450.0
+     },
+     {
+      "description": "Cumin seed Singapore quality lot 02",
+      "qty": 1550.0,
+      "unit": "KGS",
+      "unit_price": 2.75,
+      "amount": 4262.5
+     },
+     {
+      "description": "Cumin seed machine cleaned lot 03",
+      "qty": 950.0,
+      "unit": "KGS",
+      "unit_price": 1.45,
+      "amount": 1377.5
+     },
+     {
+      "description": "Cumin seed sortex 99 lot 04",
+      "qty": 2000.0,
+      "unit": "KGS",
+      "unit_price": 3.0,
+      "amount": 6000.0
+     },
+     {
+      "description": "Cumin seed bold lot 05",
+      "qty": 1400.0,
+      "unit": "KGS",
+      "unit_price": 1.7,
+      "amount": 2380.0
+     },
+     {
+      "description": "Cumin seed premium lot 06",
+      "qty": 800.0,
+      "unit": "KGS",
+      "unit_price": 3.55,
+      "amount": 2840.0
+     },
+     {
+      "description": "Turmeric finger Salem lot 07",
+      "qty": 1850.0,
+      "unit": "KGS",
+      "unit_price": 1.95,
+      "amount": 3607.5
+     },
+     {
+      "description": "Turmeric finger Erode polished lot 08",
+      "qty": 1250.0,
+      "unit": "KGS",
+      "unit_price": 3.8,
+      "amount": 4750.0
+     },
+     {
+      "description": "Turmeric bulb dried lot 09",
+      "qty": 650.0,
+      "unit": "KGS",
+      "unit_price": 2.5,
+      "amount": 1625.0
+     },
+     {
+      "description": "Turmeric finger Nizam lot 10",
+      "qty": 1700.0,
+      "unit": "KGS",
+      "unit_price": 0.9,
+      "amount": 1530.0
+     },
+     {
+      "description": "Turmeric finger Rajapuri lot 11",
+      "qty": 1100.0,
+      "unit": "KGS",
+      "unit_price": 2.75,
+      "amount": 3025.0
+     },
+     {
+      "description": "Turmeric finger Alleppey lot 12",
+      "qty": 500.0,
+      "unit": "KGS",
+      "unit_price": 1.45,
+      "amount": 725.0
+     },
+     {
+      "description": "Dry ginger split bleached lot 13",
+      "qty": 1550.0,
+      "unit": "KGS",
+      "unit_price": 3.0,
+      "amount": 4650.0
+     },
+     {
+      "description": "Dry ginger whole bleached lot 14",
+      "qty": 950.0,
+      "unit": "KGS",
+      "unit_price": 1.7,
+      "amount": 1615.0
+     },
+     {
+      "description": "Dry ginger Cochin bleached lot 15",
+      "qty": 2000.0,
+      "unit": "KGS",
+      "unit_price": 3.55,
+      "amount": 7100.0
+     },
+     {
+      "description": "Dry ginger Nadia bleached lot 16",
+      "qty": 1400.0,
+      "unit": "KGS",
+      "unit_price": 1.95,
+      "amount": 2730.0
+     },
+     {
+      "description": "Dry ginger slices bleached lot 17",
+      "qty": 800.0,
+      "unit": "KGS",
+      "unit_price": 3.8,
+      "amount": 3040.0
+     },
+     {
+      "description": "Dry ginger bold bleached lot 18",
+      "qty": 1850.0,
+      "unit": "KGS",
+      "unit_price": 2.5,
+      "amount": 4625.0
+     },
+     {
+      "description": "Cinnamon crushed standard lot 19",
+      "qty": 1250.0,
+      "unit": "KGS",
+      "unit_price": 0.9,
+      "amount": 1125.0
+     },
+     {
+      "description": "Cinnamon crushed fine lot 20",
+      "qty": 650.0,
+      "unit": "KGS",
+      "unit_price": 2.75,
+      "amount": 1787.5
+     },
+     {
+      "description": "Cinnamon crushed coarse lot 21",
+      "qty": 1700.0,
+      "unit": "KGS",
+      "unit_price": 1.45,
+      "amount": 2465.0
+     },
+     {
+      "description": "Cassia crushed bold lot 22",
+      "qty": 1100.0,
+      "unit": "KGS",
+      "unit_price": 3.0,
+      "amount": 3300.0
+     },
+     {
+      "description": "Cinnamon quill crushed lot 23",
+      "qty": 500.0,
+      "unit": "KGS",
+      "unit_price": 1.7,
+      "amount": 850.0
+     },
+     {
+      "description": "Cinnamon crushed premium lot 24",
+      "qty": 1550.0,
+      "unit": "KGS",
+      "unit_price": 3.55,
+      "amount": 5502.5
+     },
+     {
+      "description": "Turmeric powder 3 percent lot 25",
+      "qty": 950.0,
+      "unit": "KGS",
+      "unit_price": 1.95,
+      "amount": 1852.5
+     },
+     {
+      "description": "Turmeric powder 5 percent lot 26",
+      "qty": 2000.0,
+      "unit": "KGS",
+      "unit_price": 3.8,
+      "amount": 7600.0
+     },
+     {
+      "description": "Turmeric powder organic lot 27",
+      "qty": 1400.0,
+      "unit": "KGS",
+      "unit_price": 2.5,
+      "amount": 3500.0
+     },
+     {
+      "description": "Turmeric powder lab tested lot 28",
+      "qty": 800.0,
+      "unit": "KGS",
+      "unit_price": 0.9,
+      "amount": 720.0
+     },
+     {
+      "description": "Turmeric powder export grade lot 29",
+      "qty": 1850.0,
+      "unit": "KGS",
+      "unit_price": 2.75,
+      "amount": 5087.5
+     },
+     {
+      "description": "Turmeric powder fine mesh lot 30",
+      "qty": 1250.0,
+      "unit": "KGS",
+      "unit_price": 1.45,
+      "amount": 1812.5
+     }
+    ],
+    "totals": {
+     "amount": 91935.0,
+     "qty": 37800.0
+    }
+   }
+  },
+  {
+   "file": "Invoice.pdf",
+   "format": "pdf_grid",
+   "expected": {
+    "doc_type": "commercial_invoice",
+    "doc_no": "MMC/0330/26",
+    "date": "2026-03-30",
+    "currency": "USD",
+    "incoterm": "FOB",
+    "seller": "Malabar Masala Company Pvt Ltd",
+    "seller_iec": "0000000001",
+    "seller_gstin": "99AAAAA0000A1Z5",
+    "buyer": "Riyadh Spice House Co",
+    "port_loading": "Cochin",
+    "port_discharge": "Dammam",
+    "destination_country": "Saudi Arabia",
+    "payment_terms": "LC at sight",
+    "items": [
+     {
+      "description": "Cumin seed Europe quality lot 01",
+      "qty": 500.0,
+      "unit": "KGS",
+      "unit_price": 0.9,
+      "amount": 450.0,
+      "hs_code": "09093129"
+     },
+     {
+      "description": "Cumin seed Singapore quality lot 02",
+      "qty": 1550.0,
+      "unit": "KGS",
+      "unit_price": 2.75,
+      "amount": 4262.5,
+      "hs_code": "09093129"
+     },
+     {
+      "description": "Cumin seed machine cleaned lot 03",
+      "qty": 950.0,
+      "unit": "KGS",
+      "unit_price": 1.45,
+      "amount": 1377.5,
+      "hs_code": "09093129"
+     },
+     {
+      "description": "Cumin seed sortex 99 lot 04",
+      "qty": 2000.0,
+      "unit": "KGS",
+      "unit_price": 3.0,
+      "amount": 6000.0,
+      "hs_code": "09093129"
+     },
+     {
+      "description": "Cumin seed bold lot 05",
+      "qty": 1400.0,
+      "unit": "KGS",
+      "unit_price": 1.7,
+      "amount": 2380.0,
+      "hs_code": "09093129"
+     },
+     {
+      "description": "Cumin seed premium lot 06",
+      "qty": 800.0,
+      "unit": "KGS",
+      "unit_price": 3.55,
+      "amount": 2840.0,
+      "hs_code": "09093129"
+     },
+     {
+      "description": "Turmeric finger Salem lot 07",
+      "qty": 1850.0,
+      "unit": "KGS",
+      "unit_price": 1.95,
+      "amount": 3607.5,
+      "hs_code": "09101120"
+     },
+     {
+      "description": "Turmeric finger Erode polished lot 08",
+      "qty": 1250.0,
+      "unit": "KGS",
+      "unit_price": 3.8,
+      "amount": 4750.0,
+      "hs_code": "09101120"
+     },
+     {
+      "description": "Turmeric bulb dried lot 09",
+      "qty": 650.0,
+      "unit": "KGS",
+      "unit_price": 2.5,
+      "amount": 1625.0,
+      "hs_code": "09101120"
+     },
+     {
+      "description": "Turmeric finger Nizam lot 10",
+      "qty": 1700.0,
+      "unit": "KGS",
+      "unit_price": 0.9,
+      "amount": 1530.0,
+      "hs_code": "09101120"
+     },
+     {
+      "description": "Turmeric finger Rajapuri lot 11",
+      "qty": 1100.0,
+      "unit": "KGS",
+      "unit_price": 2.75,
+      "amount": 3025.0,
+      "hs_code": "09101120"
+     },
+     {
+      "description": "Turmeric finger Alleppey lot 12",
+      "qty": 500.0,
+      "unit": "KGS",
+      "unit_price": 1.45,
+      "amount": 725.0,
+      "hs_code": "09101120"
+     },
+     {
+      "description": "Dry ginger split bleached lot 13",
+      "qty": 1550.0,
+      "unit": "KGS",
+      "unit_price": 3.0,
+      "amount": 4650.0,
+      "hs_code": "09101130"
+     },
+     {
+      "description": "Dry ginger whole bleached lot 14",
+      "qty": 950.0,
+      "unit": "KGS",
+      "unit_price": 1.7,
+      "amount": 1615.0,
+      "hs_code": "09101130"
+     },
+     {
+      "description": "Dry ginger Cochin bleached lot 15",
+      "qty": 2000.0,
+      "unit": "KGS",
+      "unit_price": 3.55,
+      "amount": 7100.0,
+      "hs_code": "09101130"
+     },
+     {
+      "description": "Dry ginger Nadia bleached lot 16",
+      "qty": 1400.0,
+      "unit": "KGS",
+      "unit_price": 1.95,
+      "amount": 2730.0,
+      "hs_code": "09101130"
+     },
+     {
+      "description": "Dry ginger slices bleached lot 17",
+      "qty": 800.0,
+      "unit": "KGS",
+      "unit_price": 3.8,
+      "amount": 3040.0,
+      "hs_code": "09101130"
+     },
+     {
+      "description": "Dry ginger bold bleached lot 18",
+      "qty": 1850.0,
+      "unit": "KGS",
+      "unit_price": 2.5,
+      "amount": 4625.0,
+      "hs_code": "09101130"
+     },
+     {
+      "description": "Cinnamon crushed standard lot 19",
+      "qty": 1250.0,
+      "unit": "KGS",
+      "unit_price": 0.9,
+      "amount": 1125.0,
+      "hs_code": "09062000"
+     },
+     {
+      "description": "Cinnamon crushed fine lot 20",
+      "qty": 650.0,
+      "unit": "KGS",
+      "unit_price": 2.75,
+      "amount": 1787.5,
+      "hs_code": "09062000"
+     },
+     {
+      "description": "Cinnamon crushed coarse lot 21",
+      "qty": 1700.0,
+      "unit": "KGS",
+      "unit_price": 1.45,
+      "amount": 2465.0,
+      "hs_code": "09062000"
+     },
+     {
+      "description": "Cassia crushed bold lot 22",
+      "qty": 1100.0,
+      "unit": "KGS",
+      "unit_price": 3.0,
+      "amount": 3300.0,
+      "hs_code": "09062000"
+     },
+     {
+      "description": "Cinnamon quill crushed lot 23",
+      "qty": 500.0,
+      "unit": "KGS",
+      "unit_price": 1.7,
+      "amount": 850.0,
+      "hs_code": "09062000"
+     },
+     {
+      "description": "Cinnamon crushed premium lot 24",
+      "qty": 1550.0,
+      "unit": "KGS",
+      "unit_price": 3.55,
+      "amount": 5502.5,
+      "hs_code": "09062000"
+     },
+     {
+      "description": "Turmeric powder 3 percent lot 25",
+      "qty": 950.0,
+      "unit": "KGS",
+      "unit_price": 2.85,
+      "amount": 2707.5,
+      "hs_code": "09101190"
+     },
+     {
+      "description": "Turmeric powder 5 percent lot 26",
+      "qty": 2000.0,
+      "unit": "KGS",
+      "unit_price": 3.8,
+      "amount": 7600.0,
+      "hs_code": "09101190"
+     },
+     {
+      "description": "Turmeric powder organic lot 27",
+      "qty": 1400.0,
+      "unit": "KGS",
+      "unit_price": 2.5,
+      "amount": 3500.0,
+      "hs_code": "09101190"
+     },
+     {
+      "description": "Turmeric powder lab tested lot 28",
+      "qty": 800.0,
+      "unit": "KGS",
+      "unit_price": 0.9,
+      "amount": 720.0,
+      "hs_code": "09101190"
+     },
+     {
+      "description": "Turmeric powder export grade lot 29",
+      "qty": 1850.0,
+      "unit": "KGS",
+      "unit_price": 2.75,
+      "amount": 5087.5,
+      "hs_code": "09101190"
+     },
+     {
+      "description": "Turmeric powder fine mesh lot 30",
+      "qty": 1250.0,
+      "unit": "KGS",
+      "unit_price": 1.45,
+      "amount": 1812.5,
+      "hs_code": "09101190"
+     }
+    ],
+    "totals": {
+     "amount": 92790.0,
+     "qty": 37800.0
+    }
+   }
+  },
+  {
+   "file": "PackingList.pdf",
+   "format": "pdf_grid",
+   "expected": {
+    "doc_type": "packing_list",
+    "doc_no": "MMC/0330/26",
+    "date": "2026-03-30",
+    "seller": "Malabar Masala Company Pvt Ltd",
+    "buyer": "Riyadh Spice House Co",
+    "port_loading": "Cochin",
+    "port_discharge": "Dammam",
+    "items": [
+     {
+      "description": "Cumin seed Europe quality lot 01",
+      "qty": 500.0,
+      "net_wt_kg": 500,
+      "gross_wt_kg": 515,
+      "packages": 20
+     },
+     {
+      "description": "Cumin seed Singapore quality lot 02",
+      "qty": 1550.0,
+      "net_wt_kg": 1550,
+      "gross_wt_kg": 1596,
+      "packages": 62
+     },
+     {
+      "description": "Cumin seed machine cleaned lot 03",
+      "qty": 950.0,
+      "net_wt_kg": 950,
+      "gross_wt_kg": 978,
+      "packages": 38
+     },
+     {
+      "description": "Cumin seed sortex 99 lot 04",
+      "qty": 2000.0,
+      "net_wt_kg": 2000,
+      "gross_wt_kg": 2060,
+      "packages": 87
+     },
+     {
+      "description": "Cumin seed bold lot 05",
+      "qty": 1400.0,
+      "net_wt_kg": 1400,
+      "gross_wt_kg": 1442,
+      "packages": 56
+     },
+     {
+      "description": "Cumin seed premium lot 06",
+      "qty": 800.0,
+      "net_wt_kg": 800,
+      "gross_wt_kg": 824,
+      "packages": 32
+     },
+     {
+      "description": "Turmeric finger Salem lot 07",
+      "qty": 1850.0,
+      "net_wt_kg": 1850,
+      "gross_wt_kg": 1906,
+      "packages": 74
+     },
+     {
+      "description": "Turmeric finger Erode polished lot 08",
+      "qty": 1250.0,
+      "net_wt_kg": 1250,
+      "gross_wt_kg": 1288,
+      "packages": 50
+     },
+     {
+      "description": "Turmeric bulb dried lot 09",
+      "qty": 650.0,
+      "net_wt_kg": 650,
+      "gross_wt_kg": 670,
+      "packages": 26
+     },
+     {
+      "description": "Turmeric finger Nizam lot 10",
+      "qty": 1700.0,
+      "net_wt_kg": 1700,
+      "gross_wt_kg": 1751,
+      "packages": 68
+     },
+     {
+      "description": "Turmeric finger Rajapuri lot 11",
+      "qty": 1100.0,
+      "net_wt_kg": 1100,
+      "gross_wt_kg": 1133,
+      "packages": 44
+     },
+     {
+      "description": "Turmeric finger Alleppey lot 12",
+      "qty": 500.0,
+      "net_wt_kg": 500,
+      "gross_wt_kg": 515,
+      "packages": 20
+     },
+     {
+      "description": "Dry ginger split bleached lot 13",
+      "qty": 1550.0,
+      "net_wt_kg": 1550,
+      "gross_wt_kg": 1596,
+      "packages": 62
+     },
+     {
+      "description": "Dry ginger whole bleached lot 14",
+      "qty": 950.0,
+      "net_wt_kg": 950,
+      "gross_wt_kg": 978,
+      "packages": 38
+     },
+     {
+      "description": "Dry ginger Cochin bleached lot 15",
+      "qty": 2000.0,
+      "net_wt_kg": 2000,
+      "gross_wt_kg": 2060,
+      "packages": 80
+     },
+     {
+      "description": "Dry ginger Nadia bleached lot 16",
+      "qty": 1400.0,
+      "net_wt_kg": 1400,
+      "gross_wt_kg": 1442,
+      "packages": 56
+     },
+     {
+      "description": "Dry ginger slices bleached lot 17",
+      "qty": 800.0,
+      "net_wt_kg": 800,
+      "gross_wt_kg": 824,
+      "packages": 32
+     },
+     {
+      "description": "Dry ginger bold bleached lot 18",
+      "qty": 1850.0,
+      "net_wt_kg": 1850,
+      "gross_wt_kg": 1906,
+      "packages": 74
+     },
+     {
+      "description": "Cinnamon crushed standard lot 19",
+      "qty": 1250.0,
+      "net_wt_kg": 1250,
+      "gross_wt_kg": 1288,
+      "packages": 50
+     },
+     {
+      "description": "Cinnamon crushed fine lot 20",
+      "qty": 650.0,
+      "net_wt_kg": 650,
+      "gross_wt_kg": 670,
+      "packages": 26
+     },
+     {
+      "description": "Cinnamon crushed coarse lot 21",
+      "qty": 1700.0,
+      "net_wt_kg": 1700,
+      "gross_wt_kg": 1751,
+      "packages": 68
+     },
+     {
+      "description": "Cassia crushed bold lot 22",
+      "qty": 1100.0,
+      "net_wt_kg": 1100,
+      "gross_wt_kg": 1133,
+      "packages": 44
+     },
+     {
+      "description": "Cinnamon quill crushed lot 23",
+      "qty": 500.0,
+      "net_wt_kg": 500,
+      "gross_wt_kg": 515,
+      "packages": 20
+     },
+     {
+      "description": "Cinnamon crushed premium lot 24",
+      "qty": 1550.0,
+      "net_wt_kg": 1550,
+      "gross_wt_kg": 1596,
+      "packages": 62
+     },
+     {
+      "description": "Turmeric powder 3 percent lot 25",
+      "qty": 950.0,
+      "net_wt_kg": 950,
+      "gross_wt_kg": 978,
+      "packages": 38
+     },
+     {
+      "description": "Turmeric powder 5 percent lot 26",
+      "qty": 2000.0,
+      "net_wt_kg": 2000,
+      "gross_wt_kg": 2060,
+      "packages": 80
+     },
+     {
+      "description": "Turmeric powder organic lot 27",
+      "qty": 1400.0,
+      "net_wt_kg": 1400,
+      "gross_wt_kg": 1442,
+      "packages": 56
+     },
+     {
+      "description": "Turmeric powder lab tested lot 28",
+      "qty": 800.0,
+      "net_wt_kg": 800,
+      "gross_wt_kg": 824,
+      "packages": 32
+     },
+     {
+      "description": "Turmeric powder export grade lot 29",
+      "qty": 1850.0,
+      "net_wt_kg": 1850,
+      "gross_wt_kg": 1906,
+      "packages": 74
+     },
+     {
+      "description": "Turmeric powder fine mesh lot 30",
+      "qty": 1250.0,
+      "net_wt_kg": 1250,
+      "gross_wt_kg": 1288,
+      "packages": 50
+     }
+    ],
+    "totals": {
+     "qty": 37800.0,
+     "net_wt_kg": 37800,
+     "gross_wt_kg": 38935,
+     "packages": 1519
+    }
+   }
+  }
+ ]
+}

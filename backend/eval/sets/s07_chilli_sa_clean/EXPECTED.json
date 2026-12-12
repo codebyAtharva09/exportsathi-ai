@@ -1,0 +1,122 @@
+{
+ "id": "s07_chilli_sa_clean",
+ "note": "",
+ "errors": [],
+ "documents": [
+  {
+   "file": "PO.eml",
+   "format": "eml",
+   "expected": {
+    "doc_type": "purchase_order",
+    "doc_no": "RSS-7790",
+    "date": "2026-03-23",
+    "currency": "USD",
+    "incoterm": "CFR",
+    "buyer": "Red Sea Spice Trading Co",
+    "seller": "Guntur Red Gold Traders Pvt Ltd",
+    "port_discharge": "Jeddah",
+    "payment_terms": "LC at 60 days",
+    "items": [
+     {
+      "description": "Dried red chilli whole, S4 teja",
+      "qty": 18000.0,
+      "unit": "KGS",
+      "unit_price": 1.85,
+      "amount": 33300.0
+     },
+     {
+      "description": "Dried ginger split, bleached",
+      "qty": 12000.0,
+      "unit": "KGS",
+      "unit_price": 2.05,
+      "amount": 24600.0
+     }
+    ],
+    "totals": {
+     "amount": 59350.0,
+     "qty": 30000.0
+    }
+   }
+  },
+  {
+   "file": "Invoice.docx",
+   "format": "docx",
+   "expected": {
+    "doc_type": "commercial_invoice",
+    "doc_no": "GRG/INV/231",
+    "date": "2026-03-23",
+    "currency": "USD",
+    "incoterm": "CFR",
+    "seller": "Guntur Red Gold Traders Pvt Ltd",
+    "seller_iec": "0000000001",
+    "seller_gstin": "99AAAAA0000A1Z5",
+    "buyer": "Red Sea Spice Trading Co",
+    "port_loading": "Chennai",
+    "port_discharge": "Jeddah",
+    "destination_country": "Saudi Arabia",
+    "payment_terms": "LC at 60 days",
+    "items": [
+     {
+      "description": "Dried red chilli whole, S4 teja",
+      "qty": 18000.0,
+      "unit": "KGS",
+      "unit_price": 1.85,
+      "amount": 33300.0,
+      "hs_code": "09042110"
+     },
+     {
+      "description": "Dried ginger split, bleached",
+      "qty": 12000.0,
+      "unit": "KGS",
+      "unit_price": 2.05,
+      "amount": 24600.0,
+      "hs_code": "09101130"
+     }
+    ],
+    "totals": {
+     "amount": 59350.0,
+     "qty": 30000.0
+    }
+   }
+  },
+  {
+   "file": "PackingList.docx",
+   "format": "docx",
+   "expected": {
+    "doc_type": "packing_list",
+    "doc_no": "GRG/INV/231",
+    "date": "2026-03-23",
+    "seller": "Guntur Red Gold Traders Pvt Ltd",
+    "buyer": "Red Sea Spice Trading Co",
+    "port_loading": "Chennai",
+    "port_discharge": "Jeddah",
+    "items": [
+     {
+      "description": "Dried red chilli whole, S4 teja",
+      "qty": 18000.0,
+      "net_wt_kg": 18000,
+      "gross_wt_kg": 18540,
+      "packages": 720,
+      "hs_code": "09042110",
+      "unit": "KGS"
+     },
+     {
+      "description": "Dried ginger split, bleached",
+      "qty": 12000.0,
+      "net_wt_kg": 12000,
+      "gross_wt_kg": 12360,
+      "packages": 480,
+      "hs_code": "09101130",
+      "unit": "KGS"
+     }
+    ],
+    "totals": {
+     "qty": 30000.0,
+     "net_wt_kg": 30000,
+     "gross_wt_kg": 30900,
+     "packages": 1200
+    }
+   }
+  }
+ ]
+}

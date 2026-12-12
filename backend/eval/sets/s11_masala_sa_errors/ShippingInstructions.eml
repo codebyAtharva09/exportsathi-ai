@@ -1,0 +1,27 @@
+From: orders@example.com
+To: exports@example.com
+Date: Mon, 09 Mar 2026 10:15:00 +0530
+Subject: Shipping instructions BKG-8841
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+Dear Sir/Madam,
+
+Please arrange the booking as per the details below.
+
+Booking Ref: BKG-8841
+Date: 27 March 2026
+Shipper: Malabar Masala Company Pvt Ltd
+2 Example Spice Lane, Kochi, Kerala, India
+Consignee: Riyadh Spice House Co
+Block 4, Example District, Riyadh, Saudi Arabia
+Port of Loading: Cochin
+Port of Discharge: Jeddah
+Terms: FOB Cochin
+
+Please confirm.
+
+Regards,
+Sample Procurement Team
+procurement@example.com

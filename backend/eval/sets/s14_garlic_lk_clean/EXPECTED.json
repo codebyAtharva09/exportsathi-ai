@@ -1,0 +1,118 @@
+{
+ "id": "s14_garlic_lk_clean",
+ "note": "",
+ "errors": [],
+ "documents": [
+  {
+   "file": "PO.xlsx",
+   "format": "xlsx",
+   "expected": {
+    "doc_type": "purchase_order",
+    "doc_no": "CFI-0912",
+    "date": "2026-03-28",
+    "currency": "USD",
+    "incoterm": "CFR",
+    "buyer": "Ceylon Fresh Imports Pvt Ltd",
+    "seller": "Gujarat Fresh Produce Exports Ltd",
+    "port_discharge": "Colombo",
+    "payment_terms": "Net 30",
+    "items": [
+     {
+      "description": "Fresh garlic, 50 mm and above, mesh bags",
+      "qty": 22.0,
+      "unit": "MT",
+      "unit_price": 640.0,
+      "amount": 14080.0
+     },
+     {
+      "description": "Fresh red onion, 55 mm and above",
+      "qty": 30.0,
+      "unit": "MT",
+      "unit_price": 310.0,
+      "amount": 9300.0
+     }
+    ],
+    "totals": {
+     "amount": 24700.0,
+     "qty": 52.0
+    }
+   }
+  },
+  {
+   "file": "Invoice.pdf",
+   "format": "pdf_plain",
+   "expected": {
+    "doc_type": "commercial_invoice",
+    "doc_no": "GFP/0328",
+    "date": "2026-03-28",
+    "currency": "USD",
+    "incoterm": "CFR",
+    "seller_iec": "0000000001",
+    "seller_gstin": "99AAAAA0000A1Z5",
+    "buyer": "Ceylon Fresh Imports Pvt Ltd",
+    "port_loading": "Mundra",
+    "port_discharge": "Colombo",
+    "destination_country": "Sri Lanka",
+    "payment_terms": "Net 30",
+    "seller": "Gujarat Fresh Produce Exports Ltd",
+    "items": [
+     {
+      "description": "Fresh garlic, 50 mm and above, mesh bags",
+      "qty": 22.0,
+      "unit": "MT",
+      "unit_price": 640.0,
+      "amount": 14080.0,
+      "hs_code": "07032000"
+     },
+     {
+      "description": "Fresh red onion, 55 mm and above",
+      "qty": 30.0,
+      "unit": "MT",
+      "unit_price": 310.0,
+      "amount": 9300.0,
+      "hs_code": "07031019"
+     }
+    ],
+    "totals": {
+     "amount": 24700.0,
+     "qty": 52.0
+    }
+   }
+  },
+  {
+   "file": "PackingList.pdf",
+   "format": "pdf_plain",
+   "expected": {
+    "doc_type": "packing_list",
+    "doc_no": "GFP/0328",
+    "date": "2026-03-28",
+    "buyer": "Ceylon Fresh Imports Pvt Ltd",
+    "port_loading": "Mundra",
+    "port_discharge": "Colombo",
+    "seller": "Gujarat Fresh Produce Exports Ltd",
+    "items": [
+     {
+      "description": "Fresh garlic, 50 mm and above, mesh bags",
+      "qty": 22000.0,
+      "net_wt_kg": 22000,
+      "gross_wt_kg": 22660,
+      "packages": 1100
+     },
+     {
+      "description": "Fresh red onion, 55 mm and above",
+      "qty": 30000.0,
+      "net_wt_kg": 30000,
+      "gross_wt_kg": 30900,
+      "packages": 1500
+     }
+    ],
+    "totals": {
+     "qty": 52000.0,
+     "net_wt_kg": 52000,
+     "gross_wt_kg": 53560,
+     "packages": 2600
+    }
+   }
+  }
+ ]
+}

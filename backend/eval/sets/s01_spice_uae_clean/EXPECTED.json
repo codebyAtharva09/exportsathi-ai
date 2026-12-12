@@ -1,0 +1,118 @@
+{
+ "id": "s01_spice_uae_clean",
+ "note": "",
+ "errors": [],
+ "documents": [
+  {
+   "file": "PO.xlsx",
+   "format": "xlsx",
+   "expected": {
+    "doc_type": "purchase_order",
+    "doc_no": "AN/PO/2026/118",
+    "date": "2026-03-14",
+    "currency": "USD",
+    "incoterm": "FOB",
+    "buyer": "Al Noor Foodstuff Trading LLC",
+    "seller": "Kaveri Spice Exports Pvt Ltd",
+    "port_discharge": "Jebel Ali",
+    "payment_terms": "30 days from BL date",
+    "items": [
+     {
+      "description": "Turmeric finger, dried polished",
+      "qty": 12000.0,
+      "unit": "KGS",
+      "unit_price": 1.45,
+      "amount": 17400.0
+     },
+     {
+      "description": "Cumin seed, Europe quality",
+      "qty": 8000.0,
+      "unit": "KGS",
+      "unit_price": 2.6,
+      "amount": 20800.0
+     }
+    ],
+    "totals": {
+     "amount": 38200.0,
+     "qty": 20000.0
+    }
+   }
+  },
+  {
+   "file": "Invoice.pdf",
+   "format": "pdf_grid",
+   "expected": {
+    "doc_type": "commercial_invoice",
+    "doc_no": "KSE/26-27/0114",
+    "date": "2026-03-14",
+    "currency": "USD",
+    "incoterm": "FOB",
+    "seller": "Kaveri Spice Exports Pvt Ltd",
+    "seller_iec": "0000000001",
+    "seller_gstin": "99AAAAA0000A1Z5",
+    "buyer": "Al Noor Foodstuff Trading LLC",
+    "port_loading": "Tuticorin",
+    "port_discharge": "Jebel Ali",
+    "destination_country": "UAE",
+    "payment_terms": "30 days from BL date",
+    "items": [
+     {
+      "description": "Turmeric finger, dried polished",
+      "qty": 12000.0,
+      "unit": "KGS",
+      "unit_price": 1.45,
+      "amount": 17400.0,
+      "hs_code": "09101120"
+     },
+     {
+      "description": "Cumin seed, Europe quality",
+      "qty": 8000.0,
+      "unit": "KGS",
+      "unit_price": 2.6,
+      "amount": 20800.0,
+      "hs_code": "09093129"
+     }
+    ],
+    "totals": {
+     "amount": 38200.0,
+     "qty": 20000.0
+    }
+   }
+  },
+  {
+   "file": "PackingList.pdf",
+   "format": "pdf_plain",
+   "expected": {
+    "doc_type": "packing_list",
+    "doc_no": "KSE/26-27/0114",
+    "date": "2026-03-14",
+    "seller": "Kaveri Spice Exports Pvt Ltd",
+    "buyer": "Al Noor Foodstuff Trading LLC",
+    "port_loading": "Tuticorin",
+    "port_discharge": "Jebel Ali",
+    "items": [
+     {
+      "description": "Turmeric finger, dried polished",
+      "qty": 12000.0,
+      "net_wt_kg": 12000,
+      "gross_wt_kg": 12480,
+      "packages": 240
+     },
+     {
+      "description": "Cumin seed, Europe quality",
+      "qty": 8000.0,
+      "net_wt_kg": 8000,
+      "gross_wt_kg": 8320,
+      "packages": 160
+     }
+    ],
+    "totals": {
+     "qty": 20000.0,
+     "net_wt_kg": 20000,
+     "gross_wt_kg": 20800,
+     "packages": 400
+    }
+   }
+  }
+ ]
+}

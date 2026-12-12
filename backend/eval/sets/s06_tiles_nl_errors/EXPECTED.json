@@ -1,0 +1,138 @@
+{
+ "id": "s06_tiles_nl_errors",
+ "note": "",
+ "errors": [
+  {
+   "id": "total_typo_invoice",
+   "doc": "commercial_invoice",
+   "fields": [
+    "totals.amount"
+   ],
+   "truth": 42720.0,
+   "what": "invoice total written 34.440,00 but lines add up to 42.720,00"
+  },
+  {
+   "id": "packages_pl_line2",
+   "doc": "packing_list",
+   "fields": [
+    "packages",
+    "totals.packages"
+   ],
+   "truth": 1334,
+   "what": "packing list shows 1.344 cartons for line 2, the order implies 1.334"
+  }
+ ],
+ "documents": [
+  {
+   "file": "PO.xlsx",
+   "format": "xlsx",
+   "expected": {
+    "doc_type": "purchase_order",
+    "doc_no": "TH-5521",
+    "date": "2026-03-20",
+    "currency": "EUR",
+    "incoterm": "FOB",
+    "buyer": "Tegelhuis Import BV",
+    "seller": "Narmada Ceramics Pvt Ltd",
+    "port_discharge": "Rotterdam",
+    "payment_terms": "Net 45 days",
+    "items": [
+     {
+      "description": "Glazed porcelain floor tile 600x600 mm, matt",
+      "qty": 4800,
+      "unit": "SQM",
+      "unit_price": 6.35,
+      "amount": 30480.0
+     },
+     {
+      "description": "Glazed wall tile 300x600 mm, gloss",
+      "qty": 2400,
+      "unit": "SQM",
+      "unit_price": 5.1,
+      "amount": 12240.0
+     }
+    ],
+    "totals": {
+     "amount": 42720.0,
+     "qty": 7200.0
+    }
+   }
+  },
+  {
+   "file": "Invoice.csv",
+   "format": "csv",
+   "expected": {
+    "doc_type": "commercial_invoice",
+    "doc_no": "NCP/EX/0320",
+    "date": "2026-03-20",
+    "currency": "EUR",
+    "incoterm": "FOB",
+    "seller": "Narmada Ceramics Pvt Ltd",
+    "seller_iec": "0000000001",
+    "seller_gstin": "99AAAAA0000A1Z5",
+    "buyer": "Tegelhuis Import BV",
+    "port_loading": "Mundra",
+    "port_discharge": "Rotterdam",
+    "destination_country": "Netherlands",
+    "payment_terms": "Net 45 days",
+    "items": [
+     {
+      "description": "Glazed porcelain floor tile 600x600 mm, matt",
+      "qty": 4800,
+      "unit": "SQM",
+      "unit_price": 6.35,
+      "amount": 30480.0,
+      "hs_code": "69072100"
+     },
+     {
+      "description": "Glazed wall tile 300x600 mm, gloss",
+      "qty": 2400,
+      "unit": "SQM",
+      "unit_price": 5.1,
+      "amount": 12240.0,
+      "hs_code": "69072300"
+     }
+    ],
+    "totals": {
+     "amount": 34440.0,
+     "qty": 7200.0
+    }
+   }
+  },
+  {
+   "file": "PackingList.csv",
+   "format": "csv",
+   "expected": {
+    "doc_type": "packing_list",
+    "doc_no": "NCP/EX/0320",
+    "date": "2026-03-20",
+    "seller": "Narmada Ceramics Pvt Ltd",
+    "buyer": "Tegelhuis Import BV",
+    "port_loading": "Mundra",
+    "port_discharge": "Rotterdam",
+    "items": [
+     {
+      "description": "Glazed porcelain floor tile 600x600 mm, matt",
+      "qty": 4800,
+      "net_wt_kg": 93120,
+      "gross_wt_kg": 97200,
+      "packages": 3333
+     },
+     {
+      "description": "Glazed wall tile 300x600 mm, gloss",
+      "qty": 2400,
+      "net_wt_kg": 40800,
+      "gross_wt_kg": 43200,
+      "packages": 1344
+     }
+    ],
+    "totals": {
+     "qty": 7200.0,
+     "net_wt_kg": 133920,
+     "gross_wt_kg": 140400,
+     "packages": 4677
+    }
+   }
+  }
+ ]
+}

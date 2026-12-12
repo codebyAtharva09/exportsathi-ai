@@ -1,0 +1,118 @@
+{
+ "id": "s05_seeds_de_clean",
+ "note": "",
+ "errors": [],
+ "documents": [
+  {
+   "file": "PO.pdf",
+   "format": "pdf_plain",
+   "expected": {
+    "doc_type": "purchase_order",
+    "doc_no": "HG-2026-077",
+    "date": "2026-03-19",
+    "currency": "EUR",
+    "incoterm": "CIF",
+    "buyer": "Hansa Gewuerze GmbH",
+    "seller": "Unjha Seeds and Spices LLP",
+    "port_discharge": "Hamburg",
+    "payment_terms": "100% advance TT",
+    "items": [
+     {
+      "description": "Cumin seed, 99% pure machine cleaned",
+      "qty": 20000.0,
+      "unit": "KGS",
+      "unit_price": 2.55,
+      "amount": 51000.0
+     },
+     {
+      "description": "Turmeric powder 3% curcumin, 25 kg bags",
+      "qty": 10000.0,
+      "unit": "KGS",
+      "unit_price": 1.95,
+      "amount": 19500.0
+     }
+    ],
+    "totals": {
+     "amount": 72490.0,
+     "qty": 30000.0
+    }
+   }
+  },
+  {
+   "file": "Invoice.csv",
+   "format": "csv",
+   "expected": {
+    "doc_type": "commercial_invoice",
+    "doc_no": "USL/26-27/051",
+    "date": "2026-03-19",
+    "currency": "EUR",
+    "incoterm": "CIF",
+    "seller": "Unjha Seeds and Spices LLP",
+    "seller_iec": "0000000001",
+    "seller_gstin": "99AAAAA0000A1Z5",
+    "buyer": "Hansa Gewuerze GmbH",
+    "port_loading": "Mundra",
+    "port_discharge": "Hamburg",
+    "destination_country": "Germany",
+    "payment_terms": "100% advance TT",
+    "items": [
+     {
+      "description": "Cumin seed, 99% pure machine cleaned",
+      "qty": 20000.0,
+      "unit": "KGS",
+      "unit_price": 2.55,
+      "amount": 51000.0,
+      "hs_code": "09093129"
+     },
+     {
+      "description": "Turmeric powder 3% curcumin, 25 kg bags",
+      "qty": 10000.0,
+      "unit": "KGS",
+      "unit_price": 1.95,
+      "amount": 19500.0,
+      "hs_code": "09101190"
+     }
+    ],
+    "totals": {
+     "amount": 72490.0,
+     "qty": 30000.0
+    }
+   }
+  },
+  {
+   "file": "PackingList.csv",
+   "format": "csv",
+   "expected": {
+    "doc_type": "packing_list",
+    "doc_no": "USL/26-27/051",
+    "date": "2026-03-19",
+    "seller": "Unjha Seeds and Spices LLP",
+    "buyer": "Hansa Gewuerze GmbH",
+    "port_loading": "Mundra",
+    "port_discharge": "Hamburg",
+    "items": [
+     {
+      "description": "Cumin seed, 99% pure machine cleaned",
+      "qty": 20000.0,
+      "net_wt_kg": 20000,
+      "gross_wt_kg": 20800,
+      "packages": 400
+     },
+     {
+      "description": "Turmeric powder 3% curcumin, 25 kg bags",
+      "qty": 10000.0,
+      "net_wt_kg": 10000,
+      "gross_wt_kg": 10250,
+      "packages": 400
+     }
+    ],
+    "totals": {
+     "qty": 30000.0,
+     "net_wt_kg": 30000,
+     "gross_wt_kg": 31050,
+     "packages": 800
+    }
+   }
+  }
+ ]
+}

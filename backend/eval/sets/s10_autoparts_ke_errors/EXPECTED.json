@@ -1,0 +1,138 @@
+{
+ "id": "s10_autoparts_ke_errors",
+ "note": "",
+ "errors": [
+  {
+   "id": "amount_stale_invoice",
+   "doc": "commercial_invoice",
+   "fields": [
+    "amount",
+    "unit_price",
+    "totals.amount"
+   ],
+   "truth": 8500.0,
+   "what": "line 2 amount written 8,000.00 but 2,000 x 4.25 = 8,500.00"
+  },
+  {
+   "id": "qty_pl_line1",
+   "doc": "packing_list",
+   "fields": [
+    "qty",
+    "totals.qty"
+   ],
+   "truth": 1500,
+   "what": "packing list shows 1,400 pressure plates, order and invoice show 1,500"
+  }
+ ],
+ "documents": [
+  {
+   "file": "PO.xlsx",
+   "format": "xlsx",
+   "expected": {
+    "doc_type": "purchase_order",
+    "doc_no": "SAS-2214",
+    "date": "2026-03-26",
+    "currency": "USD",
+    "incoterm": "CIF",
+    "buyer": "Savanna Auto Spares Ltd",
+    "seller": "Chakan Auto Components Ltd",
+    "port_discharge": "Mombasa",
+    "payment_terms": "Net 60",
+    "items": [
+     {
+      "description": "Clutch pressure plate assembly",
+      "qty": 1500,
+      "unit": "PCS",
+      "unit_price": 6.8,
+      "amount": 10200.0
+     },
+     {
+      "description": "Wheel hub bearing kit",
+      "qty": 2000,
+      "unit": "PCS",
+      "unit_price": 4.25,
+      "amount": 8500.0
+     }
+    ],
+    "totals": {
+     "amount": 20895.0,
+     "qty": 3500.0
+    }
+   }
+  },
+  {
+   "file": "Invoice_scan.png",
+   "format": "png",
+   "expected": {
+    "doc_type": "commercial_invoice",
+    "doc_no": "CAC/26-27/311",
+    "date": "2026-03-26",
+    "currency": "USD",
+    "incoterm": "CIF",
+    "seller": "Chakan Auto Components Ltd",
+    "buyer": "Savanna Auto Spares Ltd",
+    "port_loading": "Nhava Sheva",
+    "port_discharge": "Mombasa",
+    "destination_country": "Kenya",
+    "payment_terms": "Net 60",
+    "items": [
+     {
+      "description": "Clutch pressure plate assembly",
+      "qty": 1500,
+      "unit": "PCS",
+      "unit_price": 6.8,
+      "amount": 10200.0,
+      "hs_code": "87089900"
+     },
+     {
+      "description": "Wheel hub bearing kit",
+      "qty": 2000,
+      "unit": "PCS",
+      "unit_price": 4.25,
+      "amount": 8000.0,
+      "hs_code": "87089900"
+     }
+    ],
+    "totals": {
+     "amount": 20395.0,
+     "qty": 3500.0
+    }
+   }
+  },
+  {
+   "file": "PackingList.pdf",
+   "format": "pdf_plain",
+   "expected": {
+    "doc_type": "packing_list",
+    "doc_no": "CAC/26-27/311",
+    "date": "2026-03-26",
+    "seller": "Chakan Auto Components Ltd",
+    "buyer": "Savanna Auto Spares Ltd",
+    "port_loading": "Nhava Sheva",
+    "port_discharge": "Mombasa",
+    "items": [
+     {
+      "description": "Clutch pressure plate assembly",
+      "qty": 1400,
+      "net_wt_kg": 4500,
+      "gross_wt_kg": 5250,
+      "packages": 150
+     },
+     {
+      "description": "Wheel hub bearing kit",
+      "qty": 2000,
+      "net_wt_kg": 3000,
+      "gross_wt_kg": 3600,
+      "packages": 100
+     }
+    ],
+    "totals": {
+     "qty": 3400.0,
+     "net_wt_kg": 7500,
+     "gross_wt_kg": 8850,
+     "packages": 250
+    }
+   }
+  }
+ ]
+}

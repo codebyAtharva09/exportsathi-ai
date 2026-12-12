@@ -1,0 +1,145 @@
+{
+ "id": "s15_cashew_ae_errors",
+ "note": "",
+ "errors": [
+  {
+   "id": "price_invoice_line2",
+   "doc": "commercial_invoice",
+   "fields": [
+    "unit_price",
+    "amount",
+    "totals.amount"
+   ],
+   "truth": 5.9,
+   "what": "invoice price of the broken kernels is 6.10, the order says 5.90"
+  },
+  {
+   "id": "packages_pl_line1",
+   "doc": "packing_list",
+   "fields": [
+    "packages",
+    "totals.packages"
+   ],
+   "truth": 500,
+   "what": "packing list shows 520 tins for line 1; the invoice states 700 packages in total"
+  }
+ ],
+ "documents": [
+  {
+   "file": "PO.docx",
+   "format": "docx",
+   "expected": {
+    "doc_type": "purchase_order",
+    "doc_no": "ANF/PO/26/402",
+    "date": "2026-04-14",
+    "currency": "USD",
+    "incoterm": "CIF",
+    "buyer": "Al Noor Foodstuff Trading LLC",
+    "seller": "Kaveri Spice Exports Pvt Ltd",
+    "port_discharge": "Jebel Ali",
+    "payment_terms": "60 days from BL date",
+    "items": [
+     {
+      "description": "Cashew kernels W320, vacuum packed 11.34 kg tins",
+      "qty": 5670.0,
+      "unit": "KGS",
+      "unit_price": 7.8,
+      "amount": 44226.0
+     },
+     {
+      "description": "Cashew kernels broken, butts",
+      "qty": 2268.0,
+      "unit": "KGS",
+      "unit_price": 5.9,
+      "amount": 13381.2
+     }
+    ],
+    "totals": {
+     "amount": 58648.7,
+     "qty": 7938.0
+    }
+   }
+  },
+  {
+   "file": "Invoice.pdf",
+   "format": "pdf_grid",
+   "expected": {
+    "doc_type": "commercial_invoice",
+    "doc_no": "KSE/26-27/0302",
+    "date": "2026-04-14",
+    "currency": "USD",
+    "incoterm": "CIF",
+    "seller": "Kaveri Spice Exports Pvt Ltd",
+    "seller_iec": "0000000001",
+    "seller_gstin": "99AAAAA0000A1Z5",
+    "buyer": "Al Noor Foodstuff Trading LLC",
+    "port_loading": "Tuticorin",
+    "port_discharge": "Jebel Ali",
+    "destination_country": "UAE",
+    "payment_terms": "60 days from BL date",
+    "items": [
+     {
+      "description": "Cashew kernels W320, vacuum packed 11.34 kg tins",
+      "qty": 5670.0,
+      "unit": "KGS",
+      "unit_price": 7.8,
+      "amount": 44226.0,
+      "hs_code": "08013220"
+     },
+     {
+      "description": "Cashew kernels broken, butts",
+      "qty": 2268.0,
+      "unit": "KGS",
+      "unit_price": 6.1,
+      "amount": 13834.8,
+      "hs_code": "08013210"
+     }
+    ],
+    "totals": {
+     "amount": 59102.3,
+     "qty": 7938.0,
+     "packages": 700
+    }
+   }
+  },
+  {
+   "file": "PackingList.xlsx",
+   "format": "xlsx",
+   "expected": {
+    "doc_type": "packing_list",
+    "doc_no": "KSE/26-27/0302",
+    "date": "2026-04-14",
+    "seller": "Kaveri Spice Exports Pvt Ltd",
+    "buyer": "Al Noor Foodstuff Trading LLC",
+    "port_loading": "Tuticorin",
+    "port_discharge": "Jebel Ali",
+    "items": [
+     {
+      "description": "Cashew kernels W320, vacuum packed 11.34 kg tins",
+      "qty": 5670.0,
+      "net_wt_kg": 5670,
+      "gross_wt_kg": 6350,
+      "packages": 520,
+      "hs_code": "08013220",
+      "unit": "KGS"
+     },
+     {
+      "description": "Cashew kernels broken, butts",
+      "qty": 2268.0,
+      "net_wt_kg": 2268,
+      "gross_wt_kg": 2540,
+      "packages": 200,
+      "hs_code": "08013210",
+      "unit": "KGS"
+     }
+    ],
+    "totals": {
+     "qty": 7938.0,
+     "net_wt_kg": 7938,
+     "gross_wt_kg": 8890,
+     "packages": 720
+    }
+   }
+  }
+ ]
+}

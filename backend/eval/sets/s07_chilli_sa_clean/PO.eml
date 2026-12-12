@@ -1,0 +1,37 @@
+From: orders@example.com
+To: exports@example.com
+Date: Mon, 09 Mar 2026 10:15:00 +0530
+Subject: Purchase order RSS-7790
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+Dear Sir/Madam,
+
+Please supply the goods below on CFR Jeddah terms.
+
+PO No: RSS-7790
+Date: 23.03.2026
+Buyer: Red Sea Spice Trading Co
+Example Souk 9, Jeddah, Saudi Arabia
+Supplier: Guntur Red Gold Traders Pvt Ltd
+5 Example Chilli Yard, Guntur, Andhra Pradesh, India
+Currency: USD
+Terms: CFR Jeddah
+Port of Discharge: Jeddah
+Payment Terms: LC at 60 days
+
+1. Dried red chilli whole, S4 teja - 18,000 KGS at USD 1.85 per KGS (USD 33,3=
+00.00)
+2. Dried ginger split, bleached - 12,000 KGS at USD 2.05 per KGS (USD 24,600.=
+00)
+Freight: USD 1,450.00
+
+Total quantity: 30,000 KGS
+Total order value: USD 59,350.00
+
+Please confirm.
+
+Regards,
+Sample Procurement Team
+procurement@example.com

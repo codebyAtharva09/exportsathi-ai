@@ -1,0 +1,145 @@
+{
+ "id": "s11_masala_sa_errors",
+ "note": "",
+ "errors": [
+  {
+   "id": "pod_si",
+   "doc": "shipping_instructions",
+   "fields": [
+    "port_discharge",
+    "destination_country"
+   ],
+   "truth": "Dammam",
+   "what": "shipping instructions name Jeddah, the order and invoice say Dammam"
+  }
+ ],
+ "documents": [
+  {
+   "file": "PO.eml",
+   "format": "eml",
+   "expected": {
+    "doc_type": "purchase_order",
+    "doc_no": "RSH-3305",
+    "date": "2026-03-27",
+    "currency": "USD",
+    "incoterm": "FOB",
+    "buyer": "Riyadh Spice House Co",
+    "seller": "Malabar Masala Company Pvt Ltd",
+    "port_discharge": "Dammam",
+    "payment_terms": "TT 50% advance",
+    "items": [
+     {
+      "description": "Cumin seed, Singapore quality",
+      "qty": 10000.0,
+      "unit": "KGS",
+      "unit_price": 2.7,
+      "amount": 27000.0
+     },
+     {
+      "description": "Cinnamon crushed, standard grade",
+      "qty": 4000.0,
+      "unit": "KGS",
+      "unit_price": 3.1,
+      "amount": 12400.0
+     }
+    ],
+    "totals": {
+     "amount": 39400.0,
+     "qty": 14000.0
+    }
+   }
+  },
+  {
+   "file": "Invoice.pdf",
+   "format": "pdf_grid",
+   "expected": {
+    "doc_type": "commercial_invoice",
+    "doc_no": "MMC/0327/26",
+    "date": "2026-03-27",
+    "currency": "USD",
+    "incoterm": "FOB",
+    "seller": "Malabar Masala Company Pvt Ltd",
+    "seller_iec": "0000000001",
+    "seller_gstin": "99AAAAA0000A1Z5",
+    "buyer": "Riyadh Spice House Co",
+    "port_loading": "Cochin",
+    "port_discharge": "Dammam",
+    "destination_country": "Saudi Arabia",
+    "payment_terms": "TT 50% advance",
+    "items": [
+     {
+      "description": "Cumin seed, Singapore quality",
+      "qty": 10000.0,
+      "unit": "KGS",
+      "unit_price": 2.7,
+      "amount": 27000.0,
+      "hs_code": "09093129"
+     },
+     {
+      "description": "Cinnamon crushed, standard grade",
+      "qty": 4000.0,
+      "unit": "KGS",
+      "unit_price": 3.1,
+      "amount": 12400.0,
+      "hs_code": "09062000"
+     }
+    ],
+    "totals": {
+     "amount": 39400.0,
+     "qty": 14000.0
+    }
+   }
+  },
+  {
+   "file": "PackingList.pdf",
+   "format": "pdf_plain",
+   "expected": {
+    "doc_type": "packing_list",
+    "doc_no": "MMC/0327/26",
+    "date": "2026-03-27",
+    "seller": "Malabar Masala Company Pvt Ltd",
+    "buyer": "Riyadh Spice House Co",
+    "port_loading": "Cochin",
+    "port_discharge": "Dammam",
+    "items": [
+     {
+      "description": "Cumin seed, Singapore quality",
+      "qty": 10000.0,
+      "net_wt_kg": 10000,
+      "gross_wt_kg": 10400,
+      "packages": 200
+     },
+     {
+      "description": "Cinnamon crushed, standard grade",
+      "qty": 4000.0,
+      "net_wt_kg": 4000,
+      "gross_wt_kg": 4160,
+      "packages": 80
+     }
+    ],
+    "totals": {
+     "qty": 14000.0,
+     "net_wt_kg": 14000,
+     "gross_wt_kg": 14560,
+     "packages": 280
+    }
+   }
+  },
+  {
+   "file": "ShippingInstructions.eml",
+   "format": "eml",
+   "expected": {
+    "doc_type": "shipping_instructions",
+    "doc_no": "BKG-8841",
+    "date": "2026-03-27",
+    "seller": "Malabar Masala Company Pvt Ltd",
+    "buyer": "Riyadh Spice House Co",
+    "port_loading": "Cochin",
+    "port_discharge": "Jeddah",
+    "incoterm": "FOB",
+    "items": [],
+    "totals": {}
+   }
+  }
+ ]
+}

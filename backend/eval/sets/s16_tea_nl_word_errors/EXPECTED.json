@@ -1,0 +1,140 @@
+{
+ "id": "s16_tea_nl_word_errors",
+ "note": "",
+ "errors": [
+  {
+   "id": "incoterm_invoice",
+   "doc": "commercial_invoice",
+   "fields": [
+    "incoterm",
+    "totals.amount"
+   ],
+   "truth": "FOB",
+   "what": "invoice says CIF with a freight line, the order says FOB without one"
+  },
+  {
+   "id": "gross_below_net_pl",
+   "doc": "packing_list",
+   "fields": [
+    "gross_wt_kg",
+    "net_wt_kg",
+    "totals.gross_wt_kg"
+   ],
+   "truth": 6300,
+   "what": "gross weight 5,900 kg is below net weight 6,000 kg for the black tea"
+  }
+ ],
+ "documents": [
+  {
+   "file": "PO.docx",
+   "format": "docx",
+   "expected": {
+    "doc_type": "purchase_order",
+    "doc_no": "VDB/26/0507",
+    "date": "2026-04-16",
+    "currency": "EUR",
+    "incoterm": "FOB",
+    "buyer": "Van der Berg Agro BV",
+    "seller": "Sundar Tea Estates Private Limited",
+    "port_discharge": "Rotterdam",
+    "payment_terms": "Net 30",
+    "items": [
+     {
+      "description": "Green tea sencha style, loose leaf",
+      "qty": 4000.0,
+      "unit": "KGS",
+      "unit_price": 6.4,
+      "amount": 25600.0
+     },
+     {
+      "description": "Black tea, orthodox leaf, FOP",
+      "qty": 6000.0,
+      "unit": "KGS",
+      "unit_price": 5.2,
+      "amount": 31200.0
+     }
+    ],
+    "totals": {
+     "amount": 56800.0,
+     "qty": 10000.0
+    }
+   }
+  },
+  {
+   "file": "Invoice.docx",
+   "format": "docx",
+   "expected": {
+    "doc_type": "commercial_invoice",
+    "doc_no": "STE/EXP/0416",
+    "date": "2026-04-16",
+    "currency": "EUR",
+    "incoterm": "CIF",
+    "seller": "Sundar Tea Estates Private Limited",
+    "seller_iec": "0000000001",
+    "seller_gstin": "99AAAAA0000A1Z5",
+    "buyer": "Van der Berg Agro BV",
+    "port_loading": "Chennai",
+    "port_discharge": "Rotterdam",
+    "destination_country": "Netherlands",
+    "payment_terms": "Net 30",
+    "items": [
+     {
+      "description": "Green tea sencha style, loose leaf",
+      "qty": 4000.0,
+      "unit": "KGS",
+      "unit_price": 6.4,
+      "amount": 25600.0,
+      "hs_code": "09022020"
+     },
+     {
+      "description": "Black tea, orthodox leaf, FOP",
+      "qty": 6000.0,
+      "unit": "KGS",
+      "unit_price": 5.2,
+      "amount": 31200.0,
+      "hs_code": "09024020"
+     }
+    ],
+    "totals": {
+     "amount": 57440.0,
+     "qty": 10000.0
+    }
+   }
+  },
+  {
+   "file": "PackingList.docx",
+   "format": "docx",
+   "expected": {
+    "doc_type": "packing_list",
+    "doc_no": "STE/EXP/0416",
+    "date": "2026-04-16",
+    "seller": "Sundar Tea Estates Private Limited",
+    "buyer": "Van der Berg Agro BV",
+    "port_loading": "Chennai",
+    "port_discharge": "Rotterdam",
+    "items": [
+     {
+      "description": "Green tea sencha style, loose leaf",
+      "qty": 4000.0,
+      "net_wt_kg": 4000,
+      "gross_wt_kg": 4240,
+      "packages": 160
+     },
+     {
+      "description": "Black tea, orthodox leaf, FOP",
+      "qty": 6000.0,
+      "net_wt_kg": 6000,
+      "gross_wt_kg": 5900,
+      "packages": 240
+     }
+    ],
+    "totals": {
+     "qty": 10000.0,
+     "net_wt_kg": 10000,
+     "gross_wt_kg": 10140,
+     "packages": 400
+    }
+   }
+  }
+ ]
+}

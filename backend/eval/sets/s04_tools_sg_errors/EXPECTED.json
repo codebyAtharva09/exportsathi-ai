@@ -1,0 +1,170 @@
+{
+ "id": "s04_tools_sg_errors",
+ "note": "",
+ "errors": [
+  {
+   "id": "hs_short_invoice",
+   "doc": "commercial_invoice",
+   "fields": [
+    "hs_code"
+   ],
+   "truth": "82013000",
+   "what": "invoice HS code for the hoe has 6 digits"
+  },
+  {
+   "id": "gross_below_net_pl",
+   "doc": "packing_list",
+   "fields": [
+    "gross_wt_kg",
+    "net_wt_kg",
+    "totals.gross_wt_kg"
+   ],
+   "truth": 500,
+   "what": "gross weight 420 kg below net 450 kg for the hand shovel"
+  },
+  {
+   "id": "incoterm_invoice",
+   "doc": "commercial_invoice",
+   "fields": [
+    "incoterm"
+   ],
+   "truth": "FOB",
+   "what": "invoice says FCA, order and packing details say FOB"
+  }
+ ],
+ "documents": [
+  {
+   "file": "PO.pdf",
+   "format": "pdf_grid",
+   "expected": {
+    "doc_type": "purchase_order",
+    "doc_no": "LCT/4492",
+    "date": "2026-03-18",
+    "currency": "USD",
+    "incoterm": "FOB",
+    "buyer": "Lion City Tools Pte Ltd",
+    "seller": "Aravali Hand Tools Limited",
+    "port_discharge": "Singapore",
+    "payment_terms": "Advance payment",
+    "items": [
+     {
+      "description": "Garden spade, round point, steel handle",
+      "qty": 1200,
+      "unit": "PCS",
+      "unit_price": 3.85,
+      "amount": 4620.0
+     },
+     {
+      "description": "Garden hoe, forged, 4 inch",
+      "qty": 800,
+      "unit": "PCS",
+      "unit_price": 2.95,
+      "amount": 2360.0
+     },
+     {
+      "description": "Hand shovel, square mouth",
+      "qty": 500,
+      "unit": "PCS",
+      "unit_price": 4.1,
+      "amount": 2050.0
+     }
+    ],
+    "totals": {
+     "amount": 9030.0,
+     "qty": 2500.0
+    }
+   }
+  },
+  {
+   "file": "Invoice.xlsx",
+   "format": "xlsx",
+   "expected": {
+    "doc_type": "commercial_invoice",
+    "doc_no": "AHT/2627/0087",
+    "date": "2026-03-18",
+    "currency": "USD",
+    "incoterm": "FCA",
+    "seller": "Aravali Hand Tools Limited",
+    "seller_iec": "0000000001",
+    "seller_gstin": "99AAAAA0000A1Z5",
+    "buyer": "Lion City Tools Pte Ltd",
+    "port_loading": "Nhava Sheva",
+    "port_discharge": "Singapore",
+    "destination_country": "Singapore",
+    "payment_terms": "Advance payment",
+    "items": [
+     {
+      "description": "Garden spade, round point, steel handle",
+      "qty": 1200,
+      "unit": "PCS",
+      "unit_price": 3.85,
+      "amount": 4620.0,
+      "hs_code": "82011000"
+     },
+     {
+      "description": "Garden hoe, forged, 4 inch",
+      "qty": 800,
+      "unit": "PCS",
+      "unit_price": 2.95,
+      "amount": 2360.0,
+      "hs_code": "820130"
+     },
+     {
+      "description": "Hand shovel, square mouth",
+      "qty": 500,
+      "unit": "PCS",
+      "unit_price": 4.1,
+      "amount": 2050.0,
+      "hs_code": "82011000"
+     }
+    ],
+    "totals": {
+     "amount": 9030.0,
+     "qty": 2500.0
+    }
+   }
+  },
+  {
+   "file": "PackingList.pdf",
+   "format": "pdf_grid",
+   "expected": {
+    "doc_type": "packing_list",
+    "doc_no": "AHT/2627/0087",
+    "date": "2026-03-18",
+    "seller": "Aravali Hand Tools Limited",
+    "buyer": "Lion City Tools Pte Ltd",
+    "port_loading": "Nhava Sheva",
+    "port_discharge": "Singapore",
+    "items": [
+     {
+      "description": "Garden spade, round point, steel handle",
+      "qty": 1200,
+      "net_wt_kg": 1140,
+      "gross_wt_kg": 1260,
+      "packages": 60
+     },
+     {
+      "description": "Garden hoe, forged, 4 inch",
+      "qty": 800,
+      "net_wt_kg": 640,
+      "gross_wt_kg": 720,
+      "packages": 40
+     },
+     {
+      "description": "Hand shovel, square mouth",
+      "qty": 500,
+      "net_wt_kg": 450,
+      "gross_wt_kg": 420,
+      "packages": 25
+     }
+    ],
+    "totals": {
+     "qty": 2500.0,
+     "net_wt_kg": 2230,
+     "gross_wt_kg": 2400,
+     "packages": 125
+    }
+   }
+  }
+ ]
+}

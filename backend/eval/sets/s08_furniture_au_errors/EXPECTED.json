@@ -1,0 +1,138 @@
+{
+ "id": "s08_furniture_au_errors",
+ "note": "",
+ "errors": [
+  {
+   "id": "qty_pl_line1",
+   "doc": "packing_list",
+   "fields": [
+    "qty",
+    "totals.qty"
+   ],
+   "truth": 120,
+   "what": "packing list shows 110 tables, order and invoice show 120"
+  },
+  {
+   "id": "dest_invoice",
+   "doc": "commercial_invoice",
+   "fields": [
+    "destination_country"
+   ],
+   "truth": "Australia",
+   "what": "invoice names New Zealand as final destination, the port of discharge is Sydney"
+  }
+ ],
+ "documents": [
+  {
+   "file": "PO.pdf",
+   "format": "pdf_grid",
+   "expected": {
+    "doc_type": "purchase_order",
+    "doc_no": "KHF-1180",
+    "date": "2026-03-24",
+    "currency": "AUD",
+    "incoterm": "FOB",
+    "buyer": "Koala Home Furnishings Pty Ltd",
+    "seller": "Royal Sheesham Furniture Exports",
+    "port_discharge": "Sydney",
+    "payment_terms": "30 days from BL date",
+    "items": [
+     {
+      "description": "Sheesham wood dining table, 6 seater",
+      "qty": 120,
+      "unit": "PCS",
+      "unit_price": 185.0,
+      "amount": 22200.0
+     },
+     {
+      "description": "Sheesham wood bed, queen size",
+      "qty": 80,
+      "unit": "PCS",
+      "unit_price": 210.0,
+      "amount": 16800.0
+     }
+    ],
+    "totals": {
+     "amount": 39000.0,
+     "qty": 200.0
+    }
+   }
+  },
+  {
+   "file": "Invoice.docx",
+   "format": "docx",
+   "expected": {
+    "doc_type": "commercial_invoice",
+    "doc_no": "RSF/0324/26",
+    "date": "2026-03-24",
+    "currency": "AUD",
+    "incoterm": "FOB",
+    "seller": "Royal Sheesham Furniture Exports",
+    "seller_iec": "0000000001",
+    "seller_gstin": "99AAAAA0000A1Z5",
+    "buyer": "Koala Home Furnishings Pty Ltd",
+    "port_loading": "Mundra",
+    "port_discharge": "Sydney",
+    "destination_country": "New Zealand",
+    "payment_terms": "30 days from BL date",
+    "items": [
+     {
+      "description": "Sheesham wood dining table, 6 seater",
+      "qty": 120,
+      "unit": "PCS",
+      "unit_price": 185.0,
+      "amount": 22200.0,
+      "hs_code": "94036000"
+     },
+     {
+      "description": "Sheesham wood bed, queen size",
+      "qty": 80,
+      "unit": "PCS",
+      "unit_price": 210.0,
+      "amount": 16800.0,
+      "hs_code": "94036000"
+     }
+    ],
+    "totals": {
+     "amount": 39000.0,
+     "qty": 200.0
+    }
+   }
+  },
+  {
+   "file": "PackingList.docx",
+   "format": "docx",
+   "expected": {
+    "doc_type": "packing_list",
+    "doc_no": "RSF/0324/26",
+    "date": "2026-03-24",
+    "seller": "Royal Sheesham Furniture Exports",
+    "buyer": "Koala Home Furnishings Pty Ltd",
+    "port_loading": "Mundra",
+    "port_discharge": "Sydney",
+    "items": [
+     {
+      "description": "Sheesham wood dining table, 6 seater",
+      "qty": 110,
+      "net_wt_kg": 7200,
+      "gross_wt_kg": 8400,
+      "packages": 120
+     },
+     {
+      "description": "Sheesham wood bed, queen size",
+      "qty": 80,
+      "net_wt_kg": 4800,
+      "gross_wt_kg": 5600,
+      "packages": 80
+     }
+    ],
+    "totals": {
+     "qty": 190.0,
+     "net_wt_kg": 12000,
+     "gross_wt_kg": 14000,
+     "packages": 200
+    }
+   }
+  }
+ ]
+}

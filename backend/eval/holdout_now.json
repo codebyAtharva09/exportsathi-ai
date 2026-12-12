@@ -1,0 +1,1667 @@
+{
+ "date": "2026-12-12",
+ "sets": [
+  {
+   "id": "s15_cashew_ae_errors",
+   "clean": false,
+   "docs": [
+    {
+     "file": "PO.docx",
+     "format": "docx",
+     "fields": [
+      [
+       "doc_type",
+       "purchase_order",
+       "purchase_order",
+       true
+      ],
+      [
+       "doc_no",
+       "ANF/PO/26/402",
+       "ANF/PO/26/402",
+       true
+      ],
+      [
+       "date",
+       "2026-04-14",
+       "2026-04-14",
+       true
+      ],
+      [
+       "buyer",
+       "Al Noor Foodstuff Trading LLC",
+       "Al Noor Foodstuff Trading LLC",
+       true
+      ],
+      [
+       "seller",
+       "Kaveri Spice Exports Pvt Ltd",
+       null,
+       false
+      ],
+      [
+       "currency",
+       "USD",
+       "USD",
+       true
+      ],
+      [
+       "incoterm",
+       "CIF",
+       "CIF",
+       true
+      ],
+      [
+       "port_discharge",
+       "Jebel Ali",
+       "Jebel Ali",
+       true
+      ],
+      [
+       "payment_terms",
+       "60 days from BL date",
+       "60 days from BL date",
+       true
+      ],
+      [
+       "item_count",
+       2,
+       2,
+       true
+      ],
+      [
+       "item.description",
+       "Cashew kernels W320, vacuum packed 11.34 kg tins",
+       "Cashew kernels W320, vacuum packed 11.34 kg tins",
+       true
+      ],
+      [
+       "item.qty",
+       5670.0,
+       5670.0,
+       true
+      ],
+      [
+       "item.unit",
+       "KGS",
+       "KGS",
+       true
+      ],
+      [
+       "item.unit_price",
+       7.8,
+       7.8,
+       true
+      ],
+      [
+       "item.amount",
+       44226.0,
+       44226.0,
+       true
+      ],
+      [
+       "item.description",
+       "Cashew kernels broken, butts",
+       "Cashew kernels broken, butts",
+       true
+      ],
+      [
+       "item.qty",
+       2268.0,
+       2268.0,
+       true
+      ],
+      [
+       "item.unit",
+       "KGS",
+       "KGS",
+       true
+      ],
+      [
+       "item.unit_price",
+       5.9,
+       5.9,
+       true
+      ],
+      [
+       "item.amount",
+       13381.2,
+       13381.2,
+       true
+      ],
+      [
+       "totals.amount",
+       58648.7,
+       58648.7,
+       true
+      ],
+      [
+       "totals.qty",
+       7938.0,
+       7938.0,
+       true
+      ]
+     ]
+    },
+    {
+     "file": "Invoice.pdf",
+     "format": "pdf_grid",
+     "fields": [
+      [
+       "doc_type",
+       "commercial_invoice",
+       "commercial_invoice",
+       true
+      ],
+      [
+       "doc_no",
+       "KSE/26-27/0302",
+       "KSE/26-27/0302",
+       true
+      ],
+      [
+       "date",
+       "2026-04-14",
+       "2026-04-14",
+       true
+      ],
+      [
+       "buyer",
+       "Al Noor Foodstuff Trading LLC",
+       "Al Noor Foodstuff Trading LLC",
+       true
+      ],
+      [
+       "seller",
+       "Kaveri Spice Exports Pvt Ltd",
+       "Kaveri Spice Exports Pvt Ltd",
+       true
+      ],
+      [
+       "seller_iec",
+       "0000000001",
+       "0000000001",
+       true
+      ],
+      [
+       "seller_gstin",
+       "99AAAAA0000A1Z5",
+       "99AAAAA0000A1Z5",
+       true
+      ],
+      [
+       "currency",
+       "USD",
+       "USD",
+       true
+      ],
+      [
+       "incoterm",
+       "CIF",
+       "CIF",
+       true
+      ],
+      [
+       "destination_country",
+       "UAE",
+       "UAE",
+       true
+      ],
+      [
+       "port_loading",
+       "Tuticorin",
+       "Tuticorin",
+       true
+      ],
+      [
+       "port_discharge",
+       "Jebel Ali",
+       "Jebel Ali",
+       true
+      ],
+      [
+       "payment_terms",
+       "60 days from BL date",
+       "60 days from BL date",
+       true
+      ],
+      [
+       "item_count",
+       2,
+       2,
+       true
+      ],
+      [
+       "item.description",
+       "Cashew kernels W320, vacuum packed 11.34 kg tins",
+       "Cashew kernels W320, vacuum packed 11.34 kg tins",
+       true
+      ],
+      [
+       "item.qty",
+       5670.0,
+       5670.0,
+       true
+      ],
+      [
+       "item.unit",
+       "KGS",
+       "KGS",
+       true
+      ],
+      [
+       "item.unit_price",
+       7.8,
+       7.8,
+       true
+      ],
+      [
+       "item.amount",
+       44226.0,
+       44226.0,
+       true
+      ],
+      [
+       "item.hs_code",
+       "08013220",
+       "08013220",
+       true
+      ],
+      [
+       "item.description",
+       "Cashew kernels broken, butts",
+       "Cashew kernels broken, butts",
+       true
+      ],
+      [
+       "item.qty",
+       2268.0,
+       2268.0,
+       true
+      ],
+      [
+       "item.unit",
+       "KGS",
+       "KGS",
+       true
+      ],
+      [
+       "item.unit_price",
+       6.1,
+       6.1,
+       true
+      ],
+      [
+       "item.amount",
+       13834.8,
+       13834.8,
+       true
+      ],
+      [
+       "item.hs_code",
+       "08013210",
+       "08013210",
+       true
+      ],
+      [
+       "totals.amount",
+       59102.3,
+       59102.3,
+       true
+      ],
+      [
+       "totals.qty",
+       7938.0,
+       7938.0,
+       true
+      ],
+      [
+       "totals.packages",
+       700,
+       700.0,
+       true
+      ]
+     ]
+    },
+    {
+     "file": "PackingList.xlsx",
+     "format": "xlsx",
+     "fields": [
+      [
+       "doc_type",
+       "packing_list",
+       "packing_list",
+       true
+      ],
+      [
+       "doc_no",
+       "KSE/26-27/0302",
+       "KSE/26-27/0302",
+       true
+      ],
+      [
+       "date",
+       "2026-04-14",
+       "2026-04-14",
+       true
+      ],
+      [
+       "buyer",
+       "Al Noor Foodstuff Trading LLC",
+       "Al Noor Foodstuff Trading LLC",
+       true
+      ],
+      [
+       "seller",
+       "Kaveri Spice Exports Pvt Ltd",
+       "Kaveri Spice Exports Pvt Ltd",
+       true
+      ],
+      [
+       "port_loading",
+       "Tuticorin",
+       "Tuticorin",
+       true
+      ],
+      [
+       "port_discharge",
+       "Jebel Ali",
+       "Jebel Ali",
+       true
+      ],
+      [
+       "item_count",
+       2,
+       2,
+       true
+      ],
+      [
+       "item.description",
+       "Cashew kernels W320, vacuum packed 11.34 kg tins",
+       "Cashew kernels W320, vacuum packed 11.34 kg tins",
+       true
+      ],
+      [
+       "item.qty",
+       5670.0,
+       5670.0,
+       true
+      ],
+      [
+       "item.net_wt_kg",
+       5670,
+       5670.0,
+       true
+      ],
+      [
+       "item.gross_wt_kg",
+       6350,
+       6350.0,
+       true
+      ],
+      [
+       "item.packages",
+       520,
+       520.0,
+       true
+      ],
+      [
+       "item.hs_code",
+       "08013220",
+       "08013220",
+       true
+      ],
+      [
+       "item.unit",
+       "KGS",
+       "KGS",
+       true
+      ],
+      [
+       "item.description",
+       "Cashew kernels broken, butts",
+       "Cashew kernels broken, butts",
+       true
+      ],
+      [
+       "item.qty",
+       2268.0,
+       2268.0,
+       true
+      ],
+      [
+       "item.net_wt_kg",
+       2268,
+       2268.0,
+       true
+      ],
+      [
+       "item.gross_wt_kg",
+       2540,
+       2540.0,
+       true
+      ],
+      [
+       "item.packages",
+       200,
+       200.0,
+       true
+      ],
+      [
+       "item.hs_code",
+       "08013210",
+       "08013210",
+       true
+      ],
+      [
+       "item.unit",
+       "KGS",
+       "KGS",
+       true
+      ],
+      [
+       "totals.qty",
+       7938.0,
+       7938.0,
+       true
+      ],
+      [
+       "totals.net_wt_kg",
+       7938,
+       7938.0,
+       true
+      ],
+      [
+       "totals.gross_wt_kg",
+       8890,
+       8890.0,
+       true
+      ],
+      [
+       "totals.packages",
+       720,
+       720.0,
+       true
+      ]
+     ]
+    }
+   ],
+   "errors": [
+    {
+     "id": "price_invoice_line2",
+     "format": "pdf_grid",
+     "what": "invoice price of the broken kernels is 6.10, the order says 5.90",
+     "caught": true,
+     "by": "item_unit_price_mismatch",
+     "fix_ok": true
+    },
+    {
+     "id": "packages_pl_line1",
+     "format": "xlsx",
+     "what": "packing list shows 520 tins for line 1; the invoice states 700 packages in total",
+     "caught": true,
+     "by": "total_packages_mismatch",
+     "fix_ok": false
+    }
+   ],
+   "false_alarms": [
+    {
+     "code": "missing_field",
+     "field": "seller",
+     "message": "Purchase Order is missing Seller / exporter.",
+     "formats": [
+      "docx"
+     ]
+    }
+   ],
+   "findings": 5
+  },
+  {
+   "id": "s16_tea_nl_word_errors",
+   "clean": false,
+   "docs": [
+    {
+     "file": "PO.docx",
+     "format": "docx",
+     "fields": [
+      [
+       "doc_type",
+       "purchase_order",
+       "purchase_order",
+       true
+      ],
+      [
+       "doc_no",
+       "VDB/26/0507",
+       "VDB/26/0507",
+       true
+      ],
+      [
+       "date",
+       "2026-04-16",
+       "2026-04-16",
+       true
+      ],
+      [
+       "buyer",
+       "Van der Berg Agro BV",
+       "Van der Berg Agro BV",
+       true
+      ],
+      [
+       "seller",
+       "Sundar Tea Estates Private Limited",
+       "Sundar Tea Estates Private Limited",
+       true
+      ],
+      [
+       "currency",
+       "EUR",
+       "EUR",
+       true
+      ],
+      [
+       "incoterm",
+       "FOB",
+       "FOB",
+       true
+      ],
+      [
+       "port_discharge",
+       "Rotterdam",
+       "Rotterdam",
+       true
+      ],
+      [
+       "payment_terms",
+       "Net 30",
+       "Net 30",
+       true
+      ],
+      [
+       "item_count",
+       2,
+       2,
+       true
+      ],
+      [
+       "item.description",
+       "Green tea sencha style, loose leaf",
+       "Green tea sencha style, loose leaf",
+       true
+      ],
+      [
+       "item.qty",
+       4000.0,
+       4000.0,
+       true
+      ],
+      [
+       "item.unit",
+       "KGS",
+       "KGS",
+       true
+      ],
+      [
+       "item.unit_price",
+       6.4,
+       6.4,
+       true
+      ],
+      [
+       "item.amount",
+       25600.0,
+       25600.0,
+       true
+      ],
+      [
+       "item.description",
+       "Black tea, orthodox leaf, FOP",
+       "Black tea, orthodox leaf, FOP",
+       true
+      ],
+      [
+       "item.qty",
+       6000.0,
+       6000.0,
+       true
+      ],
+      [
+       "item.unit",
+       "KGS",
+       "KGS",
+       true
+      ],
+      [
+       "item.unit_price",
+       5.2,
+       5.2,
+       true
+      ],
+      [
+       "item.amount",
+       31200.0,
+       31200.0,
+       true
+      ],
+      [
+       "totals.amount",
+       56800.0,
+       56800.0,
+       true
+      ],
+      [
+       "totals.qty",
+       10000.0,
+       10000.0,
+       true
+      ]
+     ]
+    },
+    {
+     "file": "Invoice.docx",
+     "format": "docx",
+     "fields": [
+      [
+       "doc_type",
+       "commercial_invoice",
+       "commercial_invoice",
+       true
+      ],
+      [
+       "doc_no",
+       "STE/EXP/0416",
+       "STE/EXP/0416",
+       true
+      ],
+      [
+       "date",
+       "2026-04-16",
+       "2026-04-16",
+       true
+      ],
+      [
+       "buyer",
+       "Van der Berg Agro BV",
+       "Van der Berg Agro BV",
+       true
+      ],
+      [
+       "seller",
+       "Sundar Tea Estates Private Limited",
+       "Sundar Tea Estates Private Limited",
+       true
+      ],
+      [
+       "seller_iec",
+       "0000000001",
+       "0000000001",
+       true
+      ],
+      [
+       "seller_gstin",
+       "99AAAAA0000A1Z5",
+       "99AAAAA0000A1Z5",
+       true
+      ],
+      [
+       "currency",
+       "EUR",
+       "EUR",
+       true
+      ],
+      [
+       "incoterm",
+       "CIF",
+       "CIF",
+       true
+      ],
+      [
+       "destination_country",
+       "Netherlands",
+       "Netherlands",
+       true
+      ],
+      [
+       "port_loading",
+       "Chennai",
+       "Chennai",
+       true
+      ],
+      [
+       "port_discharge",
+       "Rotterdam",
+       "Rotterdam",
+       true
+      ],
+      [
+       "payment_terms",
+       "Net 30",
+       "Net 30",
+       true
+      ],
+      [
+       "item_count",
+       2,
+       2,
+       true
+      ],
+      [
+       "item.description",
+       "Green tea sencha style, loose leaf",
+       "Green tea sencha style, loose leaf",
+       true
+      ],
+      [
+       "item.qty",
+       4000.0,
+       4000.0,
+       true
+      ],
+      [
+       "item.unit",
+       "KGS",
+       "KGS",
+       true
+      ],
+      [
+       "item.unit_price",
+       6.4,
+       6.4,
+       true
+      ],
+      [
+       "item.amount",
+       25600.0,
+       25600.0,
+       true
+      ],
+      [
+       "item.hs_code",
+       "09022020",
+       "09022020",
+       true
+      ],
+      [
+       "item.description",
+       "Black tea, orthodox leaf, FOP",
+       "Black tea, orthodox leaf, FOP",
+       true
+      ],
+      [
+       "item.qty",
+       6000.0,
+       6000.0,
+       true
+      ],
+      [
+       "item.unit",
+       "KGS",
+       "KGS",
+       true
+      ],
+      [
+       "item.unit_price",
+       5.2,
+       5.2,
+       true
+      ],
+      [
+       "item.amount",
+       31200.0,
+       31200.0,
+       true
+      ],
+      [
+       "item.hs_code",
+       "09024020",
+       "09024020",
+       true
+      ],
+      [
+       "totals.amount",
+       57440.0,
+       57440.0,
+       true
+      ],
+      [
+       "totals.qty",
+       10000.0,
+       10000.0,
+       true
+      ]
+     ]
+    },
+    {
+     "file": "PackingList.docx",
+     "format": "docx",
+     "fields": [
+      [
+       "doc_type",
+       "packing_list",
+       "packing_list",
+       true
+      ],
+      [
+       "doc_no",
+       "STE/EXP/0416",
+       "STE/EXP/0416",
+       true
+      ],
+      [
+       "date",
+       "2026-04-16",
+       "2026-04-16",
+       true
+      ],
+      [
+       "buyer",
+       "Van der Berg Agro BV",
+       "Van der Berg Agro BV",
+       true
+      ],
+      [
+       "seller",
+       "Sundar Tea Estates Private Limited",
+       "Sundar Tea Estates Private Limited",
+       true
+      ],
+      [
+       "port_loading",
+       "Chennai",
+       "Chennai",
+       true
+      ],
+      [
+       "port_discharge",
+       "Rotterdam",
+       "Rotterdam",
+       true
+      ],
+      [
+       "item_count",
+       2,
+       2,
+       true
+      ],
+      [
+       "item.description",
+       "Green tea sencha style, loose leaf",
+       "Green tea sencha style, loose leaf",
+       true
+      ],
+      [
+       "item.qty",
+       4000.0,
+       4000.0,
+       true
+      ],
+      [
+       "item.net_wt_kg",
+       4000,
+       4000.0,
+       true
+      ],
+      [
+       "item.gross_wt_kg",
+       4240,
+       4240.0,
+       true
+      ],
+      [
+       "item.packages",
+       160,
+       160.0,
+       true
+      ],
+      [
+       "item.description",
+       "Black tea, orthodox leaf, FOP",
+       "Black tea, orthodox leaf, FOP",
+       true
+      ],
+      [
+       "item.qty",
+       6000.0,
+       6000.0,
+       true
+      ],
+      [
+       "item.net_wt_kg",
+       6000,
+       6000.0,
+       true
+      ],
+      [
+       "item.gross_wt_kg",
+       5900,
+       5900.0,
+       true
+      ],
+      [
+       "item.packages",
+       240,
+       240.0,
+       true
+      ],
+      [
+       "totals.qty",
+       10000.0,
+       10000.0,
+       true
+      ],
+      [
+       "totals.net_wt_kg",
+       10000,
+       10000.0,
+       true
+      ],
+      [
+       "totals.gross_wt_kg",
+       10140,
+       10140.0,
+       true
+      ],
+      [
+       "totals.packages",
+       400,
+       400.0,
+       true
+      ]
+     ]
+    }
+   ],
+   "errors": [
+    {
+     "id": "incoterm_invoice",
+     "format": "docx",
+     "what": "invoice says CIF with a freight line, the order says FOB without one",
+     "caught": true,
+     "by": "incoterm_mismatch",
+     "fix_ok": true
+    },
+    {
+     "id": "gross_below_net_pl",
+     "format": "docx",
+     "what": "gross weight 5,900 kg is below net weight 6,000 kg for the black tea",
+     "caught": true,
+     "by": "weight_logic",
+     "fix_ok": null
+    }
+   ],
+   "false_alarms": [],
+   "findings": 3
+  },
+  {
+   "id": "s17_scan_noisy_clean",
+   "clean": true,
+   "docs": [
+    {
+     "file": "PO.pdf",
+     "format": "pdf_plain",
+     "fields": [
+      [
+       "doc_type",
+       "purchase_order",
+       "purchase_order",
+       true
+      ],
+      [
+       "doc_no",
+       "LCT/5120",
+       "LCT/5120",
+       true
+      ],
+      [
+       "date",
+       "2026-04-20",
+       "2026-04-20",
+       true
+      ],
+      [
+       "buyer",
+       "Lion City Tools Pte Ltd",
+       "Lion City Tools Pte Ltd",
+       true
+      ],
+      [
+       "seller",
+       "Aravali Hand Tools Limited",
+       "Aravali Hand Tools Limited",
+       true
+      ],
+      [
+       "currency",
+       "USD",
+       "USD",
+       true
+      ],
+      [
+       "incoterm",
+       "FOB",
+       "FOB",
+       true
+      ],
+      [
+       "port_discharge",
+       "Singapore",
+       "Singapore",
+       true
+      ],
+      [
+       "payment_terms",
+       "Net 45 days",
+       "Net 45 days",
+       true
+      ],
+      [
+       "item_count",
+       2,
+       2,
+       true
+      ],
+      [
+       "item.description",
+       "Garden spade, round point, steel handle",
+       "Garden spade, round point, steel handle",
+       true
+      ],
+      [
+       "item.qty",
+       900,
+       900.0,
+       true
+      ],
+      [
+       "item.unit",
+       "PCS",
+       "PCS",
+       true
+      ],
+      [
+       "item.unit_price",
+       3.85,
+       3.85,
+       true
+      ],
+      [
+       "item.amount",
+       3465.0,
+       3465.0,
+       true
+      ],
+      [
+       "item.description",
+       "Garden hoe, forged, 4 inch",
+       "Garden hoe, forged, 4 inch",
+       true
+      ],
+      [
+       "item.qty",
+       600,
+       600.0,
+       true
+      ],
+      [
+       "item.unit",
+       "PCS",
+       "PCS",
+       true
+      ],
+      [
+       "item.unit_price",
+       2.95,
+       2.95,
+       true
+      ],
+      [
+       "item.amount",
+       1770.0,
+       1770.0,
+       true
+      ],
+      [
+       "totals.amount",
+       5235.0,
+       5235.0,
+       true
+      ],
+      [
+       "totals.qty",
+       1500.0,
+       1500.0,
+       true
+      ]
+     ]
+    },
+    {
+     "file": "Invoice_scan.png",
+     "format": "png",
+     "fields": [
+      [
+       "doc_type",
+       "commercial_invoice",
+       "commercial_invoice",
+       true
+      ],
+      [
+       "doc_no",
+       "AHT/2627/0140",
+       "AHT/2627/0140",
+       true
+      ],
+      [
+       "date",
+       "2026-04-20",
+       "2026-04-20",
+       true
+      ],
+      [
+       "buyer",
+       "Lion City Tools Pte Ltd",
+       "Lion City Tools Pte Ltd",
+       true
+      ],
+      [
+       "seller",
+       "Aravali Hand Tools Limited",
+       "Aravali Hand Tools Limited",
+       true
+      ],
+      [
+       "currency",
+       "USD",
+       "USD",
+       true
+      ],
+      [
+       "incoterm",
+       "FOB",
+       "FOB",
+       true
+      ],
+      [
+       "destination_country",
+       "Singapore",
+       "Singapore",
+       true
+      ],
+      [
+       "port_loading",
+       "Nhava Sheva",
+       "Nhava Sheva",
+       true
+      ],
+      [
+       "port_discharge",
+       "Singapore",
+       "Singapore",
+       true
+      ],
+      [
+       "payment_terms",
+       "Net 45 days",
+       "Net 45 days",
+       true
+      ],
+      [
+       "item_count",
+       2,
+       2,
+       true
+      ],
+      [
+       "item.description",
+       "Garden spade, round point, steel handle",
+       "Garden spade, round point, steel handle",
+       true
+      ],
+      [
+       "item.qty",
+       900,
+       900.0,
+       true
+      ],
+      [
+       "item.unit",
+       "PCS",
+       "PCS",
+       true
+      ],
+      [
+       "item.unit_price",
+       3.85,
+       3.85,
+       true
+      ],
+      [
+       "item.amount",
+       3465.0,
+       3465.0,
+       true
+      ],
+      [
+       "item.hs_code",
+       "82011000",
+       "82011000",
+       true
+      ],
+      [
+       "item.description",
+       "Garden hoe, forged, 4 inch",
+       "Garden hoe, forged, 4 inch",
+       true
+      ],
+      [
+       "item.qty",
+       600,
+       600.0,
+       true
+      ],
+      [
+       "item.unit",
+       "PCS",
+       "PCS",
+       true
+      ],
+      [
+       "item.unit_price",
+       2.95,
+       2.95,
+       true
+      ],
+      [
+       "item.amount",
+       1770.0,
+       1770.0,
+       true
+      ],
+      [
+       "item.hs_code",
+       "82013000",
+       "82013000",
+       true
+      ],
+      [
+       "totals.amount",
+       5235.0,
+       5235.0,
+       true
+      ],
+      [
+       "totals.qty",
+       1500.0,
+       1500.0,
+       true
+      ]
+     ]
+    },
+    {
+     "file": "PackingList_scan.png",
+     "format": "png",
+     "fields": [
+      [
+       "doc_type",
+       "packing_list",
+       "packing_list",
+       true
+      ],
+      [
+       "doc_no",
+       "AHT/2627/0140",
+       "AHT/2627/0140",
+       true
+      ],
+      [
+       "date",
+       "2026-04-20",
+       "2026-04-20",
+       true
+      ],
+      [
+       "buyer",
+       "Lion City Tools Pte Ltd",
+       "Lion City Tools Pte Ltd",
+       true
+      ],
+      [
+       "seller",
+       "Aravali Hand Tools Limited",
+       "Aravali HandToolsLimited",
+       false
+      ],
+      [
+       "port_loading",
+       "Nhava Sheva",
+       "Nhava Sheva",
+       true
+      ],
+      [
+       "port_discharge",
+       "Singapore",
+       "Singapore",
+       true
+      ],
+      [
+       "item_count",
+       2,
+       2,
+       true
+      ],
+      [
+       "item.description",
+       "Garden spade, round point, steel handle",
+       "Garden spade, round point, steel handle",
+       true
+      ],
+      [
+       "item.qty",
+       900,
+       900.0,
+       true
+      ],
+      [
+       "item.net_wt_kg",
+       855,
+       855.0,
+       true
+      ],
+      [
+       "item.gross_wt_kg",
+       945,
+       945.0,
+       true
+      ],
+      [
+       "item.packages",
+       45,
+       45.0,
+       true
+      ],
+      [
+       "item.description",
+       "Garden hoe, forged, 4 inch",
+       "Garden hoe, forged, 4 inch",
+       true
+      ],
+      [
+       "item.qty",
+       600,
+       600.0,
+       true
+      ],
+      [
+       "item.net_wt_kg",
+       480,
+       480.0,
+       true
+      ],
+      [
+       "item.gross_wt_kg",
+       540,
+       540.0,
+       true
+      ],
+      [
+       "item.packages",
+       30,
+       30.0,
+       true
+      ],
+      [
+       "totals.qty",
+       1500.0,
+       1500.0,
+       true
+      ],
+      [
+       "totals.net_wt_kg",
+       1335,
+       1335.0,
+       true
+      ],
+      [
+       "totals.gross_wt_kg",
+       1485,
+       1485.0,
+       true
+      ],
+      [
+       "totals.packages",
+       75,
+       75.0,
+       true
+      ]
+     ]
+    }
+   ],
+   "errors": [],
+   "false_alarms": [],
+   "findings": 0
+  }
+ ],
+ "fields": {
+  "correct": 217,
+  "total": 219,
+  "accuracy_pct": 99.1
+ },
+ "by_format": {
+  "docx": {
+   "correct": 93,
+   "total": 94,
+   "accuracy_pct": 98.9,
+   "errors_planted": 2,
+   "errors_caught": 2,
+   "false_alarms": 1
+  },
+  "pdf_grid": {
+   "correct": 29,
+   "total": 29,
+   "accuracy_pct": 100.0,
+   "errors_planted": 1,
+   "errors_caught": 1,
+   "false_alarms": 0
+  },
+  "pdf_plain": {
+   "correct": 22,
+   "total": 22,
+   "accuracy_pct": 100.0,
+   "errors_planted": 0,
+   "errors_caught": 0,
+   "false_alarms": 0
+  },
+  "png": {
+   "correct": 47,
+   "total": 48,
+   "accuracy_pct": 97.9,
+   "errors_planted": 0,
+   "errors_caught": 0,
+   "false_alarms": 0
+  },
+  "xlsx": {
+   "correct": 26,
+   "total": 26,
+   "accuracy_pct": 100.0,
+   "errors_planted": 1,
+   "errors_caught": 1,
+   "false_alarms": 0
+  }
+ },
+ "by_field": {
+  "seller": {
+   "correct": 7,
+   "total": 9,
+   "accuracy_pct": 77.8
+  },
+  "doc_type": {
+   "correct": 9,
+   "total": 9,
+   "accuracy_pct": 100.0
+  },
+  "doc_no": {
+   "correct": 9,
+   "total": 9,
+   "accuracy_pct": 100.0
+  },
+  "date": {
+   "correct": 9,
+   "total": 9,
+   "accuracy_pct": 100.0
+  },
+  "buyer": {
+   "correct": 9,
+   "total": 9,
+   "accuracy_pct": 100.0
+  },
+  "currency": {
+   "correct": 6,
+   "total": 6,
+   "accuracy_pct": 100.0
+  },
+  "incoterm": {
+   "correct": 6,
+   "total": 6,
+   "accuracy_pct": 100.0
+  },
+  "port_discharge": {
+   "correct": 9,
+   "total": 9,
+   "accuracy_pct": 100.0
+  },
+  "payment_terms": {
+   "correct": 6,
+   "total": 6,
+   "accuracy_pct": 100.0
+  },
+  "item_count": {
+   "correct": 9,
+   "total": 9,
+   "accuracy_pct": 100.0
+  },
+  "item.description": {
+   "correct": 18,
+   "total": 18,
+   "accuracy_pct": 100.0
+  },
+  "item.qty": {
+   "correct": 18,
+   "total": 18,
+   "accuracy_pct": 100.0
+  },
+  "item.unit": {
+   "correct": 14,
+   "total": 14,
+   "accuracy_pct": 100.0
+  },
+  "item.unit_price": {
+   "correct": 12,
+   "total": 12,
+   "accuracy_pct": 100.0
+  },
+  "item.amount": {
+   "correct": 12,
+   "total": 12,
+   "accuracy_pct": 100.0
+  },
+  "totals.amount": {
+   "correct": 6,
+   "total": 6,
+   "accuracy_pct": 100.0
+  },
+  "totals.qty": {
+   "correct": 9,
+   "total": 9,
+   "accuracy_pct": 100.0
+  },
+  "seller_iec": {
+   "correct": 2,
+   "total": 2,
+   "accuracy_pct": 100.0
+  },
+  "seller_gstin": {
+   "correct": 2,
+   "total": 2,
+   "accuracy_pct": 100.0
+  },
+  "destination_country": {
+   "correct": 3,
+   "total": 3,
+   "accuracy_pct": 100.0
+  },
+  "port_loading": {
+   "correct": 6,
+   "total": 6,
+   "accuracy_pct": 100.0
+  },
+  "item.hs_code": {
+   "correct": 8,
+   "total": 8,
+   "accuracy_pct": 100.0
+  },
+  "totals.packages": {
+   "correct": 4,
+   "total": 4,
+   "accuracy_pct": 100.0
+  },
+  "item.net_wt_kg": {
+   "correct": 6,
+   "total": 6,
+   "accuracy_pct": 100.0
+  },
+  "item.gross_wt_kg": {
+   "correct": 6,
+   "total": 6,
+   "accuracy_pct": 100.0
+  },
+  "item.packages": {
+   "correct": 6,
+   "total": 6,
+   "accuracy_pct": 100.0
+  },
+  "totals.net_wt_kg": {
+   "correct": 3,
+   "total": 3,
+   "accuracy_pct": 100.0
+  },
+  "totals.gross_wt_kg": {
+   "correct": 3,
+   "total": 3,
+   "accuracy_pct": 100.0
+  }
+ },
+ "planted_errors": {
+  "planted": 4,
+  "caught": 4,
+  "with_correct_fix": 2,
+  "with_wrong_fix": 1
+ },
+ "false_alarms": {
+  "clean_sets": 1,
+  "clean_sets_with_no_alarm": 1,
+  "alarms_in_clean_sets": 0,
+  "alarms_in_error_sets": 1,
+  "per_set": {
+   "s15_cashew_ae_errors": 1,
+   "s16_tea_nl_word_errors": 0,
+   "s17_scan_noisy_clean": 0
+  }
+ },
+ "failures": [
+  {
+   "set": "s15_cashew_ae_errors",
+   "file": "PO.docx",
+   "format": "docx",
+   "field": "seller",
+   "expected": "Kaveri Spice Exports Pvt Ltd",
+   "got": null
+  },
+  {
+   "set": "s17_scan_noisy_clean",
+   "file": "PackingList_scan.png",
+   "format": "png",
+   "field": "seller",
+   "expected": "Aravali Hand Tools Limited",
+   "got": "Aravali HandToolsLimited"
+  }
+ ]
+}

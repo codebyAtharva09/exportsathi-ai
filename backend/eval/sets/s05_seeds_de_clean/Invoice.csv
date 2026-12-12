@@ -1,0 +1,25 @@
+COMMERCIAL INVOICE
+
+Invoice No.,USL/26-27/051
+Date,2026-03-19
+Exporter,"Unjha Seeds and Spices LLP, 33 Fictional Bazaar, Unjha, Gujarat, India"
+IEC,0000000001
+GSTIN,99AAAAA0000A1Z5
+Consignee,"Hansa Gewuerze GmbH, Beispielstrasse 3, Hamburg, Germany"
+Currency,EUR
+Incoterms 2020,CIF Hamburg
+Port of Loading,Mundra
+Port of Discharge,Hamburg
+Country of Final Destination,Germany
+Payment Terms,100% advance TT
+
+Sr No,Description of Goods,HS Code,Quantity,Unit,Unit Price (EUR),Amount (EUR)
+1,"Cumin seed, 99% pure machine cleaned",09093129,"20,000",KGS,2.55,"51,000.00"
+2,"Turmeric powder 3% curcumin, 25 kg bags",09101190,"10,000",KGS,1.95,"19,500.00"
+,Sea freight Mundra - Hamburg,,,,,"1,800.00"
+,Cargo insurance,,,,,190.00
+,TOTAL CIF,,"30,000",,,"72,490.00"
+
+Amount in words: Euro Seventy Two Thousand Four Hundred and Ninety Only
+We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.
+Country of origin of goods: India

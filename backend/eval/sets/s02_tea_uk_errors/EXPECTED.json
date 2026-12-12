@@ -1,0 +1,144 @@
+{
+ "id": "s02_tea_uk_errors",
+ "note": "",
+ "errors": [
+  {
+   "id": "price_invoice_line2",
+   "doc": "commercial_invoice",
+   "fields": [
+    "unit_price",
+    "amount",
+    "totals.amount"
+   ],
+   "truth": 1.75,
+   "what": "unit price of line 2 is 1.95 on the invoice, 1.75 on the order"
+  },
+  {
+   "id": "packages_pl_line1",
+   "doc": "packing_list",
+   "fields": [
+    "packages",
+    "totals.packages"
+   ],
+   "truth": 300,
+   "what": "packing list shows 330 chests for line 1, the others imply 300"
+  }
+ ],
+ "documents": [
+  {
+   "file": "PO.docx",
+   "format": "docx",
+   "expected": {
+    "doc_type": "purchase_order",
+    "doc_no": "LTM-4471",
+    "date": "2026-03-17",
+    "currency": "USD",
+    "incoterm": "CIF",
+    "buyer": "Lakeside Tea Merchants Ltd",
+    "seller": "Sundar Tea Estates Private Limited",
+    "port_discharge": "Felixstowe",
+    "payment_terms": "LC at sight",
+    "items": [
+     {
+      "description": "Black tea CTC leaf, BOP grade",
+      "qty": 9000.0,
+      "unit": "KGS",
+      "unit_price": 2.2,
+      "amount": 19800.0
+     },
+     {
+      "description": "Black tea dust, PD grade",
+      "qty": 6000.0,
+      "unit": "KGS",
+      "unit_price": 1.75,
+      "amount": 10500.0
+     }
+    ],
+    "totals": {
+     "amount": 31592.5,
+     "qty": 15000.0
+    }
+   }
+  },
+  {
+   "file": "Invoice.pdf",
+   "format": "pdf_plain",
+   "expected": {
+    "doc_type": "commercial_invoice",
+    "doc_no": "STE/EXP/0219",
+    "date": "2026-03-17",
+    "currency": "USD",
+    "incoterm": "CIF",
+    "seller": "Sundar Tea Estates Private Limited",
+    "seller_iec": "0000000001",
+    "seller_gstin": "99AAAAA0000A1Z5",
+    "buyer": "Lakeside Tea Merchants Ltd",
+    "port_loading": "Chennai",
+    "port_discharge": "Felixstowe",
+    "destination_country": "UK",
+    "payment_terms": "LC at sight",
+    "items": [
+     {
+      "description": "Black tea CTC leaf, BOP grade",
+      "qty": 9000.0,
+      "unit": "KGS",
+      "unit_price": 2.2,
+      "amount": 19800.0,
+      "hs_code": "09024020"
+     },
+     {
+      "description": "Black tea dust, PD grade",
+      "qty": 6000.0,
+      "unit": "KGS",
+      "unit_price": 1.95,
+      "amount": 11700.0,
+      "hs_code": "09024030"
+     }
+    ],
+    "totals": {
+     "amount": 32792.5,
+     "qty": 15000.0
+    }
+   }
+  },
+  {
+   "file": "PackingList.xlsx",
+   "format": "xlsx",
+   "expected": {
+    "doc_type": "packing_list",
+    "doc_no": "STE/EXP/0219",
+    "date": "2026-03-17",
+    "seller": "Sundar Tea Estates Private Limited",
+    "buyer": "Lakeside Tea Merchants Ltd",
+    "port_loading": "Chennai",
+    "port_discharge": "Felixstowe",
+    "items": [
+     {
+      "description": "Black tea CTC leaf, BOP grade",
+      "qty": 9000.0,
+      "net_wt_kg": 9000,
+      "gross_wt_kg": 9900,
+      "packages": 330,
+      "hs_code": "09024020",
+      "unit": "KGS"
+     },
+     {
+      "description": "Black tea dust, PD grade",
+      "qty": 6000.0,
+      "net_wt_kg": 6000,
+      "gross_wt_kg": 6600,
+      "packages": 200,
+      "hs_code": "09024030",
+      "unit": "KGS"
+     }
+    ],
+    "totals": {
+     "qty": 15000.0,
+     "net_wt_kg": 15000,
+     "gross_wt_kg": 16500,
+     "packages": 530
+    }
+   }
+  }
+ ]
+}

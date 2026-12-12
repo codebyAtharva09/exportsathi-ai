@@ -1,0 +1,36 @@
+From: orders@example.com
+To: exports@example.com
+Date: Mon, 09 Mar 2026 10:15:00 +0530
+Subject: Purchase order RSH-3305
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+Dear Sir/Madam,
+
+Kindly supply as per the lines below.
+
+PO No: RSH-3305
+Date: 27 March 2026
+Buyer: Riyadh Spice House Co
+Block 4, Example District, Riyadh, Saudi Arabia
+Supplier: Malabar Masala Company Pvt Ltd
+2 Example Spice Lane, Kochi, Kerala, India
+Currency: USD
+Terms: FOB Cochin
+Port of Discharge: Dammam
+Payment Terms: TT 50% advance
+
+1. Cumin seed, Singapore quality - 10,000 KGS at USD 2.70 per KGS (USD 27,000=
+.00)
+2. Cinnamon crushed, standard grade - 4,000 KGS at USD 3.10 per KGS (USD 12,4=
+00.00)
+
+Total quantity: 14,000 KGS
+Total order value: USD 39,400.00
+
+Please confirm.
+
+Regards,
+Sample Procurement Team
+procurement@example.com

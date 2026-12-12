@@ -1,0 +1,116 @@
+{
+ "id": "s09_brakes_us_clean",
+ "note": "",
+ "errors": [],
+ "documents": [
+  {
+   "file": "PO.pdf",
+   "format": "pdf_grid",
+   "expected": {
+    "doc_type": "purchase_order",
+    "doc_no": "PBD-30871",
+    "date": "2026-03-25",
+    "currency": "USD",
+    "incoterm": "FOB",
+    "buyer": "Pacific Brake Distributors Inc",
+    "seller": "Deccan Friction Products Pvt Ltd",
+    "port_discharge": "Houston",
+    "payment_terms": "Net 30",
+    "items": [
+     {
+      "description": "Brake pad set, ceramic, front axle",
+      "qty": 5000,
+      "unit": "PCS",
+      "unit_price": 3.2,
+      "amount": 16000.0
+     },
+     {
+      "description": "Brake lining, rear drum type",
+      "qty": 3000,
+      "unit": "PCS",
+      "unit_price": 2.4,
+      "amount": 7200.0
+     }
+    ],
+    "totals": {
+     "amount": 23200.0,
+     "qty": 8000.0
+    }
+   }
+  },
+  {
+   "file": "Invoice_scan.png",
+   "format": "png",
+   "expected": {
+    "doc_type": "commercial_invoice",
+    "doc_no": "DFP/EXP/0325",
+    "date": "2026-03-25",
+    "currency": "USD",
+    "incoterm": "FOB",
+    "seller": "Deccan Friction Products Pvt Ltd",
+    "buyer": "Pacific Brake Distributors Inc",
+    "port_loading": "Nhava Sheva",
+    "port_discharge": "Houston",
+    "destination_country": "USA",
+    "payment_terms": "Net 30",
+    "items": [
+     {
+      "description": "Brake pad set, ceramic, front axle",
+      "qty": 5000,
+      "unit": "PCS",
+      "unit_price": 3.2,
+      "amount": 16000.0,
+      "hs_code": "68132010"
+     },
+     {
+      "description": "Brake lining, rear drum type",
+      "qty": 3000,
+      "unit": "PCS",
+      "unit_price": 2.4,
+      "amount": 7200.0,
+      "hs_code": "68132010"
+     }
+    ],
+    "totals": {
+     "amount": 23200.0,
+     "qty": 8000.0
+    }
+   }
+  },
+  {
+   "file": "PackingList_scan.png",
+   "format": "png",
+   "expected": {
+    "doc_type": "packing_list",
+    "doc_no": "DFP/EXP/0325",
+    "date": "2026-03-25",
+    "seller": "Deccan Friction Products Pvt Ltd",
+    "buyer": "Pacific Brake Distributors Inc",
+    "port_loading": "Nhava Sheva",
+    "port_discharge": "Houston",
+    "items": [
+     {
+      "description": "Brake pad set, ceramic, front axle",
+      "qty": 5000,
+      "net_wt_kg": 3250,
+      "gross_wt_kg": 3900,
+      "packages": 100
+     },
+     {
+      "description": "Brake lining, rear drum type",
+      "qty": 3000,
+      "net_wt_kg": 2400,
+      "gross_wt_kg": 2850,
+      "packages": 75
+     }
+    ],
+    "totals": {
+     "qty": 8000.0,
+     "net_wt_kg": 5650,
+     "gross_wt_kg": 6750,
+     "packages": 175
+    }
+   }
+  }
+ ]
+}

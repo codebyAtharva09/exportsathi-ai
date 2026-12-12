@@ -1,0 +1,121 @@
+{
+ "id": "s03_groundnut_nl_clean",
+ "note": "",
+ "errors": [],
+ "documents": [
+  {
+   "file": "PO.pdf",
+   "format": "pdf_grid",
+   "expected": {
+    "doc_type": "purchase_order",
+    "doc_no": "VDB-26-0231",
+    "date": "2026-03-16",
+    "currency": "USD",
+    "incoterm": "FOB",
+    "buyer": "Van der Berg Agro BV",
+    "seller": "Bhavani Agro Commodities Limited",
+    "port_discharge": "Rotterdam",
+    "payment_terms": "TT 30% advance, balance against BL copy",
+    "items": [
+     {
+      "description": "Groundnut kernels, bold 40/50",
+      "qty": 25.0,
+      "unit": "MT",
+      "unit_price": 1120.0,
+      "amount": 28000.0
+     },
+     {
+      "description": "Groundnut kernels, java 50/60",
+      "qty": 15.0,
+      "unit": "MT",
+      "unit_price": 1300.0,
+      "amount": 19500.0
+     }
+    ],
+    "totals": {
+     "amount": 47500.0,
+     "qty": 40.0
+    }
+   }
+  },
+  {
+   "file": "Invoice.xlsx",
+   "format": "xlsx",
+   "expected": {
+    "doc_type": "commercial_invoice",
+    "doc_no": "BAC/0316/26",
+    "date": "2026-03-16",
+    "incoterm": "FOB",
+    "seller": "Bhavani Agro Commodities Limited",
+    "seller_iec": "0000000001",
+    "seller_gstin": "99AAAAA0000A1Z5",
+    "buyer": "Van der Berg Agro BV",
+    "port_loading": "Mundra",
+    "port_discharge": "Rotterdam",
+    "destination_country": "Netherlands",
+    "payment_terms": "TT 30% advance, balance against BL copy",
+    "items": [
+     {
+      "description": "Groundnut kernels, bold 40/50",
+      "qty": 25000.0,
+      "unit": "KGS",
+      "unit_price": 1.12,
+      "amount": 28000.0,
+      "hs_code": "12024190"
+     },
+     {
+      "description": "Groundnut kernels, java 50/60",
+      "qty": 15000.0,
+      "unit": "KGS",
+      "unit_price": 1.3,
+      "amount": 19500.0,
+      "hs_code": "12023090"
+     }
+    ],
+    "totals": {
+     "amount": 47500.0,
+     "qty": 40000.0
+    }
+   }
+  },
+  {
+   "file": "PackingList.xlsx",
+   "format": "xlsx",
+   "expected": {
+    "doc_type": "packing_list",
+    "doc_no": "BAC/0316/26",
+    "date": "2026-03-16",
+    "seller": "Bhavani Agro Commodities Limited",
+    "buyer": "Van der Berg Agro BV",
+    "port_loading": "Mundra",
+    "port_discharge": "Rotterdam",
+    "items": [
+     {
+      "description": "Groundnut kernels, bold 40/50",
+      "qty": 25000.0,
+      "net_wt_kg": 25000,
+      "gross_wt_kg": 25750,
+      "packages": 500,
+      "hs_code": "12024190",
+      "unit": "KGS"
+     },
+     {
+      "description": "Groundnut kernels, java 50/60",
+      "qty": 15000.0,
+      "net_wt_kg": 15000,
+      "gross_wt_kg": 15450,
+      "packages": 300,
+      "hs_code": "12023090",
+      "unit": "KGS"
+     }
+    ],
+    "totals": {
+     "qty": 40000.0,
+     "net_wt_kg": 40000,
+     "gross_wt_kg": 41200,
+     "packages": 800
+    }
+   }
+  }
+ ]
+}
