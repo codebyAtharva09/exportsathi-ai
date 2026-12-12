@@ -14,7 +14,7 @@ from ..core.db import get_db, is_sqlite
 from ..models import AuditLog, Discrepancy, Document, GeneratedDocument, Registration, Shipment
 from ..schemas import (ActionToggle, ApprovalIn, DiscrepancyAction, ExchangeRate, ExporterCategory, DocumentOut, FieldsUpdate, HsConfirm, IntakeText, IntakeUpdate, RegistrationIn, ShipmentCreate,
                        ShipmentDetail, ShipmentOut)
-from ..services import proofpack, approval, docgen, evidence, extractor, highlight, impact, intake, knowledge, letters, llm, pipeline, progress, provenance, radar, rag, priority
+from ..services import proofpack, approval, dgft_watch, docgen, evidence, extractor, highlight, impact, intake, knowledge, letters, llm, pipeline, progress, provenance, radar, rag, priority
 from ..services.ingest import check_file
 
 router = APIRouter(prefix="/api")
@@ -617,6 +617,18 @@ def _recheck(db: Session, kind: str) -> int:
     for s in ships:
         pipeline.analyze(db, s)
     return len(ships)
+
+
+@router.get("/radar/dgft", tags=["radar"])
+def dgft_last(db: Session = Depends(get_db)):
+    """The last live check of DGFT's notification list (nothing is fetched here)."""
+    return dgft_watch.last(db)
+
+
+@router.post("/radar/dgft", tags=["radar"])
+def dgft_check(db: Session = Depends(get_db)):
+    """Read DGFT's public notification list now. It only warns; no rule or rate is changed."""
+    return dgft_watch.check(db)
 
 
 @router.get("/passport", tags=["radar"])
