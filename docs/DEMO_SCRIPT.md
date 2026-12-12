@@ -1,4 +1,4 @@
-# LogiSEAL · Finale demo script (about 3 minutes)
+# LogiSEAL · Finale demo script (about 2½ minutes)
 
 Start the app (`Start_LogiSEAL.bat` or `docker compose up`) and open http://localhost:8000 before the judges arrive.
 Browser zoom 110–125%, notifications off. Fresh sample if needed: **Overview → Load sample shipment**.
@@ -40,7 +40,30 @@ final document. Change one number and the seal breaks.
 
 Downloads: invoice, packing list, Shipping Bill draft, Excel workbook, JSON (`logiseal.shipment/v1`).
 
-## 2:15 · The bank check (35 s)
+## 2:15 · Close (10 s)
+"LogiSEAL does not file and does not replace the forwarding system or the customs broker. It makes sure the data
+handed to them is consistent, explained and approved by a person."
+
+---
+### If a judge asks…
+- **"Where is the AI?"** "A neural network (RapidOCR, offline) reads scans and photos. Recognising each document and its fields uses scored keyword and layout rules, measured on layouts they had never seen. The comparison and the decisions are written rules on purpose: a customs decision must be explainable and give the same answer every time. AI reads, rules decide, official pages prove, people approve." Do not call the rules machine learning.
+- **"What about scans?"** Open the T-shirt sample, whose packing list is a scan, already loaded. Do not take a new photo in the room.
+- **"Booking, containers, vessels?"** They stay in the forwarding system. LogiSEAL reads the bill of lading and the Shipping Bill among its eight document types, and hands the customs broker a checked Shipping Bill draft plus JSON or Excel.
+- **"Why no drawback amount?"** Its later amendments are not verified, so no number is shown rather than a wrong one. RoDTEP is shown because its rate is verified on the DGFT page.
+- **"Does it work on my document?"** Upload it. Text PDFs, Excel, Word, scans and `.eml` e-mails go through the same
+  pipeline; anything not found shows as a missing field, never a guess. Not supported: handwriting, `.msg`, `.doc`.
+  It has not yet been tested on real company documents; that is the first step of a pilot.
+  rules, so every suggestion states its basis. No paid language model is needed.
+- **"How does it reach XportPRO?"** Through a neutral REST API (`/api/v1`), JSON (`logiseal.shipment/v1`), the Excel
+  workbook or an embedded view. The XportPRO screens in the app are our own replica. No adapter for the real product
+  is built; it would be built with Softlink's data model. See `docs/API_INTEGRATION.md`.
+- **"Incentive numbers?"** RoDTEP only: 0.9% of FOB for this rice, ₹27,216 at an indicative ₹84 per USD, for a
+  Domestic Tariff Area exporter. Duty drawback and RoSCTL are shown without amounts, and India–UAE CEPA origin rules
+  are marked unverified. See `docs/REGULATORY_AUDIT.md`.
+- **"How accurate is it?"** On 3 unseen synthetic sets: 217 of 219 fields, 4 of 4 planted errors, 1 false alarm.
+  Fault injection (`backend/eval/INJECT.md`) measures the checks one planted error at a time. None of this is real data.
+
+### Only if asked about letters of credit (35 s)
 Load the sample **Basmati rice · Nhava Sheva → Jebel Ali (paid by letter of credit)**. Open **Check and correct →
 Bank check**.
 
@@ -51,23 +74,3 @@ Bank check**.
 - the credit number is missing on the invoice and packing list: correct the documents.
 
 "The bank decides. This tells the exporter what to fix, and whether the fix is theirs or the buyer's, before shipping."
-
-## 2:50 · Close (10 s)
-"LogiSEAL does not file and does not replace the forwarding system or the customs broker. It makes sure the data
-handed to them is consistent, explained and approved by a person."
-
----
-### If a judge asks…
-- **"Does it work on my document?"** Upload it. Text PDFs, Excel, Word, scans and `.eml` e-mails go through the same
-  pipeline; anything not found shows as a missing field, never a guess. Not supported: handwriting, `.msg`, `.doc`.
-  It has not yet been tested on real company documents; that is the first step of a pilot.
-- **"Where is the AI?"** Reading documents (classification, layout, OCR, item alignment). The decisions are written
-  rules, so every suggestion states its basis. No paid language model is needed.
-- **"How does it reach XportPRO?"** Through a neutral REST API (`/api/v1`), JSON (`logiseal.shipment/v1`), the Excel
-  workbook or an embedded view. The XportPRO screens in the app are our own replica. No adapter for the real product
-  is built; it would be built with Softlink's data model. See `docs/API_INTEGRATION.md`.
-- **"Incentive numbers?"** RoDTEP only: 0.9% of FOB for this rice, ₹27,216 at an indicative ₹84 per USD, for a
-  Domestic Tariff Area exporter. Duty drawback and RoSCTL are shown without amounts, and India–UAE CEPA origin rules
-  are marked unverified. See `docs/REGULATORY_AUDIT.md`.
-- **"How accurate is it?"** On 3 unseen synthetic sets: 217 of 219 fields, 4 of 4 planted errors, 1 false alarm.
-  Fault injection (`backend/eval/INJECT.md`) measures the checks one planted error at a time. None of this is real data.

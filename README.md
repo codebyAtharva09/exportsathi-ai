@@ -35,6 +35,7 @@ Shipment ─▶ reconcile across documents ──┴─▶ discrepancies + sugge
 ```
 
 * **Deterministic first.** Rules decide; an LLM (free Gemini/Groq/local Ollama) is optional and only fills fields the rules miss.
+* **Where the AI is.** A neural OCR model (RapidOCR, ONNX, runs offline) reads scans and photos, including tilted and sideways pages. Document type and fields are found by scored keyword and layout rules, measured on layouts they were not tuned on (`backend/eval/RESULTS.md`). Comparison, rules and amounts are deterministic, so every finding can be explained and repeated. Measured: on 3 unseen synthetic sets the first run read 200 of 219 fields and caught 4 of 4 planted errors; fault injection planted 835 errors, all found, with no false alarm on 257 harmless changes (`backend/eval/INJECT.md`). All test documents are invented; real-document accuracy is not yet measured.
 * **Explainable.** Every suggestion names the documents that agree and the authority rule used.
 * **Deploy-ready.** FastAPI, SQLAlchemy (SQLite or PostgreSQL), Docker + docker-compose, health check, optional API key, OpenAPI docs.
 
