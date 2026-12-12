@@ -14,7 +14,7 @@ COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ .
 COPY --from=web /web/dist ./web
-RUN python scripts/make_samples.py && useradd -m appuser && mkdir -p data && chown -R appuser /app
+RUN python scripts/make_samples.py && python scripts/make_samples_2.py && useradd -m appuser && mkdir -p data && chown -R appuser /app
 USER appuser
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/health')"

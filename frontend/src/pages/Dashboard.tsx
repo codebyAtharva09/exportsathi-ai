@@ -15,7 +15,7 @@ const STEPS = [
 export default function Dashboard() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [rows, setRows] = useState<ShipmentSummary[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
 
   useEffect(() => {
@@ -23,9 +23,9 @@ export default function Dashboard() {
     api.shipments().then(setRows).catch(() => undefined);
   }, []);
 
-  const demo = async () => {
-    setBusy(true);
-    try { const r = await api.seed(); go(`/shipments/${r.shipment_id}`); } catch (e) { setErr((e as Error).message); setBusy(false); }
+  const demo = async (set: string) => {
+    setBusy(set);
+    try { const r = await api.seed(set); go(`/shipments/${r.shipment_id}`); } catch (e) { setErr((e as Error).message); setBusy(""); }
   };
 
   return (
@@ -37,8 +37,9 @@ export default function Dashboard() {
           <h1 style={{ marginTop: 12 }}>Every export document, understood and cross-checked before it reaches ICEGATE.</h1>
           <p>ExportSathi reads purchase orders, invoices, packing lists and shipping instructions in any format, catches every mismatch,
             suggests the fix with its reason, and hands verified data to filing, with compliance actions and incentives in ₹.</p>
-          <div className="row">
-            <button className="btn primary" onClick={demo} disabled={busy}>{busy ? <Spinner /> : <Icon name="play" />}Run the live demo shipment</button>
+          <div className="row" style={{ flexWrap: "wrap" }}>
+            <button className="btn primary" onClick={() => demo("basmati")} disabled={!!busy}>{busy === "basmati" ? <Spinner /> : <Icon name="play" />}Demo: Basmati rice → Dubai</button>
+            <button className="btn" onClick={() => demo("apparel")} disabled={!!busy}>{busy === "apparel" ? <Spinner /> : <Icon name="play" />}Demo: T-shirts → UK (scanned PL)</button>
             <button className="btn" onClick={() => go("/shipments")}><Icon name="plus" />New shipment</button>
           </div>
         </div>

@@ -125,8 +125,17 @@ def _block(text: str, labels: list[str]) -> tuple[str | None, str | None, float]
                 following.append(ln)
             name = rest or (following.pop(0) if following else "")
             name = re.split(r"\s{2,}|\|", name)[0].strip(" ,")
+            addr_parts = following[:2]
+            if "," in name:
+                first, rest = name.split(",", 1)
+                if len(first.split()) >= 2 and re.search(r"(?i)\b(ltd|limited|llc|l\.l\.c|inc|gmbh|pvt|private|co|corp|company|fze|plc|trading|exports?|imports?)\b\.?$", first.strip()):
+                    name, addr_parts = first.strip(), [rest.strip()] + addr_parts
+            nxt = lines[i + 1].strip() if i + 1 < len(lines) else ""
+            am = re.match(r"(?i)^address\s*[:\-]\s*(.+)$", nxt)
+            if am:
+                addr_parts = [am.group(1)] + addr_parts
             if name:
-                return name, ", ".join(following[:2]) or None, 0.8
+                return name, ", ".join(p for p in addr_parts if p) or None, 0.8
     return None, None, 0.0
 
 
@@ -136,7 +145,7 @@ _COLS = {
     "hs_code": ["hs", "hsn", "itc"],
     "qty": ["qty", "quantity"],
     "unit": ["unit", "uom"],
-    "unit_price": ["rate", "unit price", "price"],
+    "unit_price": ["rate", "unit price", "price", "unit cost", "cost"],
     "amount": ["amount", "value", "total"],
     "net_wt": ["net"],
     "gross_wt": ["gross"],
@@ -154,7 +163,7 @@ def _map_header(row: list[str]) -> dict[str, int]:
             if any(w in c for w in words):
                 if key == "amount" and ("price" in c or "rate" in c):
                     continue
-                if key == "unit" and "price" in c:
+                if key == "unit" and any(w in c for w in ("price", "cost", "rate")):
                     continue
                 mapping[key] = idx
                 break
@@ -165,7 +174,7 @@ def items_from_tables(tables: list[list[list[str]]]) -> list[dict]:
     items: list[dict] = []
     for table in tables:
         header_i, mapping = None, {}
-        for i, row in enumerate(table[:6]):
+        for i, row in enumerate(table[:20]):
             m = _map_header(row)
             if "description" in m and len(m) >= 3:
                 header_i, mapping = i, m
@@ -221,10 +230,71 @@ def items_from_text(text: str) -> list[dict]:
     return items
 
 
+# ------------------------------------------------------------------ layout normalisation
+_LABEL_WORDS = re.compile(r"(?i)\b(no\.?|number|date|buyer|consignee|ship to|bill to|sold to|customer|importer|exporter|shipper|seller|supplier|vendor|"
+                          r"currency|terms|incoterms?|port|destination|address|iec|gstin|order|invoice|reference|ref|payment|country|booking)\b")
+
+
+def kv_lines_from_tables(tables: list[list[list[str]]]) -> list[str]:
+    """Header grids put labels and values in neighbouring cells; turn them into 'Label: value' lines."""
+    out: list[str] = []
+    for table in tables:
+        for row in table:
+            if len(_map_header(row)) >= 3:  # an items header row, not label/value pairs
+                continue
+            cells = [c.strip() for c in row]
+            i = 0
+            while i < len(cells) - 1:
+                lab, val = cells[i], cells[i + 1]
+                if lab and val and len(lab) <= 40 and len(lab.split()) <= 5 and _LABEL_WORDS.search(lab) and not re.search(r"\d{3,}", lab):
+                    out.append(f"{lab.rstrip(':.')}: {val}")
+                    i += 2
+                else:
+                    i += 1
+    return out
+
+
+def tables_from_text(text: str) -> list[list[list[str]]]:
+    """OCR/email text: rebuild a table from a header line and the rows under it (cells split on 2+ spaces)."""
+    lines = [ln for ln in text.splitlines() if ln.strip()]
+    tables: list[list[list[str]]] = []
+    i = 0
+    while i < len(lines):
+        header = [c.strip() for c in re.split(r"\s{2,}", lines[i].strip())]
+        m = _map_header(header)
+        if "description" in m and len(m) >= 3 and len(header) >= 4:
+            rows = [header]
+            j = i + 1
+            while j < len(lines):
+                cells = [c.strip() for c in re.split(r"\s{2,}", lines[j].strip())]
+                if re.match(r"(?i)\s*(total|grand total)", cells[0]) or len(cells) < max(3, len(header) - 2):
+                    break
+                if len(cells) == len(header) - 1 and m.get("description", 0) > 0:
+                    cells = [""] + cells  # a leading column (S.No / marks) left empty
+                rows.append(cells)
+                j += 1
+            if len(rows) > 1:
+                tables.append(rows)
+            i = j
+        else:
+            i += 1
+    return tables
+
+
 # ------------------------------------------------------------------ main extraction
 def extract_fields(text: str, tables: list[list[list[str]]], doc_type: str) -> tuple[dict, dict]:
     f: dict[str, Any] = {}
     conf: dict[str, float] = {}
+    kv = kv_lines_from_tables(tables)
+    if kv:
+        text = "\n".join(kv) + "\n" + text
+    # OCR/email lines without colons ("Shipper  Tirupur Knits  Invoice No.  TKP/219") behave like grid rows
+    text_rows = [re.split(r"\s{2,}", ln.strip()) for ln in text.splitlines() if ":" not in ln and "  " in ln.strip()]
+    kv2 = kv_lines_from_tables([text_rows]) if text_rows else []
+    if kv2:
+        text = "\n".join(kv2) + "\n" + text
+    if not any(len(_map_header(r)) >= 3 for t in tables for r in t[:20]):
+        tables = tables + tables_from_text(text)
 
     def put(key, val, c):
         if val not in (None, "", []):

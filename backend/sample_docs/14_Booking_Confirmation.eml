@@ -1,0 +1,23 @@
+From: bookings@coastline-logistics.example
+To: shipping@tirupurknits.example
+Subject: Booking confirmation & SI - NWA-77821 - Chennai to London Gateway
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+Hi,
+
+Booking confirmed. Shipping instructions below.
+
+Booking No: CLX/MAA/55120
+Shipper: Tirupur Knits Pvt Ltd
+Consignee: Northwind Apparel Ltd
+Port of Loading: Chennai, India
+Port of Discharge: London Gateway, UK
+Final Destination: London, United Kingdom
+Incoterms: FOB
+Total Cartons: 400
+Gross Weight: 1,520 KG
+
+Please arrange the Bill of Lading accordingly.
+Coastline Logistics

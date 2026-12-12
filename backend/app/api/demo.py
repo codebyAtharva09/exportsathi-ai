@@ -11,7 +11,12 @@ from ..services import pipeline
 
 router = APIRouter(prefix="/api/demo", tags=["demo"])
 SAMPLES = Path(__file__).resolve().parents[2] / "sample_docs"
-DEMO_SET = ["01_Purchase_Order.pdf", "02_Commercial_Invoice.pdf", "03_Packing_List.xlsx", "04_Shipping_Instructions.eml"]
+DEMO_SETS = {
+    "basmati": ("EXP-DEMO-BASMATI", "Basmati rice · Nhava Sheva → Jebel Ali",
+                ["01_Purchase_Order.pdf", "02_Commercial_Invoice.pdf", "03_Packing_List.xlsx", "04_Shipping_Instructions.eml"]),
+    "apparel": ("EXP-DEMO-APPAREL", "Cotton T-shirts · Chennai → London Gateway",
+                ["11_Buyer_PO.xlsx", "12_Invoice_grid.pdf", "13_Packing_List_scan.png", "14_Booking_Confirmation.eml"]),
+}
 
 
 @router.get("/samples")
@@ -28,14 +33,17 @@ def sample_file(name: str):
 
 
 @router.post("/seed")
-def seed(db: Session = Depends(get_db)):
-    missing = [n for n in DEMO_SET if not (SAMPLES / n).exists()]
+def seed(set: str = "basmati", db: Session = Depends(get_db)):
+    if set not in DEMO_SETS:
+        raise HTTPException(400, f"set must be one of {list(DEMO_SETS)}")
+    ref, title, names = DEMO_SETS[set]
+    missing = [n for n in names if not (SAMPLES / n).exists()]
     if missing:
-        raise HTTPException(500, f"Sample files missing: {missing}. Run scripts/make_samples.py")
-    s = Shipment(reference="EXP-DEMO-BASMATI", title="Basmati rice · Nhava Sheva → Jebel Ali")
+        raise HTTPException(500, f"Sample files missing: {missing}. Run scripts/make_samples.py and make_samples_2.py")
+    s = Shipment(reference=ref, title=title)
     db.add(s)
     db.flush()
-    for name in DEMO_SET:
+    for name in names:
         pipeline.process_file(db, s, name, (SAMPLES / name).read_bytes())
     db.flush()
     pipeline.analyze(db, s)

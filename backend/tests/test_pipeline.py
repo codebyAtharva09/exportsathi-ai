@@ -79,3 +79,18 @@ def test_search_and_knowledge(client, shipment):
 def test_helpers():
     assert classify("COMMERCIAL INVOICE\nInvoice No: 1")[0] == "commercial_invoice"
     assert to_kg(2, "MT") == 2000
+
+
+def test_second_layout_set(client):
+    """Different layouts (Excel PO, grid invoice, scanned packing list, email) must be read and reconciled too."""
+    sid = client.post("/api/demo/seed", params={"set": "apparel"}).json()["shipment_id"]
+    s = client.get(f"/api/shipments/{sid}").json()
+    by = {d["doc_type"]: d for d in s["documents"]}
+    assert by["packing_list"]["extraction_method"].startswith("ocr")
+    assert len(by["packing_list"]["fields"]["items"]) == 2
+    assert by["purchase_order"]["fields"]["doc_no"] == "NWA-77821"
+    codes = {d["code"] for d in s["discrepancies"]}
+    for expected in ["currency_mismatch", "item_qty_mismatch", "total_packages_mismatch", "hs_incomplete"]:
+        assert expected in codes, expected
+    r = client.post(f"/api/shipments/{sid}/fix-all").json()
+    assert r["status"] == "verified"

@@ -85,7 +85,7 @@ export const api = {
   shippingBill: (sid: number) => req<Record<string, unknown>>(`/api/shipments/${sid}/generate/shipping_bill_json`),
   search: (q: string, docType?: string) => req<SearchHit[]>(`/api/search?q=${encodeURIComponent(q)}${docType ? `&doc_type=${docType}` : ""}`),
   hs: (q: string) => req<HsHit[]>(`/api/hs/search?q=${encodeURIComponent(q)}&limit=6`),
-  seed: () => post<{ shipment_id: number }>("/api/demo/seed"),
+  seed: (set = "basmati") => post<{ shipment_id: number }>(`/api/demo/seed?set=${set}`),
   samples: () => req<{ name: string; size: number }[]>("/api/demo/samples"),
   xpStatus: () => req<XpStatus>("/api/integrations/xportpro/status"),
   xpPush: (sid: number) => post<{ status: string; export_order_ref: string; response: Record<string, unknown> }>(`/api/integrations/xportpro/push/${sid}`),

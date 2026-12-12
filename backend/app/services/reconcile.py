@@ -173,14 +173,6 @@ def reconcile(docs: list[Doc], hs_lookup=None) -> tuple[dict, list[Finding]]:
                                     f"No {DOC_LABELS[needed]} uploaded; cross-checks involving it were skipped.",
                                     suggestion={"reason": f"Upload the {DOC_LABELS[needed]} to complete verification."}))
 
-    # -- missing required fields per document
-    for d in docs:
-        for req in REQUIRED.get(d.doc_type, []):
-            if d.fields.get(req) in (None, "", [], {}):
-                findings.append(Finding("missing_field", "warning", req,
-                                        f"{DOC_LABELS.get(d.doc_type)} is missing {FIELD_LABELS.get(req, req)}.",
-                                        values={d.doc_type: None}, suggestion={"reason": "Fill from the verified golden record.", "apply_to": [d.id]}))
-
     by_type = {d.doc_type: d for d in docs}
     # -- header fields
     for name, path, kind, authority, sev in HEADER_FIELDS:
@@ -206,6 +198,16 @@ def reconcile(docs: list[Doc], hs_lookup=None) -> tuple[dict, list[Finding]]:
             party = (by_type.get(dt).fields.get(side) if by_type.get(dt) else None) or {}
             if party:
                 golden[f"{side}_details"] = {**party, **(golden.get(f"{side}_details") or {})}
+
+    # -- missing required fields per document (filled from the verified record when other documents have them)
+    for d in docs:
+        for req in REQUIRED.get(d.doc_type, []):
+            if d.fields.get(req) in (None, "", [], {}):
+                sug: dict[str, Any] = {"reason": "Not found in any document; add it manually.", "apply_to": [d.id]}
+                if req in {"buyer", "seller", "currency", "incoterm", "port_loading", "port_discharge", "destination_country", "payment_terms"} and golden.get(req):
+                    sug = {"value": golden[req], "reason": f"Taken from {DOC_LABELS.get(golden['sources'].get(req), 'the other documents')}", "apply_to": [d.id]}
+                findings.append(Finding("missing_field", "warning", req, f"{DOC_LABELS.get(d.doc_type)} is missing {FIELD_LABELS.get(req, req)}.",
+                                        values={d.doc_type: None}, suggestion=sug))
 
     # -- line items
     golden_items = []
