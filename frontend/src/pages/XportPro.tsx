@@ -24,7 +24,7 @@ export default function XportPro() {
   return (
     <>
       <div className="page-head">
-        <div><h1>XportPRO Connector</h1><p>ExportSathi works as the AI document assistant inside XportPRO: documents in, verified data and fixes back.</p></div>
+        <div><h1>XportPRO Connector</h1><p>ExportSathi runs as the document assistant inside XportPRO. XportPRO sends documents; ExportSathi returns verified data and corrections.</p></div>
         <div className="actions">{st && <Badge tone={st.configured ? "ok" : "warning"}>{st.mode === "sandbox" ? "Sandbox mode" : st.mode === "live" ? "Live" : "Off"}</Badge>}</div>
       </div>
       <div className="grid g2">
@@ -60,7 +60,7 @@ export default function XportPro() {
           right={<button className="btn sm" onClick={() => api.xpOrders().then(setOrders)}><Icon name="clock" size={14} />Refresh</button>} />
         {orders.length === 0 ? <div className="empty">Nothing synced yet. Open a shipment → Generate &amp; file → Send to XportPRO.</div> : (
           <table className="t">
-            <thead><tr><th>Export order</th><th>Buyer</th><th className="num">Invoice value</th><th className="num">Readiness</th><th className="num">Open issues</th><th className="num">Incentives</th><th>AI status</th><th>Received</th></tr></thead>
+            <thead><tr><th>Export order</th><th>Buyer</th><th className="num">Invoice value</th><th className="num">Readiness</th><th className="num">Open issues</th><th className="num">Incentives</th><th>Review status</th><th>Received</th></tr></thead>
             <tbody>{orders.map((o) => (
               <tr key={o.export_order_ref}><td className="mono">{o.export_order_ref}</td><td>{o.buyer}</td><td className="num">{o.currency} {o.invoice_value?.toLocaleString()}</td>
                 <td className="num"><b>{Math.round(o.readiness)}</b></td><td className="num">{o.open_issues}</td><td className="num">{inr(o.incentives_inr)}</td>

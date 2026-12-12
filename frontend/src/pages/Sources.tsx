@@ -28,7 +28,7 @@ export default function Sources() {
           <button className="btn primary" onClick={() => run()} disabled={busy || q.length < 2}>{busy ? <Spinner /> : <Icon name="search" />}Search sources</button>
         </div>
         <div className="panel-body" style={{ paddingTop: 0 }}>
-          <span className="faint">Try: </span>{EXAMPLES.map((e) => <button key={e} className="btn ghost sm" style={{ marginRight: 6 }} onClick={() => run(e)}>{e}</button>)}
+          <span className="faint">Examples: </span>{EXAMPLES.map((e, i) => <span key={e}>{i > 0 && <span className="faint"> | </span>}<a href="#/sources" onClick={(ev) => { ev.preventDefault(); run(e); }}>{e}</a></span>)}
         </div>
       </Panel>
 

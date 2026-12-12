@@ -68,16 +68,19 @@ export default function NewShipment() {
 
   return (
     <>
-      <div className="page-head"><div><h1>New shipment request</h1><p>Describe the shipment in your own words. ExportSathi extracts the details, asks what is missing and recommends the HS code for you to confirm.</p></div></div>
+      <div className="page-head"><div><h1>New shipment request</h1><p>Paste the shipment as received (customer email, order note). Product, quantity, value, ports and mode are read from it; anything missing is listed for you to fill.</p></div></div>
       {err && <div className="error">{err}</div>}
       <Panel>
         <div className="panel-body">
+          <label className="muted" style={{ display: "block", marginBottom: 4 }}>Shipment description</label>
           <textarea className="inp" style={{ width: "100%", minHeight: 76, resize: "vertical" }} value={text} onChange={(e) => setText(e.target.value)} />
           <div className="row" style={{ flexWrap: "wrap", marginTop: 10 }}>
-            <span className="faint">Try:</span>
-            {EXAMPLES.map((x) => <button key={x} className="btn sm ghost" onClick={() => { setText(x); setRes(null); }} title={x}>{x.length > 46 ? x.slice(0, 46) + "…" : x}</button>)}
+            <select className="inp" value="" onChange={(e) => { if (e.target.value) { setText(e.target.value); setRes(null); } }} style={{ maxWidth: 420 }}>
+              <option value="">Fill with an example…</option>
+              {EXAMPLES.map((x) => <option key={x} value={x}>{x.length > 70 ? x.slice(0, 70) + "…" : x}</option>)}
+            </select>
             <span className="spacer" />
-            <button className="btn primary" onClick={analyse} disabled={!!busy || text.trim().length < 3}>{busy === "parse" ? <Spinner /> : <Icon name="spark" />}Analyse request</button>
+            <button className="btn primary" onClick={analyse} disabled={!!busy || text.trim().length < 3}>{busy === "parse" ? <Spinner /> : null}Analyse request</button>
           </div>
         </div>
       </Panel>
@@ -85,7 +88,7 @@ export default function NewShipment() {
       {res && (
         <div className="grid g2" style={{ marginTop: 16 }}>
           <Panel>
-            <Heading title="What we understood" sub="Check every field; you can edit them later in the shipment" right={res.missing.length ? <Badge tone="warning">{res.missing.length} missing</Badge> : <Badge tone="ok">complete</Badge>} />
+            <Heading title="Extracted details" sub="Check each field; all of them can be edited later" right={res.missing.length ? <Badge tone="warning">{res.missing.length} missing</Badge> : <Badge tone="ok">complete</Badge>} />
             <div className="panel-body">
               <dl className="kv">
                 {Object.keys(LABELS).map((k) => (

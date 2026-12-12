@@ -59,8 +59,7 @@ export default function App() {
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
-          <div className="name"><span className="dot"><Icon name="spark" size={16} /></span>ExportSathi AI</div>
-          <div className="sub">Export document intelligence</div>
+          <div className="name">ExportSathi <span>| Export Docs</span></div>
         </div>
         <nav className="nav">
           {NAV.map((n, i) => "group" in n
@@ -69,15 +68,16 @@ export default function App() {
         </nav>
         <div className="foot">
           <img src="/logithon_white.png" alt="LogiTHON 3.0" />
-          Team Regnum Carya · PS 02<br />
-          {health ? <>Engine: {health.llm} · rules v{health.rule_version}</> : "Engine offline"}
+          Team Regnum Carya, PS 02<br />
+          {health ? <>Language model: {health.llm === "none" || health.llm.startsWith("off") ? "off (rules and OCR only)" : health.llm}</> : "Server offline"}
         </div>
       </aside>
       <div className="main">
         <header className="topbar">
           <span className="crumbs">ExportSathi / <b>{crumb}</b></span>
           <div className="right">
-            <span className={`badge ${health ? "badge-ok" : "badge-red"}`}>{health ? "● API online" : "● API offline"}</span>
+            {health && <span>Rules v{health.rule_version}</span>}
+            <span className={`conn ${health ? "" : "off"}`}>{health ? "Connected" : "Server offline"}</span>
             <img className="logo" src="/softlink_navy.png" alt="Softlink Global" />
           </div>
         </header>

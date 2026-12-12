@@ -68,15 +68,22 @@ export function Gauge({ value, size = 84 }: { value: number; size?: number }) {
 export const statusTone = (s: string) => (s === "verified" ? "verified" : s === "review" ? "review" : "draft");
 export const Spinner = ({ dark }: { dark?: boolean }) => <span className={`spin ${dark ? "dark" : ""}`} />;
 
-/** Page-level citations to official sources. Each opens the stored official PDF at the cited page. */
+/** Page-level citations to official sources, shown as reference links. Each opens the stored PDF at the cited page. */
+const CITE_STATUS: Record<string, string> = {
+  verified_on_page: "verified", verified_absent: "checked", not_found_on_page: "not found on page", source_unavailable: "source unavailable",
+};
 export const Cites = ({ cites }: { cites?: { doc_id: string; title: string; page: number; verification: string; url: string }[] }) =>
   cites && cites.length ? (
     <div className="cites">
-      {cites.map((c, i) => (
-        <a key={i} className={`cite cite-${c.verification === "verified_absent" ? "verified_on_page" : c.verification}`} href={`/api/sources/${c.doc_id}/file#page=${c.page}`} target="_blank" rel="noreferrer"
-          title={`${c.title} - page ${c.page}\nOriginal: ${c.url}\n${c.verification === "verified_on_page" ? "Verified: the cited text was found on this page of the official PDF" : c.verification === "verified_absent" ? "Checked: this tariff line does not appear anywhere in this amendment" : c.verification === "not_found_on_page" ? "NOT verified: cited text not found on this page" : "Source unavailable"}`}>
-          {c.verification === "verified_on_page" ? "✓" : c.verification === "verified_absent" ? "✓ not listed in:" : "!"} {c.title.length > 48 ? c.title.slice(0, 46) + "…" : c.title}{c.verification === "verified_absent" ? "" : `, p.${c.page}`}
-        </a>
-      ))}
+      {cites.map((c, i) => {
+        const absent = c.verification === "verified_absent";
+        const short = c.title.length > 60 ? c.title.slice(0, 58) + "…" : c.title;
+        return (
+          <a key={i} className={`cite cite-${absent ? "verified_on_page" : c.verification}`} href={`/api/sources/${c.doc_id}/file${absent ? "" : `#page=${c.page}`}`} target="_blank" rel="noreferrer"
+            title={`${c.title}${absent ? "" : `, page ${c.page}`}\nOriginal: ${c.url}\n${absent ? "Checked: the tariff line does not appear anywhere in this document" : c.verification === "verified_on_page" ? "The cited text was found on this page of the official PDF" : "The cited text could not be confirmed"}`}>
+            {absent ? `Not listed in: ${short}` : `${short}, p. ${c.page}`}<span className="st">{CITE_STATUS[c.verification] ?? c.verification}</span>
+          </a>
+        );
+      })}
     </div>
   ) : null;

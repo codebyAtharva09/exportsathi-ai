@@ -79,7 +79,7 @@ export default function Workspace({ id }: { id: number }) {
             </div>
             {open.length > 0 && (
               <button className="btn success" style={{ marginTop: 10 }} onClick={fixAll} disabled={busy}>
-                {busy ? <Spinner /> : <Icon name="wand" />}Fix all with AI suggestions
+                {busy ? <Spinner /> : null}Apply all suggested corrections
               </button>
             )}
           </div>
@@ -92,7 +92,7 @@ export default function Workspace({ id }: { id: number }) {
              ["compliance", "Compliance & incentives", "layers"], ["generate", "Generate & file", "download"], ["audit", "History", "clock"]] as const)
             .map(([k, label, ic]) => (
               <button key={k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>
-                <Icon name={ic} size={16} />{label}{k === "issues" && open.length > 0 && <span className="count">{open.length}</span>}
+                {label}{k === "issues" && open.length > 0 && <span className="count">{open.length}</span>}
               </button>
             ))}
         </div>
@@ -332,10 +332,9 @@ function Issues({ s, reload, onToast }: { s: Shipment; reload: () => void; onToa
             <div className="msg">{d.message}</div>
             {(d.suggestion.reason || d.suggestion.value !== undefined) && (
               <div className="fix">
-                <Icon name="spark" size={15} />
-                {d.suggestion.value !== undefined && <>Suggested value <span className="val">{num(d.suggestion.value)}</span></>}
+                {d.suggestion.value !== undefined && <>Suggested value: <span className="val">{num(d.suggestion.value)}</span></>}
                 <span className="muted">{d.suggestion.reason}</span>{d.suggestion.citation && <Cites cites={[d.suggestion.citation]} />}
-                {d.suggestion.apply_to && d.suggestion.apply_to.length > 0 && <span className="faint">→ updates {d.suggestion.apply_to.map(docName).join(", ")}</span>}
+                {d.suggestion.apply_to && d.suggestion.apply_to.length > 0 && <span className="faint">Updates: {d.suggestion.apply_to.map(docName).join(", ")}</span>}
               </div>
             )}
           </div>
@@ -484,7 +483,7 @@ function XportProSync({ s }: { s: Shipment }) {
   };
   return (
     <Panel>
-      <Heading title="Sync with XportPRO" sub={<>Attach this AI review to the export order in XportPRO · mode <b>{mode || "…"}</b></>}
+      <Heading title="Sync with XportPRO" sub={<>Attach this review to the export order in XportPRO · mode <b>{mode || "…"}</b></>}
         right={<button className="btn primary sm" onClick={push} disabled={busy}>{busy ? <Spinner /> : <Icon name="link" size={14} />}Send to XportPRO</button>} />
       <div className="panel-body">
         {msg && <div className="badge badge-ok" style={{ marginBottom: 10 }}>{msg}</div>}
@@ -519,27 +518,27 @@ function PlanTab({ s, setS, onToast }: { s: Shipment; setS: (x: Shipment) => voi
           <Heading title={`Export readiness ${Math.round(s.readiness_score)}/100`} sub={rd?.method}
             right={<a className="btn primary sm" href={api.planUrl(s.id)} target="_blank" rel="noreferrer"><Icon name="download" size={14} />Export plan (PDF)</a>} />
           <div className="panel-body">
-            {(rd?.factors ?? []).length === 0 ? <div className="badge badge-ok">No deductions: ready to hand off for filing</div> : (
+            {(rd?.factors ?? []).length === 0 ? <div className="muted">No deductions. Ready to hand off for filing.</div> : (
               <table className="t"><thead><tr><th>Why points are deducted</th><th className="num">Points</th><th>How to recover them</th></tr></thead>
                 <tbody>{rd!.factors.map((x) => <tr key={x.key}><td>{x.label}</td><td className="num" style={{ color: "var(--red)", fontWeight: 700 }}>−{x.points}</td><td className="muted">{x.fix}</td></tr>)}</tbody></table>
             )}
-            {rd && rd.completed_checks.length > 0 && <div style={{ marginTop: 12 }}><b style={{ fontSize: 13 }}>Completed checks</b>
-              <div className="row" style={{ flexWrap: "wrap", gap: 6, marginTop: 6 }}>{rd.completed_checks.map((c) => <Badge key={c} tone="ok">✓ {c}</Badge>)}</div></div>}
+            {rd && rd.completed_checks.length > 0 && <div style={{ marginTop: 10 }}><span className="muted">Completed checks</span>
+              <ul className="checks">{rd.completed_checks.map((c) => <li key={c}>{c}</li>)}</ul></div>}
           </div>
         </Panel>
         <Panel>
-          <Heading title="What-if: actions that raise readiness" sub="Tick an action when it is done; the score and the plan update" />
+          <Heading title="Open actions" sub="Mark an action done when it is complete. The right column shows the score afterwards." />
           <ul className="checklist panel-body">
             {pending.map((a) => (
               <li key={a}><input type="checkbox" checked={false} disabled={!!busy} onChange={() => run(a, () => api.toggleAction(s.id, a, true))} />
-                <div style={{ flex: 1 }}><b>{a}</b><div className="faint">pending compliance action</div></div><Badge tone="blue">+5 → {Math.min(100, Math.round(s.readiness_score) + 5)}</Badge></li>
+                <div style={{ flex: 1 }}><b>{a}</b><div className="faint">pending compliance action</div></div><span className="faint">+5, score {Math.min(100, Math.round(s.readiness_score) + 5)}</span></li>
             ))}
             {done.map((a) => (
               <li key={a}><input type="checkbox" checked disabled={!!busy} onChange={() => run(a, () => api.toggleAction(s.id, a, false))} />
                 <div style={{ flex: 1 }}><b style={{ textDecoration: "line-through" }}>{a}</b><div className="faint">marked done by exporter</div></div><Badge tone="ok">done</Badge></li>
             ))}
             {(rd?.what_if ?? []).filter((w) => w.key !== "action").map((w) => (
-              <li key={w.action}><Icon name="spark" size={16} /><div style={{ flex: 1 }}>{w.action}</div><Badge tone="blue">+{w.gain} → {w.score_after}</Badge></li>
+              <li key={w.action}><span style={{ width: 13 }} /><div style={{ flex: 1 }}>{w.action}</div><span className="faint">+{w.gain}, score {w.score_after}</span></li>
             ))}
             {pending.length + done.length + (rd?.what_if ?? []).length === 0 && <li className="muted">Nothing pending.</li>}
           </ul>
@@ -565,7 +564,7 @@ function PlanTab({ s, setS, onToast }: { s: Shipment; setS: (x: Shipment) => voi
               {([["Product", f.product], ["Quantity", f.quantity ? `${f.quantity.value.toLocaleString()} ${f.quantity.unit}` : null], ["FOB value", f.fob_value ? `${f.fob_value.currency ?? ""} ${f.fob_value.amount.toLocaleString("en-IN")}` : null],
                  ["Origin → destination", f.destination_country ? `${f.origin_country ?? "India"} → ${f.destination_country}` : null], ["Ports", f.port_loading || f.port_discharge ? `${f.port_loading ?? "—"} → ${f.port_discharge ?? "—"}` : null],
                  ["Mode / Incoterm", f.transport_mode || f.incoterm ? `${f.transport_mode ?? "—"} / ${f.incoterm ?? "—"}` : null]] as const).map(([k, v]) => (
-                <Fragment key={k}><dt>{k}</dt><dd>{v ?? <span style={{ color: "var(--red)" }}>missing</span>}</dd></Fragment>
+                <Fragment key={k}><dt>{k}</dt><dd>{v ?? (s.intake?.raw_text ? <span style={{ color: "var(--red)" }}>missing</span> : <span className="faint">not declared</span>)}</dd></Fragment>
               ))}
             </dl>
             <IncotermEdit s={s} onSaved={(x) => { setS(x); onToast("Shipment details updated"); }} />
