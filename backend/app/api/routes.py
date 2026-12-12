@@ -213,14 +213,22 @@ def audit_trail(sid: int, db: Session = Depends(get_db)):
 
 @router.post("/shipments/{sid}/approve", response_model=ShipmentDetail, tags=["approval"])
 def approve(sid: int, body: ApprovalIn, db: Session = Depends(get_db)):
-    """A named person approves the reconciled data. Refused while the data has blockers; any later change supersedes it."""
+    """A named person approves the reconciled data. Refused while the data has blockers, or when the bank account changed and no
+    reason is given; any later change supersedes it."""
     s = _shipment(db, sid)
     pipeline.analyze(db, s)
     blockers = approval.blockers(s)
     if blockers:
         raise HTTPException(409, "Cannot approve yet: " + "; ".join(blockers) + ".")
-    approval.approve(s, body.name.strip(), body.role.strip())
-    pipeline.audit(db, sid, "data_approved", by=body.name.strip(), role=body.role.strip())
+    bank = history.bank_change(db, s)
+    if bank:
+        reason = (body.bank_reason or "").strip()
+        if len(reason) < 5:
+            raise HTTPException(409, f"The bank account on the invoice ({bank['now']}) is not the one on the last approved order ({bank['before']}, {bank['reference']}). "
+                                     "Check it with your accounts team, then write what was checked to approve.")
+        bank["reason"] = reason
+    approval.approve(s, body.name.strip(), body.role.strip(), bank)
+    pipeline.audit(db, sid, "data_approved", by=body.name.strip(), role=body.role.strip(), **({"bank_change": bank} if bank else {}))
     db.commit()
     return get_shipment(sid, db)
 

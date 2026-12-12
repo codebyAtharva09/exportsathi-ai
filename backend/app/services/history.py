@@ -1,7 +1,8 @@
 """What earlier shipments to the same buyer say about this one.
 
 Only values a named person approved are used as reference, and nothing here changes a document, a finding or the
-readiness score: a new price is usually a new deal, not a mistake. The bank account is the one to look at twice.
+readiness score: a new price is usually a new deal, not a mistake. A changed bank account is the exception: the
+shipment can be approved only with a written reason, which goes into the history and the proof pack.
 """
 from __future__ import annotations
 
@@ -48,9 +49,25 @@ def earlier(db: Session, s: Shipment) -> list[Shipment]:
             if o.buyer and _same_company(me, _company(o.buyer)) and not (any(mine) and _numbers(o) == mine)]
 
 
+def _approved(past: list[Shipment]) -> list[Shipment]:
+    return sorted((o for o in past if approval.is_approved(o)), key=lambda o: str((o.approval or {}).get("at")), reverse=True)
+
+
+def _last_bank(good: list[Shipment]) -> tuple[Shipment, str] | None:
+    return next(((o, a) for o in good if (a := _bank(o))), None)
+
+
+def bank_change(db: Session, s: Shipment) -> dict | None:
+    """The invoice names another bank account than the last approved shipment to this buyer. Approval then needs a written reason."""
+    acct, prev = _bank(s), _last_bank(_approved(earlier(db, s)))
+    if not acct or not prev or acct == prev[1]:
+        return None
+    return {"now": _mask(acct), "before": _mask(prev[1]), "reference": prev[0].reference}
+
+
 def reference(db: Session, s: Shipment) -> dict:
     past = earlier(db, s)
-    good = sorted((o for o in past if approval.is_approved(o)), key=lambda o: str((o.approval or {}).get("at")), reverse=True)
+    good = _approved(past)
     g, rows = s.golden_record or {}, []
 
     def add(label: str, now, before, o: Shipment, same: bool, note: str = "", alert: bool = False) -> None:
@@ -58,10 +75,10 @@ def reference(db: Session, s: Shipment) -> dict:
                      "shipment_id": o.id, "reference": o.reference, "approved_at": (o.approval or {}).get("at")})
 
     acct = _bank(s)
-    prev = next(((o, _bank(o)) for o in good if _bank(o)), None)
+    prev = _last_bank(good)
     if acct and prev:
         add("Bank account on the invoice", _mask(acct), _mask(prev[1]), prev[0], acct == prev[1],
-            "Confirm the account by phone, on a number you already have, before the buyer pays.", alert=True)
+            "Check it with your own accounts team before this invoice goes out.", alert=True)
     for k, label in TERMS.items():
         o = next((o for o in good if (o.golden_record or {}).get(k)), None)
         if o and g.get(k):

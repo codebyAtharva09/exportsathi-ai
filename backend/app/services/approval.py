@@ -46,9 +46,8 @@ def blockers(s: Shipment) -> list[str]:
     r = sum(1 for d in s.discrepancies if d.status == "review")
     if r:
         out.append(f"{r} item{' is' if r == 1 else 's are'} marked for manual review")
-    items = (s.golden_record or {}).get("items") or []
-    if not s.confirmed_hs and any(len(i.get("hs_code") or "") != 8 for i in items):
-        out.append("An 8-digit HS code is missing on at least one line")
+    if s.documents and not s.confirmed_hs:  # the documents agreeing on a code does not make it right
+        out.append("The HS code has not been confirmed by a person")
     return out
 
 
@@ -57,11 +56,12 @@ def state(s: Shipment) -> dict:
     if not a:
         return {"status": "not_approved", "by": None, "role": None, "at": None, "blockers": blockers(s)}
     ok = a.get("fingerprint") == reviewed(s)
-    return {"status": "approved" if ok else "superseded", "by": a["by"], "role": a.get("role"), "at": a["at"], "blockers": blockers(s)}
+    return {"status": "approved" if ok else "superseded", "by": a["by"], "role": a.get("role"), "at": a["at"], "blockers": blockers(s), "bank_change": a.get("bank_change")}
 
 
-def approve(s: Shipment, by: str, role: str) -> dict:
-    s.approval = {"by": by, "role": role, "at": now().isoformat(), "fingerprint": reviewed(s)}
+def approve(s: Shipment, by: str, role: str, bank_change: dict | None = None) -> dict:
+    """bank_change: the account on the invoice differs from the last approved order, and the reason the approver gave for accepting it."""
+    s.approval = {"by": by, "role": role, "at": now().isoformat(), "fingerprint": reviewed(s), **({"bank_change": bank_change} if bank_change else {})}
     return state(s)
 
 

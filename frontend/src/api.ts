@@ -70,7 +70,7 @@ export interface Golden {
   destination_country?: string; items?: Item[]; totals?: Record<string, number>; sources?: Record<string, string>;
   seller_details?: Party; buyer_details?: Party; purchase_order_doc_no?: string; commercial_invoice_doc_no?: string; [k: string]: unknown;
 }
-export interface Approval { status: "not_approved" | "approved" | "superseded"; by?: string | null; role?: string | null; at?: string | null; blockers: string[] }
+export interface Approval { status: "not_approved" | "approved" | "superseded"; by?: string | null; role?: string | null; at?: string | null; blockers: string[]; bank_change?: { now: string; before: string; reference: string; reason: string } | null }
 export interface Shipment extends ShipmentSummary {
   approval?: Approval;
   intake: { raw_text?: string; fields?: IntakeFields; source?: Record<string, string>; completed_actions?: string[]; hs_lines?: Record<string, string> };
@@ -188,7 +188,7 @@ export const api = {
   sources: () => req<SourcesInfo>("/api/sources"),
   sourceSearch: (q: string) => req<{ query: string; hits: SourceHit[] }>(`/api/sources/search?q=${encodeURIComponent(q)}&k=10`),
   sourceFileUrl: (docId: string, page?: number) => `${BASE}/api/sources/${docId}/file${page ? `#page=${page}` : ""}`,
-  approve: (sid: number, name: string, role: string) => post<Shipment>(`/api/shipments/${sid}/approve`, { name, role }),
+  approve: (sid: number, name: string, role: string, bank_reason?: string) => post<Shipment>(`/api/shipments/${sid}/approve`, { name, role, bank_reason }),
   correctionRequest: (sid: number, docType: string) => req<{ to_role: string; subject: string; body: string; items: number }>(`/api/shipments/${sid}/correction-request?doc_type=${encodeURIComponent(docType)}`),
   highlight: (did: number, field: string) => req<Highlight>(`/api/documents/${did}/highlight?field=${encodeURIComponent(field)}`),
   quality: () => req<Record<string, unknown>>("/api/quality"),

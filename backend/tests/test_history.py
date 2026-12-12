@@ -95,3 +95,35 @@ def test_search_lists_recent_and_filters(client, orders):
     r = client.get("/api/search", params={"q": "basmati", "buyer": BUYER, "approved": True}).json()
     assert r and {x["shipment_id"] for x in r} == {orders[0]} and r[0]["reference"] and r[0]["approved"]
     assert client.get("/api/search", params={"q": "RO-INV-3"}).json()[0]["doc_no"] == "RO-INV-3"
+
+
+def test_changed_bank_account_needs_a_written_reason(client, orders):
+    sid = load(client, 4, account="99900033334444")
+    client.post(f"/api/shipments/{sid}/hs/confirm", json={"hs_code": "10063012"})
+    client.post(f"/api/shipments/{sid}/fix-all")
+    person = {"name": "Asha Rao", "role": "Export manager"}
+    r = client.post(f"/api/shipments/{sid}/approve", json=person)
+    assert r.status_code == 409 and "4444" in r.json()["detail"] and "2222" in r.json()["detail"]
+    assert client.post(f"/api/shipments/{sid}/approve", json={**person, "bank_reason": "  ok "}).status_code == 409
+    r = client.post(f"/api/shipments/{sid}/approve", json={**person, "bank_reason": "New account confirmed by the accounts head"})
+    assert r.status_code == 200 and r.json()["approval"]["bank_change"]["reason"].startswith("New account")
+    import fitz
+
+    text = " ".join("".join(p.get_text() for p in fitz.open(stream=client.get(f"/api/shipments/{sid}/proof-pack.pdf").content)).split())
+    assert "Bank account changed" in text and "ending 4444" in text and "accounts head" in text and "99900033334444" not in text
+
+
+def test_approval_needs_a_confirmed_hs_code(client):
+    sid = load(client, 5, buyer="Single Order Grains LLC")
+    client.post(f"/api/shipments/{sid}/fix-all")
+    r = client.post(f"/api/shipments/{sid}/approve", json={"name": "Asha Rao", "role": "Export manager"})
+    assert r.status_code == 409 and "HS code has not been confirmed" in r.json()["detail"]
+
+
+def test_confirmed_code_is_named_in_the_difference(client):
+    s = client.post("/api/demo/seed").json()
+    sid = s.get("shipment_id") or s["id"]
+    line = client.get(f"/api/shipments/{sid}").json()["golden_record"]["items"][0]["description"]
+    r = client.post(f"/api/shipments/{sid}/hs/confirm", json={"hs_code": "10063012", "line": line}).json()
+    m = [d["message"] for d in r["discrepancies"] if d["code"] == "item_hs_code_mismatch"]
+    assert m and "Confirmed by exporter 10063012" in m[0] and "None" not in m[0]

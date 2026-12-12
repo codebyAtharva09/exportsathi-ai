@@ -48,4 +48,6 @@ def next_step(s: Shipment) -> tuple[str, str]:
     st = approval.state(s)["status"]
     if st == "approved":
         return "done", "Hand off for filing"
+    if s.documents and not s.confirmed_hs:
+        return "hs", "Confirm the HS code"
     return "approve", "Approve again: data changed" if st == "superseded" else "Approve the shipment data"

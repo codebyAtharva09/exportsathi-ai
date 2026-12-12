@@ -145,6 +145,7 @@ def proof_pack_pdf(s: Shipment, events: list) -> bytes:
         ["Value", f"{cur} {total:,.2f}".strip() if total else "not stated"], ["Generated at", _ts(datetime.now(timezone.utc))],
         ["Readiness score", f"{round(s.readiness_score)} / 100  (preparation score, not customs clearance)"],
         ["Approval status", appr],
+        *([["Bank account changed", f"Invoice: account {bank['now']}. Last approved order ({bank['reference']}): account {bank['before']}. Reason given at approval: {bank['reason']}"]] if (bank := ap.get("bank_change")) else []),
         ["Approval fingerprint (at approval)", ap.get("fingerprint") or "none, not approved"],
         ["Fingerprint of the data now", approval.reviewed(s)],
     ], [52, 130], head=False, mono_cols=()))

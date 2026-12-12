@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "../api";
-import type { GeneratedDoc, Shipment } from "../api";
+import type { BuyerHistory, GeneratedDoc, Shipment } from "../api";
 import { fmtDateTime } from "../text";
 import { Seal } from "../illustrations";
 import { Badge, Heading, Icon, Panel, Spinner } from "../ui";
@@ -17,6 +17,9 @@ export default function Approval({ s, onChange, onToast, children }: { children?
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [docs, setDocs] = useState<GeneratedDoc[] | null>(null);
+  const [bank, setBank] = useState<BuyerHistory["rows"][number] | null>(null);
+  const [reason, setReason] = useState("");
+  useEffect(() => { let live = true; api.history(s.id).then((h) => { if (live) setBank(h.rows.find((r) => r.alert) ?? null); }).catch(() => { if (live) setBank(null); }); return () => { live = false; }; }, [s.id, s.updated_at]);
 
   const loadDocs = useCallback(() => { api.generated(s.id).then(setDocs).catch(() => setDocs([])); }, [s.id]);
   useEffect(() => { loadDocs(); }, [loadDocs, s.updated_at, ap.status]);
@@ -35,7 +38,7 @@ export default function Approval({ s, onChange, onToast, children }: { children?
 
   const approve = async () => {
     setBusy(true); setErr("");
-    try { onChange(await api.approve(s.id, name.trim(), role.trim())); onToast("Data approved"); }
+    try { onChange(await api.approve(s.id, name.trim(), role.trim(), bank ? reason.trim() : undefined)); onToast("Data approved"); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   if (!s.documents.length) return <div className="empty">Upload documents first.</div>;
@@ -51,12 +54,21 @@ export default function Approval({ s, onChange, onToast, children }: { children?
           {ap.status === "superseded" && <p className="who">This data was approved by <b>{ap.by ?? "someone"}</b>{ap.role ? `, ${ap.role}` : ""}{ap.at ? ` on ${when(ap.at)}` : ""}, but the data has changed since. Approve again after checking the changes.</p>}
           {ap.status === "not_approved" && <p className="who">Documents generated after approval carry the approver's name; before approval they are marked draft.</p>}
           {blocked && <div><b>Cannot approve yet</b><ul>{ap.blockers.map((b) => <li key={b}>{b}</li>)}</ul></div>}
+          {approved && ap.bank_change && <p className="who">Bank account changed, {ap.bank_change.before} to {ap.bank_change.now}. Reason given: <b>{ap.bank_change.reason}</b></p>}
+          {!approved && bank && (
+            <div className="error" role="alert" style={{ margin: 0 }}>
+              <b>Bank account changed.</b> This invoice says {bank.now}. The last approved order to this buyer ({bank.reference}) said {bank.before}. {bank.note}
+              <label style={{ display: "block", marginTop: 8 }}>What did you check? (needed to approve)
+                <input className="inp" style={{ width: "100%" }} maxLength={500} placeholder="For example: new account confirmed by the accounts head" value={reason} onChange={(e) => setReason(e.target.value)} />
+              </label>
+            </div>
+          )}
           {err && <div className="error" role="alert" style={{ margin: 0 }}>{err}</div>}
           {!approved && (
             <div className="sign">
               <label>Approver name<input className="inp" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} /></label>
               <label>Approver role<input className="inp" placeholder="Role, e.g. Export manager" value={role} onChange={(e) => setRole(e.target.value)} /></label>
-              <button className="btn primary" onClick={approve} disabled={busy || blocked || !name.trim() || !role.trim()}>{busy ? <Spinner /> : <Icon name="check" size={15} />}Approve data</button>
+              <button className="btn primary" onClick={approve} disabled={busy || blocked || !name.trim() || !role.trim() || (!!bank && reason.trim().length < 5)}>{busy ? <Spinner /> : <Icon name="check" size={15} />}Approve data</button>
             </div>
           )}
           <p className="note">This approves the shipment data. It is not customs clearance. The name and role are typed by you and are not verified: sign-in is not built yet, so anyone using this screen can enter any name. The approval is recorded in the history tab.</p>

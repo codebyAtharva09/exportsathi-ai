@@ -96,6 +96,7 @@ class IntakeUpdate(BaseModel):
 class ApprovalIn(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     role: str = Field(default="", max_length=100)
+    bank_reason: str | None = Field(None, max_length=500)  # required when the invoice names another bank account than the last approved order
 
 
 class ExchangeRate(BaseModel):

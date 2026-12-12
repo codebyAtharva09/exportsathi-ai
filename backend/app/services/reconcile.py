@@ -423,7 +423,7 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
                 if source == "_confirmed":
                     vals = {**vals, "confirmed by exporter": line_hs}
                 findings.append(Finding(f"item_{fname}_mismatch", sev, fname,
-                                        f"{FIELD_LABELS[fname]} for '{desc}' differs: " + "; ".join(f"{DOC_LABELS.get(dt)} {fmt(vals[dt])}" for dt in vals),
+                                        f"{FIELD_LABELS[fname]} for '{desc}' differs: " + "; ".join(f"{DOC_LABELS.get(dt) or dt.capitalize()} {fmt(vals[dt])}" for dt in vals),
                                         values=vals, item_index=gi,
                                         suggestion={"value": value, "reason": reason, "apply_to": [by_type[dt].id for dt in wrong],
                                                     "item_positions": {str(by_type[dt].id): group[dt][0] for dt in wrong}}))
