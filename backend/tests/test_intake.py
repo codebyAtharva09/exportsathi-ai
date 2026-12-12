@@ -29,16 +29,33 @@ def test_missing_fields_produce_questions():
 
 def test_hs_needs_clarification_when_ambiguous():
     plain = hs_recommend("rice")
-    assert plain["needs_clarification"] and {"10063020", "10063090"} <= {c["hs_code"] for c in plain["candidates"]}
-    clear = hs_recommend("1121 golden sella basmati rice")
-    assert not clear["needs_clarification"] and clear["candidates"][0]["hs_code"] == "10063020"
-    assert clear["candidates"][0]["reasons"]
+    assert plain["needs_clarification"]
+    # Since 01.05.2025 basmati has two 8-digit lines (DGFT, Notification 10/2025-26); the exporter must choose.
+    basmati = hs_recommend("1121 golden sella basmati rice")
+    top2 = {c["hs_code"] for c in basmati["candidates"][:2]}
+    assert basmati["needs_clarification"] and top2 == {"10063012", "10063092"}
+    assert basmati["candidates"][0]["reasons"]
 
 
 def test_no_fabricated_incentive_rates():
-    inc = knowledge.incentives([{"hs_code": "10063020", "amount": 36000, "description": "basmati"}], "USD")
-    assert inc["total_benefit_inr"] is None and inc["status"] == "unavailable"
-    assert all(sc["message"] == "Rate unavailable for verification" for sc in inc["lines"][0]["schemes"])
+    # Legacy line 10063020: the 0.9% rate is cited, but it was omitted w.e.f. 01.05.2025, so no figure.
+    inc = knowledge.incentives([{"hs_code": "10063020", "amount": 36000, "description": "basmati"}], "USD", on="08-12-2026")
+    assert inc["total_benefit_inr"] is None
+    assert all(sc["status"] != "estimated" and sc["benefit_inr"] is None for sc in inc["lines"][0]["schemes"])
+    # Current line, shipment after the last verified RoDTEP validity date (31.03.2026): rate shown, no figure.
+    inc = knowledge.incentives([{"hs_code": "10063012", "amount": 36000}], "USD", on="08-12-2026")
+    rod = inc["lines"][0]["schemes"][0]
+    assert rod["rate_pct"] == 0.9 and rod["benefit_inr"] is None and "31.03.2026" in rod["message"]
+    # Lines without official evidence in the source set stay 'Rate unavailable for verification'.
+    inc = knowledge.incentives([{"hs_code": "09103030", "amount": 1000}], "USD")
+    assert inc["lines"][0]["schemes"][0]["message"] == "Rate unavailable for verification"
+
+
+def test_calculation_only_inside_verified_window():
+    inc = knowledge.incentives([{"hs_code": "10063012", "amount": 36000}], "USD", on="01-02-2026")
+    rod = inc["lines"][0]["schemes"][0]
+    assert rod["status"] == "estimated" and rod["benefit_inr"] == round(36000 * 84.0 * 0.009)
+    assert all(c["verification"] == "verified_on_page" for c in rod["citations"])
 
 
 def test_full_flow_request_to_verified():
@@ -47,7 +64,9 @@ def test_full_flow_request_to_verified():
         sid = s["id"]
         assert s["status"] == "draft" and any(f["key"] == "hs" for f in s["analysis"]["readiness_detail"]["factors"])
         assert c.post(f"/api/shipments/{sid}/hs/confirm", json={"hs_code": "123"}).status_code == 422
-        s = c.post(f"/api/shipments/{sid}/hs/confirm", json={"hs_code": "10063020"}).json()
+        r = c.post(f"/api/shipments/{sid}/hs/confirm", json={"hs_code": "10063020"})
+        assert r.status_code == 422 and "omitted" in r.json()["detail"]
+        s = c.post(f"/api/shipments/{sid}/hs/confirm", json={"hs_code": "10063012"}).json()
         pending = s["analysis"]["readiness_detail"]["pending_actions"]
         assert "APEDA RCMC" in pending
         before = s["readiness_score"]

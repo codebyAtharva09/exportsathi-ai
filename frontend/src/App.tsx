@@ -7,6 +7,7 @@ import Shipments from "./pages/Shipments";
 import Workspace from "./pages/Workspace";
 import Repository from "./pages/Repository";
 import HsFinder from "./pages/HsFinder";
+import Sources from "./pages/Sources";
 import XportPro from "./pages/XportPro";
 import NewShipment from "./pages/NewShipment";
 
@@ -30,6 +31,7 @@ const NAV = [
   { group: "Intelligence" },
   { path: "/repository", label: "Document Repository", icon: "search" },
   { path: "/hs", label: "HS Code & Compliance", icon: "tag" },
+  { path: "/sources", label: "Official Sources", icon: "shield" },
   { group: "Integrations" },
   { path: "/xportpro", label: "XportPRO Connector", icon: "link" },
 ] as const;
@@ -46,6 +48,7 @@ export default function App() {
   else if (route.startsWith("/new")) { page = <NewShipment />; crumb = "New shipment request"; }
   else if (route.startsWith("/repository")) { page = <Repository />; crumb = "Document Repository"; }
   else if (route.startsWith("/hs")) { page = <HsFinder />; crumb = "HS Code & Compliance"; }
+  else if (route.startsWith("/sources")) { page = <Sources />; crumb = "Official Sources"; }
   else if (route.startsWith("/xportpro")) { page = <XportPro />; crumb = "XportPRO Connector"; }
 
   // Embedded inside XportPRO: no sidebar or top bar, just the assistant.

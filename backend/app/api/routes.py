@@ -14,7 +14,7 @@ from ..core.db import get_db, is_sqlite
 from ..models import AuditLog, Discrepancy, Document, Shipment
 from ..schemas import (ActionToggle, DiscrepancyAction, DocumentOut, FieldsUpdate, HsConfirm, IntakeText, IntakeUpdate, ShipmentCreate,
                        ShipmentDetail, ShipmentOut)
-from ..services import docgen, extractor, intake, knowledge, llm, pipeline
+from ..services import docgen, evidence, extractor, intake, knowledge, llm, pipeline, rag
 
 router = APIRouter(prefix="/api")
 
@@ -312,6 +312,11 @@ def confirm_hs(sid: int, body: HsConfirm, db: Session = Depends(get_db)):
     s = _shipment(db, sid)
     if not knowledge.hs_lookup(body.hs_code):
         raise HTTPException(400, f"{body.hs_code} is not in the tariff master; check it against ITC(HS) Schedule 2")
+    ts = evidence.tariff_status(body.hs_code)
+    if ts and ts["status"] == "omitted":
+        c = ts["citations"][0]
+        raise HTTPException(422, f"{body.hs_code} was omitted from the tariff w.e.f. {ts['effective']} ({c['title']}, p.{c['page']}). "
+                                 f"Choose a current line: {', '.join(ts['replaced_by'])}.")
     s.confirmed_hs = body.hs_code
     pipeline.audit(db, sid, "hs_confirmed_by_exporter", hs_code=body.hs_code)
     pipeline.analyze(db, s)
@@ -341,3 +346,43 @@ def export_plan(sid: int, db: Session = Depends(get_db)):
     pipeline.audit(db, sid, "export_plan_generated")
     db.commit()
     return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{s.reference}_export_plan.pdf"'})
+
+
+# ---------------------------------------------------------------- official sources (RAG)
+
+@router.get("/sources", tags=["sources"])
+def sources_list():
+    """Source manifest (official documents, URLs, dates) plus index status. 'unavailable' lists what could not be retrieved."""
+    m = rag.manifest()
+    return {"manifest_version": m["manifest_version"], "policy": m["policy"], "index": rag.status(),
+            "documents": m["documents"], "unavailable": m.get("unavailable", [])}
+
+
+@router.get("/sources/search", tags=["sources"])
+def sources_search(q: str = Query(..., min_length=2), k: int = Query(8, ge=1, le=25), doc: str | None = None):
+    """Hybrid retrieval over the official documents. Every hit carries document, page and source URL."""
+    return {"query": q, "hits": rag.search(q, k, doc)}
+
+
+@router.get("/sources/{doc_id}/pages/{page}", tags=["sources"])
+def sources_page(doc_id: str, page: int):
+    text = rag.page_text(doc_id, page)
+    if text is None:
+        raise HTTPException(404, "Page not in the index")
+    return {"doc_id": doc_id, "page": page, "text": text, **{k: v for k, v in rag._citation(doc_id, page).items() if k != "page"}}
+
+
+@router.get("/sources/{doc_id}/file", tags=["sources"])
+def sources_file(doc_id: str):
+    d = next((x for x in rag.manifest()["documents"] if x["id"] == doc_id), None)
+    if not d:
+        raise HTTPException(404, "Unknown source")
+    return FileResponse(rag.SRC / d["file"], media_type="application/pdf", filename=d["file"])
+
+
+@router.get("/evidence/{hs}", tags=["sources"])
+def hs_evidence(hs: str, on: str | None = None):
+    """Everything the product states about a tariff line, each with document, page and live verification status."""
+    if not knowledge.hs_master().get(hs):
+        raise HTTPException(404, f"{hs} is not in the tariff master")
+    return evidence.line_evidence(hs, evidence.parse_date(on))

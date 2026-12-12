@@ -3,7 +3,7 @@ import type { DragEvent, ReactNode } from "react";
 import { api, DOC_LABEL, DOC_SHORT, inr, num } from "../api";
 import type { Discrepancy, DocumentT, Item, Shipment } from "../api";
 import { go } from "../App";
-import { Badge, Gauge, Heading, Icon, Panel, Spinner, statusTone } from "../ui";
+import { Badge, Cites, Gauge, Heading, Icon, Panel, Spinner, statusTone } from "../ui";
 import { HsPicker } from "./NewShipment";
 
 type Tab = "plan" | "documents" | "crosscheck" | "issues" | "compliance" | "generate" | "audit";
@@ -334,7 +334,7 @@ function Issues({ s, reload, onToast }: { s: Shipment; reload: () => void; onToa
               <div className="fix">
                 <Icon name="spark" size={15} />
                 {d.suggestion.value !== undefined && <>Suggested value <span className="val">{num(d.suggestion.value)}</span></>}
-                <span className="muted">{d.suggestion.reason}</span>
+                <span className="muted">{d.suggestion.reason}</span>{d.suggestion.citation && <Cites cites={[d.suggestion.citation]} />}
                 {d.suggestion.apply_to && d.suggestion.apply_to.length > 0 && <span className="faint">→ updates {d.suggestion.apply_to.map(docName).join(", ")}</span>}
               </div>
             )}
@@ -362,24 +362,28 @@ function ComplianceTab({ s }: { s: Shipment }) {
         <Heading title="Export policy (ITC-HS)" sub={`Rule base v${c.rule_version}`} />
         <div className="panel-body">
           {c.policies.map((p) => (
-            <div key={p.hs_code} className="row" style={{ alignItems: "flex-start", marginBottom: 10 }}>
+            <div key={p.hs_code + (p.name ?? "")} className="row" style={{ alignItems: "flex-start", marginBottom: 10 }}>
               <span className="mono" style={{ fontWeight: 700 }}>{p.hs_code}</span>
-              <div style={{ flex: 1 }}><b>{p.description}</b> · {p.policy}{p.note && <div className="faint">{p.note}</div>}<div className="faint">Source: {p.source} · EPC: {p.epc}</div></div>
+              <div style={{ flex: 1 }}><b>{p.name ?? p.description}</b> · {p.policy}{p.note && <div className="faint">{p.note}</div>}
+                {p.caveat && <div className="faint"><i>{p.caveat}</i></div>}
+                <Cites cites={p.citations} />{!p.citations?.length && <div className="faint">Source: {p.source} · EPC: {p.epc}</div>}</div>
               {sev(p.severity)}<Verified ok={p.verified} />
             </div>
           ))}
         </div>
       </Panel>
       <Panel>
-        <Heading title="Export incentives" sub="Potentially applicable schemes · estimates only where the rate is verified" right={<Badge tone={inc?.status === "verified" ? "ok" : "warning"}>{inc?.status === "verified" ? "rates verified" : "rates not yet verified"}</Badge>} />
+        <Heading title="Export incentives" sub="Potentially applicable schemes · estimates only where the rate is verified" right={<Badge tone={inc?.status === "verified" ? "ok" : "warning"}>{inc?.status === "verified" ? "rates verified" : inc?.status === "cited_not_calculated" ? "rates cited · not calculated" : "rates not yet verified"}</Badge>} />
         <div className="panel-body">
           {inc?.total_benefit_inr != null ? <><div className="money">{inr(inc.total_benefit_inr)}</div><div className="faint" style={{ marginBottom: 10 }}>estimate at {inc.currency} 1 = ₹{inc.fx_rate} · {inc.fx_note}</div></>
-            : <div className="muted" style={{ marginBottom: 10 }}>No ₹ estimate: the applicable rates have not been verified against the current schedules. ExportSathi never guesses a rate.</div>}
+            : <div className="muted" style={{ marginBottom: 10 }}>No ₹ estimate{inc?.as_of ? ` for a shipment dated ${inc.as_of}` : ""}: a figure is shown only when the rate is verified on its official page and the line and scheme are confirmed in force on that date. ExportSathi never guesses a rate.</div>}
           <table className="t"><thead><tr><th>Product</th><th>Scheme</th><th className="num">Rate</th><th className="num">Estimate</th></tr></thead>
             <tbody>{inc?.lines.flatMap((l) => l.schemes.map((sc) => (
               <tr key={l.hs_code + l.description + sc.scheme}><td>{l.description}<div className="faint mono">{l.hs_code}</div></td><td>{sc.scheme}</td>
-                <td className="num">{sc.rate_pct != null ? `${sc.rate_pct}%` : "—"}</td>
-                <td className="num">{sc.benefit_inr != null ? <>{inr(sc.benefit_inr)}<div className="faint">{sc.source} · {sc.effective_date}</div></> : <Badge tone="warning">Rate unavailable for verification</Badge>}</td></tr>)))}</tbody></table>
+                <td className="num">{sc.rate_pct != null ? `${sc.rate_pct}%` : sc.rate_text ?? "—"}</td>
+                <td className="num" style={{ maxWidth: 330 }}>{sc.benefit_inr != null ? <>{inr(sc.benefit_inr)}</> : sc.status === "rate_found_not_applied" ? <Badge tone="blue">rate cited · not calculated</Badge> : <Badge tone="warning">Rate unavailable for verification</Badge>}
+                  {(sc.message && sc.status !== "rate_unavailable" || sc.reason) && <div className="faint" style={{ textAlign: "left" }}>{sc.status === "rate_unavailable" ? sc.reason : sc.message}</div>}
+                  <Cites cites={sc.citations} /></td></tr>)))}</tbody></table>
           <div style={{ marginTop: 10 }}>{[...new Map((inc?.lines ?? []).flatMap((l) => l.schemes).map((sc) => [sc.scheme, sc.basis])).entries()].map(([k, v]) => <div key={k} className="faint"><b>{k}:</b> {v}</div>)}</div>
           <div className="faint" style={{ marginTop: 8 }}>{inc?.note}</div>
           {inc?.other_schemes.map((o) => <div key={o.code} className="faint">Also assess <b>{o.name}</b> ({o.basis}) · {o.source}</div>)}

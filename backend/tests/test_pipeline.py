@@ -56,7 +56,15 @@ def test_suggestions_follow_source_of_truth(client, shipment):
 def test_fix_all_verifies_shipment(client, shipment):
     before = client.get(f"/api/shipments/{shipment}").json()["readiness_score"]
     r = client.post(f"/api/shipments/{shipment}/fix-all").json()
-    assert r["applied"] >= 8 and r["status"] == "verified" and r["readiness"] > before
+    assert r["applied"] >= 8 and r["readiness"] > before
+    # The sample documents use HS 10063020, omitted from the tariff w.e.f. 01.05.2025. The app cannot choose
+    # between the two current basmati lines itself, so the shipment stays in review until the exporter confirms one.
+    s = client.get(f"/api/shipments/{shipment}").json()
+    open_crit = [d for d in s["discrepancies"] if d["severity"] == "critical" and d["status"] == "open"]
+    assert r["status"] == "review" and {d["code"] for d in open_crit} == {"hs_line_omitted"}
+    client.post(f"/api/shipments/{shipment}/hs/confirm", json={"hs_code": "10063012"})
+    r = client.post(f"/api/shipments/{shipment}/fix-all").json()
+    assert r["status"] == "verified"
     g = client.get(f"/api/shipments/{shipment}").json()["golden_record"]
     assert g["incoterm"] == "FOB" and g["totals"]["amount"] == 36000
 
@@ -71,7 +79,7 @@ def test_generation(client, shipment):
 
 def test_search_and_knowledge(client, shipment):
     assert client.get("/api/search", params={"q": "basmati"}).json()
-    assert hs_search("golden sella basmati rice")[0]["hs_code"] == "10063020"
+    assert hs_search("golden sella basmati rice")[0]["hs_code"] in {"10063012", "10063092"}  # current lines since 01.05.2025
     plan = compliance_plan(["10063020"], "UAE")
     assert any("RCAC" in r["name"] for r in plan["registrations"]) and plan["fta"] == "India–UAE CEPA"
 

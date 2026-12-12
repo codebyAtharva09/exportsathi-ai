@@ -43,6 +43,9 @@ async def api_key_and_timing(request: Request, call_next):
 @app.on_event("startup")
 def _startup() -> None:
     init_db()
+    from .services import rag
+
+    rag.build_in_background()  # official-source index; rebuilt only when the manifest or a PDF changes
 
 
 app.include_router(router)

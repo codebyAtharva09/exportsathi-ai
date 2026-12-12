@@ -10,8 +10,9 @@ import yaml
 from rapidfuzz import fuzz, process
 
 KDIR = Path(__file__).resolve().parents[1] / "knowledge"
-RATE_NOTE = ("Benefits are calculated only for lines whose rate has been verified against the current RoDTEP Appendix 4R / "
-             "CBIC Drawback Schedule (source and effective date shown). Estimated eligibility is not confirmed entitlement.")
+RATE_NOTE = ("A benefit is calculated only when the rate is found on the cited page of the official schedule AND the tariff line "
+             "and the scheme are confirmed in force on the shipment date by an official document in the source set. "
+             "Otherwise the cited rate is shown without a figure. Estimated eligibility is not confirmed entitlement.")
 FX_NOTE = "Indicative conversion for estimation only; the Shipping Bill uses the CBIC-notified exchange rate."
 INDICATIVE_FX = {"USD": 84.0, "EUR": 91.0, "GBP": 107.0, "AED": 22.9, "INR": 1.0}
 SCHEME_BASIS = {"RoDTEP": "% of FOB value for the 8-digit line, subject to per-unit caps, claimed on the Shipping Bill (RoDTEP Appendix 4R)",
@@ -73,13 +74,16 @@ def hs_search(query: str, limit: int = 5) -> list[dict]:
         specific = sum(1 for k in kws if kw_hit(k, q) and freq.get(k, 1) == 1)
         generic = sum(1 for k in kws if kw_hit(k, q) and freq.get(k, 1) > 1)
         neg = any(k.startswith("non-") and kw_hit(k[4:], q) for k in kws) and "non" not in q  # "basmati rice" is not "non-basmati"
-        score = sc * 0.6 + 35 * min(specific, 2) + 5 * generic - (15 if neg else 0)
+        omitted = row.get("line_status", "").startswith("omitted")  # legacy tariff line: keep visible, rank below current lines
+        score = sc * 0.6 + 35 * min(specific, 2) + 5 * generic - (15 if neg else 0) - (20 if omitted else 0)
         out.append(dict(row, score=max(1, min(99, round(score)))))
     return sorted(out, key=lambda r: -r["score"])[:limit]
 
 
 def compliance_plan(hs_codes: list[str], destination: str | None) -> dict:
     """Documents, registrations and destination rules that apply to this shipment, each with its source."""
+    from . import evidence
+
     r = rules()
     docs = [dict(d, scope="all exports") for d in r["common_documents"]]
     regs = [dict(x, scope="all exports", verified=bool(x.get("verified"))) for x in r["common_registrations"]]
@@ -97,10 +101,21 @@ def compliance_plan(hs_codes: list[str], destination: str | None) -> dict:
             if d["name"] not in {x["name"] for x in docs}:
                 docs.append(dict(d, scope=f"HS chapter {ch}"))
         if row:
+            ev = evidence.policy(hs)
             policies.append({"hs_code": hs, "description": row["description"], "policy": row["policy"],
-                             "note": row["policy_note"], "epc": row["epc"], "source": "ITC(HS) Schedule 2 (DGFT)",
-                             "verified": row.get("policy_verified", "").lower() == "yes",
+                             "note": (ev or {}).get("statement") or row["policy_note"], "epc": row["epc"],
+                             "source": (f"{ev['citations'][0]['title']}, p.{ev['citations'][0]['page']}" if ev and ev["citations"] else "ITC(HS) Schedule 2 (DGFT) - not verified"),
+                             "citations": (ev or {}).get("citations", []), "caveat": (ev or {}).get("caveat"),
+                             "verified": bool(ev and ev["verified"]),
+                             "verification": (ev or {}).get("verification", "no_source"),
                              "severity": "action" if row["policy"] != "Free" or row["policy_note"] else "ok"})
+            ts = evidence.tariff_status(hs)
+            if ts and ts["status"] == "omitted":
+                policies.append({"hs_code": hs, "name": f"Reclassify: tariff line {hs} omitted", "description": row["description"],
+                                 "policy": "Omitted", "note": ts["statement"], "epc": row["epc"],
+                                 "source": f"{ts['citations'][0]['title']}, p.{ts['citations'][0]['page']}", "citations": ts["citations"],
+                                 "verified": ts["verified"], "verification": ts["verification"], "replaced_by": ts["replaced_by"],
+                                 "severity": "action"})
     dest = r["destinations"].get(destination or "", {})
     dest_rules = []
     if dest:
@@ -116,38 +131,45 @@ def compliance_plan(hs_codes: list[str], destination: str | None) -> dict:
             "destination_rules": dest_rules, "fta": dest.get("fta"), "action_count": actions}
 
 
-def incentives(items: list[dict], currency: str | None, fx_to_inr: float | None = None) -> dict:
-    """Assess RoDTEP/RoSCTL and Duty Drawback per HS line.
+def incentives(items: list[dict], currency: str | None, fx_to_inr: float | None = None, on=None, golden: dict | None = None) -> dict:
+    """Assess RoDTEP/RoSCTL and Duty Drawback per HS line from the evidence register (see services/evidence.py).
 
-    A ₹ figure is produced ONLY when the line's rate is marked verified in hs_master.csv with its source and
-    effective date. Otherwise the scheme is shown as 'Rate unavailable for verification'. Nothing is guessed.
+    A ₹ figure is produced ONLY when the rate is verified on its official page and the line and scheme are confirmed
+    in force on the shipment date. Otherwise the cited rate (if any) is shown with the reason no figure is given, or
+    'Rate unavailable for verification'. Nothing is guessed.
     """
+    from datetime import date
+
+    from . import evidence
+
+    on = evidence.parse_date(on) or date.today()
     fx = fx_to_inr or INDICATIVE_FX.get((currency or "INR").upper())
-    lines, total, verified_lines, unverified_lines = [], 0.0, 0, 0
+    bag = evidence.bag_weight(golden)
+    lines, total, estimated = [], 0.0, 0
+    any_rate_found = False
     for it in items or []:
         row = hs_lookup(it.get("hs_code"))
-        amount = it.get("amount") or ((it.get("qty") or 0) * (it.get("unit_price") or 0))
         if not row:
             continue
+        hs = it.get("hs_code") if hs_master().get(it.get("hs_code") or "") else row["hs_code"]
+        amount = it.get("amount") or ((it.get("qty") or 0) * (it.get("unit_price") or 0))
         fob_inr = amount * fx if (amount and fx) else None
-        scheme = "RoSCTL" if row["chapter"] in {"61", "62", "63"} else "RoDTEP"
-        verified = row.get("rate_verified", "").lower() == "yes"
-        schemes = []
-        for name, col, basis in [(scheme, "rodtep_rate", SCHEME_BASIS[scheme]), ("Duty Drawback (AIR)", "drawback_rate", SCHEME_BASIS["DBK"])]:
-            rate = row.get(col) or ""
-            if verified and rate and fob_inr is not None:
-                benefit = fob_inr * float(rate) / 100
-                total += benefit
-                schemes.append({"scheme": name, "status": "estimated", "rate_pct": float(rate), "benefit_inr": round(benefit), "basis": basis,
-                                "source": row.get("rate_source"), "effective_date": row.get("rate_effective_date")})
-            else:
-                schemes.append({"scheme": name, "status": "rate_unavailable", "rate_pct": None, "benefit_inr": None, "basis": basis,
-                                "message": "Rate unavailable for verification", "source": None, "effective_date": None})
-        verified_lines += verified
-        unverified_lines += not verified
-        lines.append({"hs_code": row["hs_code"], "description": it.get("description") or row["description"], "fob_inr": round(fob_inr) if fob_inr else None,
-                      "potentially_applicable": True, "schemes": schemes})
-    status = "verified" if lines and not unverified_lines else "partial" if verified_lines else "unavailable"
-    return {"status": status, "fx_rate": fx, "fx_note": FX_NOTE, "currency": currency, "lines": lines,
-            "total_benefit_inr": round(total) if verified_lines else None, "note": RATE_NOTE,
+        qty_kg = it.get("net_wt_kg") or (it.get("qty") if str(it.get("unit") or "").lower() in {"kg", "kgs"} else None)
+        if row["chapter"] in {"61", "62", "63"}:
+            first = {"scheme": "RoSCTL", "basis": SCHEME_BASIS["RoSCTL"], "status": "rate_unavailable", "message": evidence.UNAVAILABLE,
+                     "reason": "The RoSCTL schedule is not in the verified source set.", "rate_pct": None, "benefit_inr": None,
+                     "citations": [], "source": None, "effective_date": None}
+        else:
+            first = evidence.rodtep(hs, fob_inr, on)
+        schemes = [first, evidence.drawback(hs, qty_kg, bag, on)]
+        for sc in schemes:
+            if sc["status"] == "estimated":
+                total += sc["benefit_inr"]
+                estimated += 1
+            any_rate_found |= sc["status"] != "rate_unavailable"
+        lines.append({"hs_code": hs, "description": it.get("description") or row["description"], "fob_inr": round(fob_inr) if fob_inr else None,
+                      "potentially_applicable": True, "tariff_status": evidence.tariff_status(hs), "schemes": schemes})
+    status = "verified" if estimated else "cited_not_calculated" if any_rate_found else "unavailable"
+    return {"status": status, "as_of": on.isoformat(), "fx_rate": fx, "fx_note": FX_NOTE, "currency": currency, "lines": lines,
+            "total_benefit_inr": round(total) if estimated else None, "note": RATE_NOTE,
             "other_schemes": [s for s in rules()["incentive_schemes"] if s["code"] in {"AA", "EPCG"}]}

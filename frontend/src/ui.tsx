@@ -67,3 +67,16 @@ export function Gauge({ value, size = 84 }: { value: number; size?: number }) {
 
 export const statusTone = (s: string) => (s === "verified" ? "verified" : s === "review" ? "review" : "draft");
 export const Spinner = ({ dark }: { dark?: boolean }) => <span className={`spin ${dark ? "dark" : ""}`} />;
+
+/** Page-level citations to official sources. Each opens the stored official PDF at the cited page. */
+export const Cites = ({ cites }: { cites?: { doc_id: string; title: string; page: number; verification: string; url: string }[] }) =>
+  cites && cites.length ? (
+    <div className="cites">
+      {cites.map((c, i) => (
+        <a key={i} className={`cite cite-${c.verification}`} href={`/api/sources/${c.doc_id}/file#page=${c.page}`} target="_blank" rel="noreferrer"
+          title={`${c.title} - page ${c.page}\nOriginal: ${c.url}\n${c.verification === "verified_on_page" ? "Verified: the cited text was found on this page of the official PDF" : c.verification === "not_found_on_page" ? "NOT verified: cited text not found on this page" : "Source unavailable"}`}>
+          {c.verification === "verified_on_page" ? "✓" : "!"} {c.title.length > 48 ? c.title.slice(0, 46) + "…" : c.title}, p.{c.page}
+        </a>
+      ))}
+    </div>
+  ) : null;

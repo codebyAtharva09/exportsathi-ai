@@ -17,18 +17,23 @@ export interface DocumentT {
 }
 export interface Discrepancy {
   id: number; code: string; severity: "critical" | "warning" | "info"; field: string; item_index: number | null; message: string;
-  values: Record<string, unknown>; suggestion: { value?: unknown; reason?: string; apply_to?: number[] }; status: string;
+  values: Record<string, unknown>; suggestion: { value?: unknown; reason?: string; apply_to?: number[]; citation?: Citation }; status: string;
 }
 export interface Compliance {
   rule_version: string; fta: string | null; action_count: number;
-  policies: { hs_code: string; description: string; policy: string; note: string; epc: string; source: string; severity: string; verified?: boolean }[];
+  policies: { hs_code: string; name?: string; description: string; policy: string; note: string; epc: string; source: string; severity: string; verified?: boolean; verification?: string; citations?: Citation[]; caveat?: string | null; replaced_by?: string[] }[];
   documents: { name: string; note?: string; scope: string }[];
   registrations: { name: string; source?: string; severity: string; scope: string; verified?: boolean }[];
   destination_rules: { name: string; severity: string; source: string }[];
 }
-export interface Scheme { scheme: string; status: "estimated" | "rate_unavailable"; rate_pct: number | null; benefit_inr: number | null; basis: string; message?: string; source?: string | null; effective_date?: string | null }
+export interface Citation { doc_id: string; title: string; authority?: string; page: number; url: string; effective_date?: string | null; publication_date?: string | null; verification: "verified_on_page" | "not_found_on_page" | "source_unavailable"; missing?: string[] }
+export interface Scheme { scheme: string; status: "estimated" | "rate_found_not_applied" | "rate_unavailable"; rate_pct: number | null; rate_text?: string; benefit_inr: number | null; basis: string; message?: string; reason?: string; source?: string | null; effective_date?: string | null; citations?: Citation[] }
+export interface SourceDoc { id: string; file: string; title: string; authority: string; url: string; publication_date: string | null; effective_date: string | null; status: string; notes: string; pages?: number; text_layer?: string; sha256?: string }
+export interface SourcesInfo { manifest_version: string; policy: string; index: { status: string; pages?: number; chunks?: number; ocr_pages?: number; retrieval: string; embeddings: string; error?: string | null }; documents: SourceDoc[]; unavailable: { id: string; title: string; authority: string; reason: string }[] }
+export interface SourceHit extends Citation { score: number; snippet: string; file: string }
 export interface Incentives {
-  status: "verified" | "partial" | "unavailable"; fx_rate: number | null; fx_note: string; currency: string; total_benefit_inr: number | null; note: string;
+  as_of?: string;
+  status: "verified" | "cited_not_calculated" | "unavailable"; fx_rate: number | null; fx_note: string; currency: string; total_benefit_inr: number | null; note: string;
   lines: { hs_code: string; description: string; fob_inr: number | null; schemes: Scheme[] }[];
   other_schemes: { code: string; name: string; source: string; basis: string }[];
 }
@@ -108,6 +113,9 @@ export const api = {
   confirmHs: (sid: number, hs_code: string) => post<Shipment>(`/api/shipments/${sid}/hs/confirm`, { hs_code }),
   toggleAction: (sid: number, name: string, done: boolean) => post<Shipment>(`/api/shipments/${sid}/actions`, { name, done }),
   planUrl: (sid: number) => `${BASE}/api/shipments/${sid}/export-plan.pdf`,
+  sources: () => req<SourcesInfo>("/api/sources"),
+  sourceSearch: (q: string) => req<{ query: string; hits: SourceHit[] }>(`/api/sources/search?q=${encodeURIComponent(q)}&k=10`),
+  sourceFileUrl: (docId: string, page?: number) => `${BASE}/api/sources/${docId}/file${page ? `#page=${page}` : ""}`,
   xpStatus: () => req<XpStatus>("/api/integrations/xportpro/status"),
   xpPush: (sid: number) => post<{ status: string; export_order_ref: string; response: Record<string, unknown> }>(`/api/integrations/xportpro/push/${sid}`),
   xpHistory: (sid: number) => req<{ id: number; direction: string; status: string; ref: string; at: string; response: Record<string, unknown> }[]>(`/api/integrations/xportpro/history/${sid}`),

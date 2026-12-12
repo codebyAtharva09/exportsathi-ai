@@ -1,0 +1,103 @@
+# Evidence register: every regulatory statement the product makes for a tariff line, tied to an
+# official document page in sources/manifest.json. `tokens` are strings that must appear on that page;
+# the app re-checks them against the indexed official text at run time (rag.verify), so a wrong page or
+# a mistyped figure shows up as "not_found_on_page" instead of being presented as verified.
+#
+# Calculations are allowed only when the rate is verified on page AND the scheme/line is confirmed in
+# force on the shipment date by an indexed official document (valid_from / valid_to below).
+version: "2026-12-12"
+
+schemes:
+  rodtep_validity:
+    statement: "RoDTEP in force for DTA/AA/SEZ/EOU exports up to 31.03.2026 (DGFT Notification 35/2025)."
+    valid_to: "2026-03-31"
+    cite: {doc: rodtep_extension_35_2025, page: 1, tokens: ["Notification No: 35", "up to 31.03.2026"]}
+    beyond: "Continuation after 31.03.2026 is reported (Notification 74/2025-26) but the official document is not in the source set."
+  drawback_77_2023:
+    statement: "All Industry Rates of Duty Drawback, Notification 77/2023-Customs (N.T.), in force from 30.10.2023."
+    valid_from: "2023-10-30"
+    cite: {doc: cbic_drawback_77_2023, page: 155, tokens: ["shall come into force on the 30th day of October, 2023"]}
+    header: {doc: cbic_drawback_77_2023, page: 153, tokens: ["No. 77/2023-CUSTOMS (N.T.)", "20th October, 2023"]}
+    amendments_reviewed: false
+
+lines:
+  "10063020":
+    tariff_status:
+      status: omitted
+      effective: "2025-05-01"
+      statement: "Tariff item 10063020 is omitted from RoDTEP Appendix 4R w.e.f. 01.05.2025, consequent to the Customs Tariff amendment by Finance Act 2025. Basmati now falls under 10063012 or 10063092."
+      replaced_by: ["10063012", "10063092"]
+      cite: {doc: rodtep_tariff_changes_2025, page: 1, tokens: ["10063020", "Omitted", "10063012", "Basmati rice", "10063092"]}
+    policy:
+      statement: "Free - exports allowed subject to registration of contracts with APEDA, New Delhi; grain-length and length/breadth-ratio conditions apply."
+      cite: {doc: itchs_schedule2_export_policy, page: 27, tokens: ["1006 30 20", "Basmati", "Free", "registration of contracts with the APEDA"]}
+      corroboration: {doc: apeda_basmati_trade_notice_2025, page: 1, tokens: ["Registration of Contracts for Export of Basmati Rice", "registration of contracts with the APEDA"]}
+      caveat: "ITC(HS) 2018 schedule as hosted by DGFT; later amendments (e.g. DGFT Notification 19/2024-25) are not in the source set."
+    rodtep:
+      appendix: "4R (DTA)"
+      rate_pct: 0.9
+      valid_from: "2024-10-10"
+      valid_to: "2025-04-30"
+      cite: {doc: rodtep_appendix4r_2024, page: 21, tokens: ["832", "10063020", "Basmati rice", "0.9%"], window: 60}
+  "10063012":
+    tariff_status:
+      status: current
+      effective: "2025-05-01"
+      statement: "Tariff item 10063012 'Basmati rice' added to RoDTEP Appendix 4R w.e.f. 01.05.2025 (Notification 10/2025-26). It sits in the 1006 30 1x range, where the former line 10063010 was 'Rice, parboiled'. The parent sub-heading text itself is not in the source set; confirm against the Customs Tariff First Schedule."
+      cite: {doc: rodtep_tariff_changes_2025, page: 1, tokens: ["Notification No.: 10/2025-26", "10063012", "Basmati rice"]}
+      corroboration: {doc: rodtep_appendix4r_2024, page: 21, tokens: ["10063010", "Rice, parboiled"], window: 30}
+    policy: &basmati_policy
+      statement: "Export of basmati rice is allowed subject to registration of contracts with APEDA prior to shipment."
+      cite: {doc: apeda_basmati_trade_notice_2025, page: 1, tokens: ["Registration of Contracts for Export of Basmati Rice", "registration of contracts with the APEDA", "prior to the shipment"]}
+      corroboration: {doc: itchs_schedule2_export_policy, page: 27, tokens: ["Basmati", "registration of contracts with the APEDA"]}
+      caveat: "The ITC(HS) 2018 entry is listed under the legacy code 1006 30 20; mapping to the 01.05.2025 lines is via the APEDA notice, which applies to basmati rice generally."
+    rodtep:
+      appendix: "4R (DTA)"
+      rate_pct: 0.9
+      valid_from: "2025-05-01"
+      cite: {doc: rodtep_tariff_changes_2025, page: 1, tokens: ["10063012", "Basmati rice", "kg", "0.9%"], window: 40}
+    rodtep_4re:
+      appendix: "4RE (AA/EOU/SEZ)"
+      rate_pct: 0.5
+      valid_from: "2025-06-01"
+      cite: {doc: rodtep_tariff_changes_2025, page: 9, tokens: ["10063012", "Basmati rice", "kg", "0.5%"], window: 40}
+  "10063092":
+    tariff_status:
+      status: current
+      effective: "2025-05-01"
+      statement: "Tariff item 10063092 'Basmati rice' added to RoDTEP Appendix 4R w.e.f. 01.05.2025 (Notification 10/2025-26). It sits in the 1006 30 9x range, where the former line 10063090 was 'Other'. The parent sub-heading text itself is not in the source set; confirm against the Customs Tariff First Schedule."
+      cite: {doc: rodtep_tariff_changes_2025, page: 1, tokens: ["Notification No.: 10/2025-26", "10063092", "Basmati rice"]}
+      corroboration: {doc: rodtep_appendix4r_2024, page: 21, tokens: ["10063090", "Other"], window: 30}
+    policy: *basmati_policy
+    rodtep:
+      appendix: "4R (DTA)"
+      rate_pct: 0.9
+      valid_from: "2025-05-01"
+      cite: {doc: rodtep_tariff_changes_2025, page: 1, tokens: ["10063092", "Basmati rice", "kg", "0.9%"], window: 40}
+    rodtep_4re:
+      appendix: "4RE (AA/EOU/SEZ)"
+      rate_pct: 0.5
+      valid_from: "2025-06-01"
+      cite: {doc: rodtep_tariff_changes_2025, page: 9, tokens: ["10063092", "Basmati rice", "kg", "0.5%"], window: 40}
+  "10063090":
+    tariff_status:
+      status: omitted
+      effective: "2025-05-01"
+      statement: "Tariff item 10063090 is omitted w.e.f. 01.05.2025; replaced by 10063091 / 10063092 / 10063099."
+      replaced_by: ["10063099"]
+      cite: {doc: rodtep_tariff_changes_2025, page: 1, tokens: ["10063090", "Omitted", "10063099"]}
+
+# Duty Drawback schedule entries are by 6-digit drawback tariff item and depend on packing, so they are
+# keyed by 4-digit heading and matched on packing. Rates are as originally notified in 77/2023.
+drawback:
+  "1006":
+    unit: "per MT"
+    items:
+      - {item: "100601", packing: "plastic bags (incl. plastic/paper/aluminium laminate), up to 5 kg net", max_kg: 5, rate_inr_per_mt: 20}
+      - {item: "100602", packing: "plastic bags, more than 5 kg and up to 10 kg net", min_kg: 5, max_kg: 10, rate_inr_per_mt: 15}
+      - {item: "100603", packing: "plastic bags, more than 10 kg and up to 20 kg net", min_kg: 10, max_kg: 20, rate_inr_per_mt: 10.50}
+      - {item: "100604", packing: "plastic bags, more than 20 kg net", min_kg: 20, rate_inr_per_mt: 7.50}
+      - {item: "100699", packing: "Others", rate_inr_per_mt: 0}
+    cites:
+      - {doc: cbic_drawback_77_2023, page: 159, tokens: ["1006", "Rice", "100601", "₹20", "100602", "₹15", "100603", "₹10.50"]}
+      - {doc: cbic_drawback_77_2023, page: 160, tokens: ["100604", "more than 20 Kg net weight", "₹7.50", "100699", "Nil"]}

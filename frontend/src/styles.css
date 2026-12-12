@@ -168,3 +168,11 @@ mark { background: #fff1b8; padding: 0 2px; border-radius: 3px; }
 .content.embed { padding: 14px; max-width: none; }
 
 textarea.inp { font: inherit; line-height: 1.5; }
+
+/* official-source citations */
+.cites { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.cite { font-size: 11px; padding: 2px 7px; border-radius: 10px; text-decoration: none; border: 1px solid var(--line); white-space: nowrap; }
+.cite-verified_on_page { background: var(--green-bg); color: var(--green); border-color: transparent; }
+.cite-not_found_on_page, .cite-source_unavailable { background: var(--red-bg); color: var(--red); border-color: transparent; }
+.cite:hover { text-decoration: underline; }
+.snip { font-size: 12.5px; line-height: 1.5; color: var(--ink, #1c2b4a); background: var(--line-2); padding: 8px 10px; border-radius: 6px; margin-top: 6px; white-space: pre-wrap; }

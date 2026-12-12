@@ -16,7 +16,7 @@ from . import extractor, knowledge, llm
 from .ingest import ingest
 from rapidfuzz import fuzz
 
-from .reconcile import Doc, Finding, fmt, reconcile
+from .reconcile import DOC_LABELS, Doc, Finding, fmt, reconcile
 from .extractor import DOC_LABELS
 
 log = logging.getLogger(__name__)
@@ -123,6 +123,37 @@ def _compare_intake(s: Shipment, golden: dict, docs: dict[str, Document]) -> lis
     return out
 
 
+def _omitted_lines(chosen: dict, confirmed_hs: str | None) -> list[Finding]:
+    """Flag document HS codes that no longer exist in the tariff (one finding per code, listing every document
+    that uses it), citing the official page that records the omission."""
+    from . import evidence
+
+    used: dict[str, dict] = {}
+    for dt, d in chosen.items():
+        for idx, it in enumerate((d.fields or {}).get("items") or []):
+            hs = it.get("hs_code")
+            if hs and hs not in used:
+                ts = evidence.tariff_status(hs)
+                if not ts or ts["status"] != "omitted":
+                    continue
+                used[hs] = {"ts": ts, "docs": {}, "idx": idx}
+            if hs in used:
+                used[hs]["docs"].setdefault(dt, d.id)
+    out = []
+    for hs, u in used.items():
+        ts, c = u["ts"], u["ts"]["citations"][0]
+        repl = " or ".join(ts["replaced_by"])
+        fix = (f"Apply the exporter-confirmed code {confirmed_hs}." if confirmed_hs and confirmed_hs in ts["replaced_by"]
+               else f"Confirm the current line ({repl}) with the exporter or CHA, then apply it to the documents.")
+        names = ", ".join(DOC_LABELS.get(dt, dt) for dt in u["docs"])
+        out.append(Finding("hs_line_omitted", "critical", "hs_code",
+                           f"HS {hs} ({names}) was omitted from the tariff w.e.f. {ts['effective']}; current lines: {repl}. "
+                           f"Source: {c['title']}, p.{c['page']} ({c['verification'].replace('_', ' ')}).",
+                           item_index=u["idx"], values={**{dt: hs for dt in u["docs"]}, "replaced_by": ts["replaced_by"]},
+                           suggestion={"reason": fix, "apply_to": list(u["docs"].values()), "citation": c}))
+    return out
+
+
 def readiness(s: Shipment, findings: list[Finding], plan: dict, docs: dict) -> dict:
     """Transparent 0-100 score: every deduction is listed with its reason and the points it would restore (what-if)."""
     done_actions = set((s.intake or {}).get("completed_actions") or [])
@@ -130,7 +161,7 @@ def readiness(s: Shipment, findings: list[Finding], plan: dict, docs: dict) -> d
     open_f = [x for x in findings]
     crit = [x for x in open_f if x.severity == "critical"]
     warn = [x for x in open_f if x.severity == "warning"]
-    actions = [r for r in plan.get("registrations", []) + plan.get("destination_rules", [])
+    actions = [r for r in plan.get("registrations", []) + plan.get("destination_rules", []) + [p for p in plan.get("policies", []) if p.get("name")]
                if r.get("severity") == "action" and r.get("name") not in done_actions]
     missing_fields = [k for k in ("product", "quantity", "fob_value", "destination_country", "transport_mode", "incoterm") if s.intake and not f.get(k)]
     factors = [
@@ -171,6 +202,7 @@ def analyze(db: Session, shipment: Shipment) -> dict:
         golden, findings = reconcile([Doc(d.id, d.doc_type, d.fields) for d in chosen.values()], hs_lookup=knowledge.hs_lookup,
                                      declared=_declared(shipment, chosen), confirmed_hs=shipment.confirmed_hs or None)
         findings += _compare_intake(shipment, golden, chosen)
+        findings += _omitted_lines(chosen, shipment.confirmed_hs)
     else:
         golden, findings = {"sources": {}}, []
         intake_f = (shipment.intake or {}).get("fields") or {}
@@ -184,7 +216,8 @@ def analyze(db: Session, shipment: Shipment) -> dict:
     hs_codes = sorted({shipment.confirmed_hs} if shipment.confirmed_hs else {i.get("hs_code") for i in golden.get("items", []) if i.get("hs_code")})
     plan = knowledge.compliance_plan(hs_codes, golden.get("destination_country") or (shipment.intake or {}).get("fields", {}).get("destination_country"))
     inc_items = [dict(i, hs_code=shipment.confirmed_hs or i.get("hs_code")) if len(golden.get("items", [])) == 1 else i for i in golden.get("items", [])]
-    inc = knowledge.incentives(inc_items, golden.get("currency"))
+    ship_date = golden.get("commercial_invoice_date") or golden.get("purchase_order_date")
+    inc = knowledge.incentives(inc_items, golden.get("currency"), on=ship_date, golden=golden)
     ready = readiness(shipment, findings, plan, chosen)
 
     # keep status of previously resolved/ignored findings with the same code+field+item

@@ -122,6 +122,7 @@ def export_plan_pdf(s) -> bytes:
     comp, inc, rd = a.get("compliance") or {}, a.get("incentives") or {}, a.get("readiness_detail") or {}
     g = s.golden_record or {}
     vtag = lambda ok: "verified" if ok else "unverified – check source"  # noqa: E731
+    ctag = lambda cs: "; ".join(f"{c['title'][:60]}, p.{c['page']} ({'verified on page' if c['verification'] == 'verified_on_page' else c['verification'].replace('_', ' ')})" for c in cs or [])  # noqa: E731
 
     def table(rows, widths, head=True):
         t = Table([[_p(c, small) for c in r] for r in rows], colWidths=[w * mm for w in widths], repeatRows=1 if head else 0)
@@ -154,7 +155,7 @@ def export_plan_pdf(s) -> bytes:
 
     story += [Paragraph("3. Export policy (ITC-HS)", h2)]
     story.append(table([["HS", "Policy", "Condition", "Source", "Status"]] +
-                       [[p["hs_code"], p["policy"], p.get("note") or "—", p["source"], vtag(p.get("verified"))] for p in comp.get("policies", [])]
+                       [[p["hs_code"], p["policy"], p.get("note") or "—", ctag(p.get("citations")) or p["source"], vtag(p.get("verified"))] for p in comp.get("policies", [])]
                        or [["—", "HS code not confirmed", "", "", ""]], [20, 20, 62, 45, 31]))
 
     story += [Paragraph("4. Compliance requirements (destination)", h2)]
@@ -170,13 +171,15 @@ def export_plan_pdf(s) -> bytes:
                        [62, 20, 66, 30]))
 
     story += [Paragraph("7. Incentive assessment", h2), Paragraph(inc.get("note") or "", small)]
-    rows = [["Product / HS", "Scheme", "Basis", "Rate", "Estimate"]]
+    rows = [["Product / HS", "Scheme", "Rate and status", "Source (page, verification)", "Estimate"]]
     for ln in inc.get("lines", []):
         for sc in ln["schemes"]:
-            rows.append([f"{ln['description']} ({ln['hs_code']})", sc["scheme"], sc["basis"],
-                         f"{sc['rate_pct']}%" if sc.get("rate_pct") is not None else "—",
-                         f"₹{sc['benefit_inr']:,}" if sc.get("benefit_inr") is not None else "Rate unavailable for verification"])
-    story.append(table(rows if len(rows) > 1 else rows + [["—", "", "No HS line to assess", "", ""]], [42, 26, 60, 14, 36]))
+            rate = f"{sc['rate_pct']}%" if sc.get("rate_pct") is not None else sc.get("rate_text") or "—"
+            why = sc.get("message") if sc.get("status") != "rate_unavailable" else (sc.get("reason") or "")
+            rows.append([f"{ln['description']} ({ln['hs_code']})", sc["scheme"], f"{rate}. {why}", ctag(sc.get("citations")) or "—",
+                         f"₹{sc['benefit_inr']:,}" if sc.get("benefit_inr") is not None
+                         else "Rate cited, not calculated" if sc.get("status") == "rate_found_not_applied" else "Rate unavailable for verification"])
+    story.append(table(rows if len(rows) > 1 else rows + [["—", "", "No HS line to assess", "", ""]], [32, 20, 62, 42, 22]))
 
     story += [Paragraph("8. Document validation", h2)]
     discs = [d for d in s.discrepancies if d.severity != "info"]
@@ -191,7 +194,9 @@ def export_plan_pdf(s) -> bytes:
 
     story += [Paragraph("10. Sources cited", h2)]
     cites = sorted({x.get("source") for x in comp.get("registrations", []) + comp.get("policies", []) + comp.get("destination_rules", []) if x.get("source")}
-                   | {sc.get("source") for ln in inc.get("lines", []) for sc in ln["schemes"] if sc.get("source")})
+                   | {sc.get("source") for ln in inc.get("lines", []) for sc in ln["schemes"] if sc.get("source")}
+                   | {f"{c['title']}, p.{c['page']}" for x in comp.get("policies", []) for c in x.get("citations") or []}
+                   | {f"{c['title']}, p.{c['page']}" for ln in inc.get("lines", []) for sc in ln["schemes"] for c in sc.get("citations") or []})
     story.append(Paragraph("<br/>".join(f"• {c}" for c in cites) or "—", small))
     story.append(Paragraph(f"Rule base version {comp.get('rule_version', '—')}. Items marked 'unverified' must be checked against the named official document before filing.", small))
 

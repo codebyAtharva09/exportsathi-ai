@@ -82,9 +82,31 @@ docker compose up --build               # web app + API on :8000, with PostgreSQ
 | GET | `/api/shipments/{id}/generate/{kind}` | `commercial_invoice`, `packing_list`, `shipping_bill_draft`, `shipping_bill_json` |
 | GET | `/api/search?q=` | full-text repository search |
 | GET | `/api/hs/search?q=` | HS code suggestions |
-| GET | `/api/compliance?hs=&destination=` | compliance plan |
+| GET | `/api/compliance?hs=&destination=` | compliance plan (each policy line with page citations) |
+| GET | `/api/sources` | official-source manifest, index status, list of unavailable sources |
+| GET | `/api/sources/search?q=` | retrieval over the official PDFs; every hit has document, page, URL |
+| GET | `/api/sources/{doc_id}/pages/{n}` | indexed text of one page (to inspect a citation) |
+| GET | `/api/evidence/{hs}?on=` | everything stated about a tariff line, each with page and live verification |
+
+## Official sources and citations (RAG)
+
+* `backend/app/knowledge/sources/` holds official PDFs downloaded from content.dgft.gov.in, apeda.gov.in and
+  egazette.gov.in. `manifest.json` records title, authority, original URL, issue and effective dates, page count,
+  SHA-256 and whether the PDF is scanned. It also lists the sources that were needed but could not be retrieved
+  (`unavailable`). Those are never used.
+* `services/rag.py` reads each page with PyMuPDF, falling back to RapidOCR for scanned pages. It splits pages into
+  overlapping chunks and indexes them two ways: SQLite FTS5 (BM25) and TF-IDF vectors (scikit-learn). The two
+  result lists are merged with reciprocal-rank fusion. No neural embedding model is used. The index is a derived
+  file in `STORAGE_DIR` and is rebuilt on start-up only when a PDF or the manifest changes.
+* `knowledge/evidence.yaml` ties each regulatory statement to a document and page, plus the strings that must
+  appear there. `services/evidence.py` re-checks every citation against the indexed page each time it is used.
+  The result is `verified_on_page`, `not_found_on_page` or `source_unavailable`.
+* A ₹ incentive figure is produced only when the rate is verified on its page **and** the tariff line and the
+  scheme are confirmed in force on the shipment date by an indexed official document. In every other case the
+  cited rate is shown without a figure, or the line shows "Rate unavailable for verification".
 
 ## Data notes
 
-Incentive rates in `app/knowledge/hs_master.csv` are indicative and must be confirmed against the current RoDTEP
-Appendix 4R and Drawback schedule. The rule base (`app/knowledge/rules.yaml`) is versioned and every rule carries its source.
+Rates are never stored as bare numbers. They come from `evidence.yaml` and carry a page citation (see above).
+`hs_master.csv` keeps the old `rate_*` columns, but they are blank and the app does not read them. The rule base
+(`app/knowledge/rules.yaml`) is versioned, and every rule carries its source.
