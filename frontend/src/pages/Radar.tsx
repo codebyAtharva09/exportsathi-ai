@@ -3,6 +3,7 @@ import { api, fmtDate, inr } from "../api";
 import type { RadarEvent } from "../api";
 import { prettyDates } from "../text";
 import { Badge, Cites, Heading, Panel, Spinner } from "../ui";
+import DgftWatch from "./DgftWatch";
 
 export default function Radar() {
   const [events, setEvents] = useState<RadarEvent[] | null>(null);
@@ -14,8 +15,9 @@ export default function Radar() {
     <>
       <div className="page-head"><div><h1>Regulatory updates</h1><p>Changes in tariff lines, export policy and scheme validity, matched against your shipments. Each row cites the official document.</p></div></div>
       {err && <div className="error">{err}</div>}
+      <div style={{ marginBottom: 16 }}><DgftWatch /></div>
       <Panel>
-        <Heading title={`Changes (${events?.length ?? 0})`} />
+        <Heading title={`Changes already applied (${events?.length ?? 0})`} />
         {!events ? <div className="empty"><Spinner dark /></div> : events.length === 0 ? <div className="empty">No changes recorded in the loaded official documents.</div> : (
           <table className="t">
             <thead><tr><th>Effective</th><th>Type</th><th>What changed</th><th>Chapters</th><th className="num">Shipments affected</th><th className="num">Impact (₹)</th></tr></thead>
