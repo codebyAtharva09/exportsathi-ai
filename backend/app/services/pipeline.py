@@ -14,7 +14,10 @@ from ..core.db import is_sqlite
 from ..models import AuditLog, Discrepancy, Document, Shipment
 from . import extractor, knowledge, llm
 from .ingest import ingest
-from .reconcile import Doc, reconcile, score
+from rapidfuzz import fuzz
+
+from .reconcile import Doc, Finding, fmt, reconcile
+from .extractor import DOC_LABELS
 
 log = logging.getLogger(__name__)
 
@@ -63,18 +66,126 @@ def process_file(db: Session, shipment: Shipment, filename: str, data: bytes, mi
     return out
 
 
+def _intake_item(s: Shipment) -> dict | None:
+    f = (s.intake or {}).get("fields") or {}
+    if not f.get("product"):
+        return None
+    q, v = f.get("quantity") or {}, f.get("fob_value") or {}
+    return {"description": f["product"], "hs_code": s.confirmed_hs or None, "qty": q.get("kg") or q.get("value"),
+            "unit": "KG" if q.get("kg") else q.get("unit"), "amount": v.get("amount"), "unit_price": None}
+
+
+def _declared(s: Shipment, docs: dict[str, Document]) -> dict:
+    """The exporter's declared values, in document units, used as one vote in reconciliation."""
+    f = (s.intake or {}).get("fields") or {}
+    if not f:
+        return {}
+    out = {k: f.get(k) for k in ("incoterm", "destination_country") if f.get(k)}
+    q, v = f.get("quantity") or {}, f.get("fob_value") or {}
+    doc_cur = next((d.fields.get("currency") for d in docs.values() if d.fields.get("currency")), None)
+    totals = {}
+    if q.get("kg"):
+        totals["qty"] = q["kg"]
+    elif q.get("value") and q.get("unit") == "PCS":
+        totals["qty"] = q["value"]
+    if v.get("amount") and v.get("currency") and v.get("currency") == doc_cur:
+        totals["amount"] = v["amount"]
+    if totals:
+        out["totals"] = totals
+    return out
+
+
+def _compare_intake(s: Shipment, golden: dict, docs: dict[str, Document]) -> list[Finding]:
+    """Check uploaded documents against the shipment details the exporter declared."""
+    f = (s.intake or {}).get("fields") or {}
+    out: list[Finding] = []
+    if not f or not golden.get("items"):
+        return out
+    declared = "Shipment details (declared)"
+    if s.confirmed_hs:
+        for d in docs.values():
+            for idx, it in enumerate(d.fields.get("items") or []):
+                if it.get("hs_code") and it["hs_code"][:4] != s.confirmed_hs[:4]:
+                    out.append(Finding("hs_vs_confirmed", "warning", "hs_code",
+                                       f"{DOC_LABELS.get(d.doc_type)} lists HS {it['hs_code']} ('{it.get('description')}'), outside the confirmed heading {s.confirmed_hs[:4]}. Is this a second product?",
+                                       item_index=idx, values={d.doc_type: it["hs_code"], "declared": s.confirmed_hs}))
+    v = f.get("fob_value") or {}
+    ta = (golden.get("totals") or {}).get("amount")
+    if v.get("amount") and ta:
+        if v.get("currency") != golden.get("currency"):
+            out.append(Finding("currency_vs_declared", "info", "currency",
+                               f"Declared value is in {v.get('currency')} but documents are in {golden.get('currency')}; values were not compared directly.",
+                               values={"documents": golden.get("currency"), "declared": v.get("currency")}))
+    prod = f.get("product")
+    if prod and not any(fuzz.token_set_ratio(prod.lower(), (i.get("description") or "").lower()) >= 60 for i in golden["items"]):
+        out.append(Finding("product_vs_declared", "warning", "description",
+                           f"No document line matches the declared product '{prod}'.", values={"declared": prod}))
+    return out
+
+
+def readiness(s: Shipment, findings: list[Finding], plan: dict, docs: dict) -> dict:
+    """Transparent 0-100 score: every deduction is listed with its reason and the points it would restore (what-if)."""
+    done_actions = set((s.intake or {}).get("completed_actions") or [])
+    f = (s.intake or {}).get("fields") or {}
+    open_f = [x for x in findings]
+    crit = [x for x in open_f if x.severity == "critical"]
+    warn = [x for x in open_f if x.severity == "warning"]
+    actions = [r for r in plan.get("registrations", []) + plan.get("destination_rules", [])
+               if r.get("severity") == "action" and r.get("name") not in done_actions]
+    missing_fields = [k for k in ("product", "quantity", "fob_value", "destination_country", "transport_mode", "incoterm") if s.intake and not f.get(k)]
+    factors = [
+        {"key": "hs", "label": "HS code not confirmed by the exporter", "points": 15 if not s.confirmed_hs else 0,
+         "fix": "Confirm the 8-digit HS code"},
+        {"key": "critical", "label": f"{len(crit)} critical document discrepancies", "points": min(40, 10 * len(crit)), "fix": "Apply the suggested fixes"},
+        {"key": "warning", "label": f"{len(warn)} warnings", "points": min(15, 3 * len(warn)), "fix": "Review the warnings"},
+        {"key": "actions", "label": f"{len(actions)} compliance actions pending", "points": min(15, 5 * len(actions)),
+         "fix": "Complete: " + ", ".join(a.get("name") or a.get("hs_code") for a in actions) if actions else ""},
+        {"key": "documents", "label": "Core documents missing: " + ", ".join(n for n, k in [("Commercial Invoice", "commercial_invoice"), ("Packing List", "packing_list")] if k not in docs),
+         "points": 5 * sum(1 for k in ("commercial_invoice", "packing_list") if k not in docs), "fix": "Upload the missing documents"},
+        {"key": "details", "label": "Shipment details incomplete: " + ", ".join(missing_fields), "points": min(15, 3 * len(missing_fields)),
+         "fix": "Answer the open questions"},
+    ]
+    factors = [x for x in factors if x["points"] > 0]
+    score = max(0, 100 - sum(x["points"] for x in factors))
+    completed = [c for c, ok in [
+        ("Shipment details complete", s.intake and not missing_fields), ("HS code confirmed by exporter", bool(s.confirmed_hs)),
+        ("Commercial Invoice uploaded", "commercial_invoice" in docs), ("Packing List uploaded", "packing_list" in docs),
+        ("Documents agree with each other", bool(docs) and not crit), ("Export policy checked", bool(plan.get("policies"))),
+        ("Registrations identified", bool(plan.get("registrations"))), ("Destination rules checked", bool(plan.get("destination_rules")))] if ok]
+    return {"score": float(score), "method": "100 minus listed deductions (each capped); see factors", "factors": factors,
+            "what_if": ([{"action": f"Complete '{a['name']}'", "key": "action", "item": a["name"], "gain": min(5, 15 - 5 * (len(actions) - 1)) if len(actions) > 3 else 5,
+                          "score_after": min(100, score + 5)} for a in actions]
+                        + [{"action": x["fix"], "key": x["key"], "gain": x["points"], "score_after": min(100, score + x["points"])}
+                           for x in factors if x["fix"] and x["key"] != "actions"]),
+            "blocking": [x.message for x in crit] + ([] if s.confirmed_hs else ["HS code not confirmed"]) + [f"Pending: {a.get('name')}" for a in actions],
+            "completed_checks": completed, "pending_actions": [a.get("name") for a in actions], "completed_actions": sorted(done_actions)}
+
+
 def analyze(db: Session, shipment: Shipment) -> dict:
     docs = [d for d in shipment.documents if d.doc_type != "unknown" and (d.fields or {})]
     # When an email and its attachment carry the same doc type, trust the attachment.
     chosen: dict[str, Document] = {}
     for d in sorted(docs, key=lambda x: (x.source_format == "email", -len(x.fields or {}))):
         chosen.setdefault(d.doc_type, d)
-    golden, findings = reconcile([Doc(d.id, d.doc_type, d.fields) for d in chosen.values()], hs_lookup=knowledge.hs_lookup)
+    if chosen:
+        golden, findings = reconcile([Doc(d.id, d.doc_type, d.fields) for d in chosen.values()], hs_lookup=knowledge.hs_lookup,
+                                     declared=_declared(shipment, chosen), confirmed_hs=shipment.confirmed_hs or None)
+        findings += _compare_intake(shipment, golden, chosen)
+    else:
+        golden, findings = {"sources": {}}, []
+        intake_f = (shipment.intake or {}).get("fields") or {}
+        item = _intake_item(shipment)
+        if item:
+            golden.update({"items": [item], "destination_country": intake_f.get("destination_country"), "incoterm": intake_f.get("incoterm"),
+                           "currency": (intake_f.get("fob_value") or {}).get("currency"), "port_loading": intake_f.get("port_loading"),
+                           "port_discharge": intake_f.get("port_discharge"), "totals": {"amount": item.get("amount"), "qty": item.get("qty")},
+                           "sources": {"all": "declared shipment details"}})
 
-    hs_codes = sorted({i.get("hs_code") for i in golden.get("items", []) if i.get("hs_code")})
-    plan = knowledge.compliance_plan(hs_codes, golden.get("destination_country"))
-    inc = knowledge.incentives(golden.get("items", []), golden.get("currency"))
-    readiness = score(findings, plan["action_count"])
+    hs_codes = sorted({shipment.confirmed_hs} if shipment.confirmed_hs else {i.get("hs_code") for i in golden.get("items", []) if i.get("hs_code")})
+    plan = knowledge.compliance_plan(hs_codes, golden.get("destination_country") or (shipment.intake or {}).get("fields", {}).get("destination_country"))
+    inc_items = [dict(i, hs_code=shipment.confirmed_hs or i.get("hs_code")) if len(golden.get("items", [])) == 1 else i for i in golden.get("items", [])]
+    inc = knowledge.incentives(inc_items, golden.get("currency"))
+    ready = readiness(shipment, findings, plan, chosen)
 
     # keep status of previously resolved/ignored findings with the same code+field+item
     old = {(x.code, x.field, x.item_index): x.status for x in shipment.discrepancies}
@@ -83,17 +194,19 @@ def analyze(db: Session, shipment: Shipment) -> dict:
     for f in findings:
         shipment.discrepancies.append(Discrepancy(code=f.code, severity=f.severity, field=f.field, item_index=f.item_index,
                                                   message=f.message, values=f.values, suggestion=f.suggestion,
-                                                  status=old.get((f.code, f.field, f.item_index), "open")))
-    counts = {s: sum(1 for f in findings if f.severity == s) for s in ("critical", "warning", "info")}
+                                                  status="ignored" if old.get((f.code, f.field, f.item_index)) == "ignored" else "open"))
+    ignored = {(x.code, x.field, x.item_index) for x in shipment.discrepancies if x.status == "ignored"}
+    counts = {s: sum(1 for f in findings if f.severity == s and (f.code, f.field, f.item_index) not in ignored) for s in ("critical", "warning", "info")}
     shipment.golden_record = golden
-    shipment.readiness_score = readiness
+    shipment.readiness_score = ready["score"]
     shipment.buyer = golden.get("buyer") or shipment.buyer
     shipment.exporter = golden.get("seller") or shipment.exporter
     shipment.destination_country = golden.get("destination_country") or shipment.destination_country
-    shipment.status = "verified" if counts["critical"] == 0 and counts["warning"] == 0 else "review"
+    shipment.status = ("verified" if chosen and counts["critical"] == 0 and counts["warning"] == 0
+                       else "review" if chosen or shipment.confirmed_hs else "draft")
     shipment.analysis = {"counts": counts, "documents_used": {k: v.id for k, v in chosen.items()}, "compliance": plan,
-                         "incentives": inc, "readiness": readiness}
-    audit(db, shipment.id, "shipment_analyzed", readiness=readiness, **counts)
+                         "incentives": inc, "readiness": ready["score"], "readiness_detail": ready}
+    audit(db, shipment.id, "shipment_analyzed", readiness=ready["score"], **counts)
     return shipment.analysis
 
 

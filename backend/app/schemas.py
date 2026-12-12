@@ -56,6 +56,9 @@ class ShipmentOut(BaseModel):
 
 
 class ShipmentDetail(ShipmentOut):
+    intake: dict[str, Any] = Field(default_factory=dict)
+    hs_recommendation: dict[str, Any] = Field(default_factory=dict)
+    confirmed_hs: str = ""
     golden_record: dict[str, Any] = Field(default_factory=dict)
     analysis: dict[str, Any] = Field(default_factory=dict)
     documents: list[DocumentOut] = Field(default_factory=list)
@@ -69,3 +72,21 @@ class FieldsUpdate(BaseModel):
 
 class DiscrepancyAction(BaseModel):
     action: str = "apply"  # apply | ignore | reopen
+
+
+class IntakeText(BaseModel):
+    text: str = Field(min_length=3, max_length=2000)
+    title: str | None = None
+
+
+class IntakeUpdate(BaseModel):
+    fields: dict[str, Any]
+
+
+class HsConfirm(BaseModel):
+    hs_code: str = Field(pattern=r"^\d{8}$")
+
+
+class ActionToggle(BaseModel):
+    name: str
+    done: bool = True

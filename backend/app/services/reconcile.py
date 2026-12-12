@@ -161,7 +161,16 @@ def _match_items(docs: list[Doc]) -> list[dict[str, tuple[int, dict]]]:
     return groups
 
 
-def reconcile(docs: list[Doc], hs_lookup=None) -> tuple[dict, list[Finding]]:
+DECLARED = "shipment_details"
+DOC_LABELS = {**DOC_LABELS, DECLARED: "Declared shipment details"}
+for _order in AUTHORITY.values():
+    _order.insert(1, DECLARED)  # the exporter's own declaration ranks right after the buyer's PO
+
+
+def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, confirmed_hs: str | None = None) -> tuple[dict, list[Finding]]:
+    """declared: header/total values the exporter stated (a vote, not an override).
+    confirmed_hs: the 8-digit code the exporter confirmed (overrides document HS codes in the same heading)."""
+    declared = declared or {}
     findings: list[Finding] = []
     golden: dict[str, Any] = {"sources": {}}
     present = {d.doc_type for d in docs}
@@ -177,6 +186,8 @@ def reconcile(docs: list[Doc], hs_lookup=None) -> tuple[dict, list[Finding]]:
     # -- header fields
     for name, path, kind, authority, sev in HEADER_FIELDS:
         vals = {dt: _get(d.fields, path) for dt, d in by_type.items() if _get(d.fields, path) not in (None, "")}
+        if declared.get(name) not in (None, "") and vals:
+            vals[DECLARED] = declared[name]
         if not vals:
             continue
         canon = {dt: _canon(v, kind) for dt, v in vals.items()}
@@ -188,7 +199,7 @@ def reconcile(docs: list[Doc], hs_lookup=None) -> tuple[dict, list[Finding]]:
             findings.append(Finding(f"{name}_mismatch", sev, name,
                                     f"{FIELD_LABELS[name]} differs: " + "; ".join(f"{DOC_LABELS.get(dt)} says '{vals[dt]}'" for dt in vals),
                                     values=vals,
-                                    suggestion={"value": value, "reason": reason, "apply_to": [by_type[dt].id for dt in wrong]}))
+                                    suggestion={"value": value, "reason": reason, "apply_to": [by_type[dt].id for dt in wrong if dt in by_type]}))
     for extra in ["doc_no", "date"]:
         for dt in ["commercial_invoice", "purchase_order"]:
             if by_type.get(dt) and by_type[dt].fields.get(extra):
@@ -198,6 +209,24 @@ def reconcile(docs: list[Doc], hs_lookup=None) -> tuple[dict, list[Finding]]:
             party = (by_type.get(dt).fields.get(side) if by_type.get(dt) else None) or {}
             if party:
                 golden[f"{side}_details"] = {**party, **(golden.get(f"{side}_details") or {})}
+
+    # -- totals across documents
+    golden_totals = {}
+    for tname, authority, sev in TOTAL_FIELDS:
+        vals = {dt: (d.fields.get("totals") or {}).get(tname) for dt, d in by_type.items() if (d.fields.get("totals") or {}).get(tname) is not None}
+        if (declared.get("totals") or {}).get(tname) is not None and vals:
+            vals[DECLARED] = declared["totals"][tname]
+        if not vals:
+            continue
+        canon = {dt: float(v) for dt, v in vals.items()}
+        source, value, reason = _pick(vals, canon, authority, "number")
+        golden_totals[tname] = value
+        wrong = [dt for dt in vals if not _same(canon[dt], canon[source], "number")]
+        if wrong:
+            findings.append(Finding(f"total_{tname}_mismatch", sev, f"totals.{tname}",
+                                    f"Total {FIELD_LABELS[tname].lower()} differs: " + "; ".join(f"{DOC_LABELS.get(dt)} {fmt(vals[dt])}" for dt in vals),
+                                    values=vals, suggestion={"value": value, "reason": reason, "apply_to": [by_type[dt].id for dt in wrong if dt in by_type]}))
+    golden["totals"] = golden_totals
 
     # -- missing required fields per document (filled from the verified record when other documents have them)
     for d in docs:
@@ -219,10 +248,23 @@ def reconcile(docs: list[Doc], hs_lookup=None) -> tuple[dict, list[Finding]]:
                 continue
             canon = {dt: _canon(v, kind) for dt, v in vals.items()}
             source, value, reason = _pick(vals, canon, authority, kind)
+            if fname == "qty" and golden_totals.get("qty"):
+                agreeing = [dt for dt in vals if _same(canon[dt], canon[source], kind)]
+                consistent = [dt for dt in vals if dt in by_type and abs(sum((i.get("qty") or 0) for i in by_type[dt].fields.get("items") or []) - golden_totals["qty"]) <= 0.005 * golden_totals["qty"]]
+                if len(agreeing) == 1 and source not in consistent and consistent:
+                    source = consistent[0]
+                    value = vals[source]
+                    reason = f"{DOC_LABELS.get(source)} lines add up to the agreed total quantity {fmt(golden_totals['qty'])}"
+            if fname == "hs_code" and confirmed_hs and any(str(v)[:4] == confirmed_hs[:4] for v in vals.values()):
+                value, reason = confirmed_hs, f"HS code {confirmed_hs} confirmed by the exporter"
+                canon = {**canon, "_confirmed": confirmed_hs}
+                source = "_confirmed"
             item_out[fname] = value
             wrong = [dt for dt in vals if not _same(canon[dt], canon[source], kind)]
             if wrong:
                 desc = item_out["description"] or f"item {gi + 1}"
+                if source == "_confirmed":
+                    vals = {**vals, "confirmed by exporter": confirmed_hs}
                 findings.append(Finding(f"item_{fname}_mismatch", sev, fname,
                                         f"{FIELD_LABELS[fname]} for '{desc}' differs: " + "; ".join(f"{DOC_LABELS.get(dt)} {fmt(vals[dt])}" for dt in vals),
                                         values=vals, item_index=gi,
@@ -243,21 +285,7 @@ def reconcile(docs: list[Doc], hs_lookup=None) -> tuple[dict, list[Finding]]:
         golden_items.append(item_out)
     golden["items"] = golden_items
 
-    # -- totals across documents
-    golden_totals = {}
-    for tname, authority, sev in TOTAL_FIELDS:
-        vals = {dt: (d.fields.get("totals") or {}).get(tname) for dt, d in by_type.items() if (d.fields.get("totals") or {}).get(tname) is not None}
-        if not vals:
-            continue
-        canon = {dt: float(v) for dt, v in vals.items()}
-        source, value, reason = _pick(vals, canon, authority, "number")
-        golden_totals[tname] = value
-        wrong = [dt for dt in vals if not _same(canon[dt], canon[source], "number")]
-        if wrong:
-            findings.append(Finding(f"total_{tname}_mismatch", sev, f"totals.{tname}",
-                                    f"Total {FIELD_LABELS[tname].lower()} differs: " + "; ".join(f"{DOC_LABELS.get(dt)} {fmt(vals[dt])}" for dt in vals),
-                                    values=vals, suggestion={"value": value, "reason": reason, "apply_to": [by_type[dt].id for dt in wrong]}))
-    golden["totals"] = golden_totals
+
 
     # -- arithmetic and sanity checks inside each document
     for d in docs:
@@ -287,9 +315,15 @@ def reconcile(docs: list[Doc], hs_lookup=None) -> tuple[dict, list[Finding]]:
         tot = (d.fields.get("totals") or {}).get("amount")
         line_sum = sum(i["amount"] for i in items if i.get("amount") is not None)
         if tot and line_sum and abs(line_sum - tot) > max(0.005 * tot, 1):
+            agreed = golden_totals.get("amount")
+            if agreed and abs(agreed - line_sum) > max(0.005 * agreed, 1):
+                sug = {"reason": f"Line amounts ({line_sum:,.2f}) disagree with the agreed total ({agreed:,.2f}), so a unit price or quantity on this "
+                                 f"document is likely wrong. Check each line against the buyer's Purchase Order.", "apply_to": [d.id]}
+            else:
+                sug = {"value": round(line_sum, 2), "reason": "Sum of line amounts", "apply_to": [d.id]}
             findings.append(Finding("total_vs_lines", "critical", "totals.amount",
                                     f"{DOC_LABELS.get(d.doc_type)}: line amounts add up to {line_sum:,.2f} but the total says {tot:,.2f}.",
-                                    values={d.doc_type: tot}, suggestion={"value": round(line_sum, 2), "reason": "Sum of line amounts", "apply_to": [d.id]}))
+                                    values={d.doc_type: tot}, suggestion=sug))
 
     return golden, findings
 

@@ -21,6 +21,9 @@ class Shipment(Base):
     destination_country: Mapped[str] = mapped_column(String(64), default="")
     status: Mapped[str] = mapped_column(String(32), default="draft")  # draft | review | verified
     readiness_score: Mapped[float] = mapped_column(Float, default=0)
+    intake: Mapped[dict] = mapped_column(JSON, default=dict)  # structured shipment details from the exporter's request
+    hs_recommendation: Mapped[dict] = mapped_column(JSON, default=dict)  # top-3 candidates + clarifying question
+    confirmed_hs: Mapped[str] = mapped_column(String(16), default="")  # set only by the exporter
     golden_record: Mapped[dict] = mapped_column(JSON, default=dict)  # reconciled, verified shipment data
     analysis: Mapped[dict] = mapped_column(JSON, default=dict)  # last analysis summary
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

@@ -1,6 +1,8 @@
 # ExportSathi compliance rule base (versioned). Teammates: extend by adding entries, not code.
 # Every rule carries the official source it came from so plans stay cited.
 version: "2026.12.12"
+# verification: every entry is "unverified" until a team member checks it against the named official document
+# and adds `verified: true` plus `effective_date`. The UI shows unverified items as such; nothing is presented as confirmed law.
 
 common_documents:
   - {name: Commercial Invoice, note: "Seller to buyer; states value, Incoterm, currency"}
@@ -10,14 +12,14 @@ common_documents:
   - {name: Certificate of Origin, note: "Preferential under an FTA where available"}
 
 common_registrations:
-  - {name: "Importer-Exporter Code (IEC)", source: "DGFT, FTP 2023 Para 2.05", severity: info}
+  - {name: "Importer-Exporter Code (IEC)", source: "DGFT: FTP 2023 / Handbook of Procedures (IEC provisions)", severity: info}
   - {name: "AD code registered at port", source: "ICEGATE / CBIC", severity: info}
-  - {name: "GST LUT for zero-rated export", source: "CGST Rule 96A", severity: info}
+  - {name: "GST LUT for zero-rated export", source: "CGST Act and Rules (LUT for zero-rated exports)", severity: info}
 
 chapters:
   "10":
     registrations:
-      - {name: "APEDA RCMC", source: "APEDA Act 1985; FTP 2023 Para 2.54", severity: action}
+      - {name: "APEDA RCMC", source: "APEDA Act 1985; FTP 2023 / HBP (RCMC provisions)", severity: action}
       - {name: "Basmati contract registration (RCAC) with APEDA", source: "DGFT notification, ITC(HS) Sch. 2 Ch. 10", severity: action, hs_prefix: "100630"}
     documents:
       - {name: Phytosanitary Certificate, note: "NPPO / Plant Quarantine (PQMS)"}
@@ -37,22 +39,22 @@ chapters:
       - {name: Health Certificate (EIC), note: "Per consignment"}
   "30":
     registrations:
-      - {name: "Pharmexcil RCMC", source: "FTP 2023 Para 2.54", severity: action}
+      - {name: "Pharmexcil RCMC", source: "FTP 2023 / HBP (RCMC provisions)", severity: action}
       - {name: "Drug manufacturing licence", source: "Drugs and Cosmetics Act 1940", severity: action}
     documents:
       - {name: "COPP / WHO-GMP certificate", note: "From CDSCO / State FDA"}
       - {name: Batch Certificate of Analysis, note: "Per batch"}
   "61":
     registrations:
-      - {name: "AEPC RCMC", source: "FTP 2023 Para 2.54", severity: info}
+      - {name: "AEPC RCMC", source: "FTP 2023 / HBP (RCMC provisions)", severity: info}
     documents:
       - {name: Textile labelling declaration, note: "Fibre content, care, origin"}
   "62":
     registrations:
-      - {name: "AEPC RCMC", source: "FTP 2023 Para 2.54", severity: info}
+      - {name: "AEPC RCMC", source: "FTP 2023 / HBP (RCMC provisions)", severity: info}
   "87":
     registrations:
-      - {name: "EEPC India RCMC", source: "FTP 2023 Para 2.54", severity: info}
+      - {name: "EEPC India RCMC", source: "FTP 2023 / HBP (RCMC provisions)", severity: info}
     documents:
       - {name: Material test certificate, note: "Per buyer specification"}
 

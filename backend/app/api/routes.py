@@ -12,8 +12,9 @@ from sqlalchemy.orm import Session
 from ..core.config import get_settings
 from ..core.db import get_db, is_sqlite
 from ..models import AuditLog, Discrepancy, Document, Shipment
-from ..schemas import (DiscrepancyAction, DocumentOut, FieldsUpdate, ShipmentCreate, ShipmentDetail, ShipmentOut)
-from ..services import docgen, extractor, knowledge, llm, pipeline
+from ..schemas import (ActionToggle, DiscrepancyAction, DocumentOut, FieldsUpdate, HsConfirm, IntakeText, IntakeUpdate, ShipmentCreate,
+                       ShipmentDetail, ShipmentOut)
+from ..services import docgen, extractor, intake, knowledge, llm, pipeline
 
 router = APIRouter(prefix="/api")
 
@@ -72,7 +73,8 @@ def list_shipments(db: Session = Depends(get_db)):
 @router.get("/shipments/{sid}", response_model=ShipmentDetail, tags=["shipments"])
 def get_shipment(sid: int, db: Session = Depends(get_db)):
     s = _shipment(db, sid)
-    return {**_summary(s), "golden_record": s.golden_record, "analysis": s.analysis,
+    return {**_summary(s), "intake": s.intake, "hs_recommendation": s.hs_recommendation, "confirmed_hs": s.confirmed_hs,
+            "golden_record": s.golden_record, "analysis": s.analysis,
             "documents": s.documents, "discrepancies": sorted(s.discrepancies, key=lambda d: ["critical", "warning", "info"].index(d.severity))}
 
 
@@ -258,3 +260,84 @@ def similar(sid: int, db: Session = Depends(get_db)):
         if reasons:
             out.append({**_summary(o), "reasons": reasons})
     return out
+
+
+# ------------------------------------------------------------------ intake (natural-language shipment) and HS confirmation
+@router.post("/intake/parse", tags=["intake"])
+def intake_parse(body: IntakeText):
+    """Preview: structured fields, missing information, clarifying questions and HS candidates. Nothing is saved."""
+    return intake.parse(body.text)
+
+
+@router.post("/shipments/from-intake", response_model=ShipmentDetail, tags=["intake"])
+def shipment_from_intake(body: IntakeText, db: Session = Depends(get_db)):
+    parsed = intake.parse(body.text)
+    f = parsed["fields"]
+    count = (db.scalar(select(func.count(Shipment.id))) or 0) + 1
+    title = body.title or (f"{f.get('product', 'Shipment')} → {f['destination_country']}" if f.get("destination_country") else f.get("product")) or "New shipment"
+    s = Shipment(reference=f"EXP-{datetime.now():%y%m}-{count:04d}", title=title[:250], destination_country=f.get("destination_country") or "",
+                 intake={"raw_text": body.text, "fields": f, "source": parsed["source"], "completed_actions": []}, hs_recommendation=parsed["hs"])
+    db.add(s)
+    db.flush()
+    pipeline.audit(db, s.id, "shipment_created_from_request", missing=parsed["missing"])
+    pipeline.analyze(db, s)
+    db.commit()
+    return get_shipment(s.id, db)
+
+
+@router.patch("/shipments/{sid}/intake", response_model=ShipmentDetail, tags=["intake"])
+def update_intake(sid: int, body: IntakeUpdate, db: Session = Depends(get_db)):
+    s = _shipment(db, sid)
+    data = dict(s.intake or {})
+    fields = {**(data.get("fields") or {}), **body.fields}
+    data["fields"] = fields
+    data["source"] = {**(data.get("source") or {}), **{k: "edited by exporter" for k in body.fields}}
+    s.intake = data
+    if "product" in body.fields or "specifications" in body.fields:
+        s.hs_recommendation = intake.hs_recommend(fields.get("product") or "", fields.get("specifications") or [])
+    pipeline.audit(db, sid, "shipment_details_edited", keys=list(body.fields))
+    pipeline.analyze(db, s)
+    db.commit()
+    return get_shipment(sid, db)
+
+
+@router.get("/shipments/{sid}/validation", tags=["intake"])
+def intake_validation(sid: int, db: Session = Depends(get_db)):
+    s = _shipment(db, sid)
+    return intake.validate_fields((s.intake or {}).get("fields") or {})
+
+
+@router.post("/shipments/{sid}/hs/confirm", response_model=ShipmentDetail, tags=["intake"])
+def confirm_hs(sid: int, body: HsConfirm, db: Session = Depends(get_db)):
+    s = _shipment(db, sid)
+    if not knowledge.hs_lookup(body.hs_code):
+        raise HTTPException(400, f"{body.hs_code} is not in the tariff master; check it against ITC(HS) Schedule 2")
+    s.confirmed_hs = body.hs_code
+    pipeline.audit(db, sid, "hs_confirmed_by_exporter", hs_code=body.hs_code)
+    pipeline.analyze(db, s)
+    db.commit()
+    return get_shipment(sid, db)
+
+
+@router.post("/shipments/{sid}/actions", response_model=ShipmentDetail, tags=["intake"])
+def toggle_action(sid: int, body: ActionToggle, db: Session = Depends(get_db)):
+    """Mark a compliance action (e.g. 'APEDA RCMC') as done by the exporter; readiness updates (what-if becomes real)."""
+    s = _shipment(db, sid)
+    data = dict(s.intake or {})
+    done = set(data.get("completed_actions") or [])
+    done.add(body.name) if body.done else done.discard(body.name)
+    data["completed_actions"] = sorted(done)
+    s.intake = data
+    pipeline.audit(db, sid, "compliance_action_" + ("done" if body.done else "reopened"), item=body.name)
+    pipeline.analyze(db, s)
+    db.commit()
+    return get_shipment(sid, db)
+
+
+@router.get("/shipments/{sid}/export-plan.pdf", tags=["generation"])
+def export_plan(sid: int, db: Session = Depends(get_db)):
+    s = _shipment(db, sid)
+    pdf = docgen.export_plan_pdf(s)
+    pipeline.audit(db, sid, "export_plan_generated")
+    db.commit()
+    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{s.reference}_export_plan.pdf"'})

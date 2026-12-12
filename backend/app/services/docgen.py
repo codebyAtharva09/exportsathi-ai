@@ -106,3 +106,98 @@ def shipping_bill_json(g: dict, incentives: dict | None = None) -> dict:
         "net_weight_kg": (g.get("totals") or {}).get("net_wt_kg"),
         "incentive_estimate_inr": (incentives or {}).get("total_benefit_inr"),
     }
+
+
+def export_plan_pdf(s) -> bytes:
+    """Export plan: summary, HS, policy, compliance, documents, registrations, incentives, validation, readiness, citations, actions."""
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=14 * mm, bottomMargin=14 * mm,
+                            title=f"Export plan {s.reference}", author="ExportSathi AI")
+    ss = getSampleStyleSheet()
+    small = ParagraphStyle("s", parent=ss["Normal"], fontSize=9, leading=12)
+    h1 = ParagraphStyle("h1", parent=ss["Title"], fontSize=17, textColor=NAVY, spaceAfter=2)
+    h2 = ParagraphStyle("h2", parent=ss["Heading2"], fontSize=11.5, textColor=BLUE, spaceBefore=10, spaceAfter=4)
+    f = (s.intake or {}).get("fields") or {}
+    a = s.analysis or {}
+    comp, inc, rd = a.get("compliance") or {}, a.get("incentives") or {}, a.get("readiness_detail") or {}
+    g = s.golden_record or {}
+    vtag = lambda ok: "verified" if ok else "unverified – check source"  # noqa: E731
+
+    def table(rows, widths, head=True):
+        t = Table([[_p(c, small) for c in r] for r in rows], colWidths=[w * mm for w in widths], repeatRows=1 if head else 0)
+        st = [("GRID", (0, 0), (-1, -1), 0.4, GRID), ("VALIGN", (0, 0), (-1, -1), "TOP")]
+        if head:
+            st += [("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EAF3FB"))]
+        t.setStyle(TableStyle(st))
+        return t
+
+    q, v = f.get("quantity") or {}, f.get("fob_value") or {}
+    story = [Paragraph("EXPORT PLAN", h1),
+             Paragraph(f"{s.reference} · {s.title} · generated {date.today():%d-%b-%Y} by ExportSathi AI · status <b>{s.status}</b>", small)]
+
+    story += [Paragraph("1. Shipment summary", h2), table([
+        ["Product", f.get("product") or (g.get("items") or [{}])[0].get("description") or "—"],
+        ["Quantity", f"{q.get('value', '—')} {q.get('unit', '')}" if q else "—"],
+        ["FOB value", f"{v.get('currency') or ''} {v.get('amount'):,.0f}" if v.get("amount") else "—"],
+        ["Origin → destination", f"{f.get('origin_country') or 'India'} → {f.get('destination_country') or g.get('destination_country') or '—'}"],
+        ["Ports", f"{f.get('port_loading') or g.get('port_loading') or '—'} → {f.get('port_discharge') or g.get('port_discharge') or '—'}"],
+        ["Mode / Incoterm", f"{f.get('transport_mode') or '—'} / {f.get('incoterm') or g.get('incoterm') or '—'}"],
+        ["Exporter / buyer", f"{s.exporter or '—'} / {s.buyer or '—'}"]], [45, 133], head=False)]
+
+    rec = s.hs_recommendation or {}
+    story += [Paragraph("2. HS code", h2),
+              Paragraph(f"Confirmed by exporter: <b>{s.confirmed_hs or 'NOT YET CONFIRMED'}</b>", small)]
+    if rec.get("candidates"):
+        story.append(table([["Candidate", "Description", "Confidence", "Why"]] +
+                           [[c["hs_code"], c["description"], f"{round(c['confidence'] * 100)}% ({c['confidence_label']})", "; ".join(c["reasons"])]
+                            for c in rec["candidates"]], [22, 45, 25, 86]))
+
+    story += [Paragraph("3. Export policy (ITC-HS)", h2)]
+    story.append(table([["HS", "Policy", "Condition", "Source", "Status"]] +
+                       [[p["hs_code"], p["policy"], p.get("note") or "—", p["source"], vtag(p.get("verified"))] for p in comp.get("policies", [])]
+                       or [["—", "HS code not confirmed", "", "", ""]], [20, 20, 62, 45, 31]))
+
+    story += [Paragraph("4. Compliance requirements (destination)", h2)]
+    story.append(table([["Requirement", "Severity", "Source", "Status"]] +
+                       [[r["name"], r["severity"], r.get("source") or "—", vtag(r.get("verified"))] for r in comp.get("destination_rules", [])]
+                       or [["No destination-specific rule in the current rule base", "", "", ""]], [80, 20, 50, 28]))
+    story += [Paragraph("5. Mandatory documents", h2)]
+    story.append(table([["Document", "Note", "Applies to"]] + [[d["name"], d.get("note") or "", d.get("scope") or ""] for d in comp.get("documents", [])], [55, 85, 38]))
+    story += [Paragraph("6. Registrations", h2)]
+    done = set((s.intake or {}).get("completed_actions") or [])
+    story.append(table([["Registration", "Severity", "Source", "Status"]] +
+                       [[r["name"], "done" if r["name"] in done else r["severity"], r.get("source") or "—", vtag(r.get("verified"))] for r in comp.get("registrations", [])],
+                       [62, 20, 66, 30]))
+
+    story += [Paragraph("7. Incentive assessment", h2), Paragraph(inc.get("note") or "", small)]
+    rows = [["Product / HS", "Scheme", "Basis", "Rate", "Estimate"]]
+    for ln in inc.get("lines", []):
+        for sc in ln["schemes"]:
+            rows.append([f"{ln['description']} ({ln['hs_code']})", sc["scheme"], sc["basis"],
+                         f"{sc['rate_pct']}%" if sc.get("rate_pct") is not None else "—",
+                         f"₹{sc['benefit_inr']:,}" if sc.get("benefit_inr") is not None else "Rate unavailable for verification"])
+    story.append(table(rows if len(rows) > 1 else rows + [["—", "", "No HS line to assess", "", ""]], [42, 26, 60, 14, 36]))
+
+    story += [Paragraph("8. Document validation", h2)]
+    discs = [d for d in s.discrepancies if d.severity != "info"]
+    story.append(table([["Severity", "Finding", "Status"]] + [[d.severity, d.message, d.status] for d in discs]
+                       or [["—", "No documents uploaded yet" if not s.documents else "All documents agree", ""]], [22, 136, 20]))
+
+    story += [Paragraph(f"9. Export readiness: {round(s.readiness_score)}/100", h2), Paragraph(rd.get("method", ""), small)]
+    story.append(table([["Deduction", "Points", "How to recover"]] + [[x["label"], f"-{x['points']}", x.get("fix") or ""] for x in rd.get("factors", [])]
+                       or [["None", "0", ""]], [80, 18, 80]))
+    if rd.get("completed_checks"):
+        story.append(Paragraph("Completed checks: " + " · ".join(rd["completed_checks"]), small))
+
+    story += [Paragraph("10. Sources cited", h2)]
+    cites = sorted({x.get("source") for x in comp.get("registrations", []) + comp.get("policies", []) + comp.get("destination_rules", []) if x.get("source")}
+                   | {sc.get("source") for ln in inc.get("lines", []) for sc in ln["schemes"] if sc.get("source")})
+    story.append(Paragraph("<br/>".join(f"• {c}" for c in cites) or "—", small))
+    story.append(Paragraph(f"Rule base version {comp.get('rule_version', '—')}. Items marked 'unverified' must be checked against the named official document before filing.", small))
+
+    story += [Paragraph("11. Outstanding actions", h2)]
+    story.append(Paragraph("<br/>".join(f"• {b}" for b in rd.get("blocking", [])) or "None. Shipment is ready to hand off for filing.", small))
+    story += [Spacer(1, 10), Paragraph("ExportSathi prepares and validates; filing is done in the exporter's filing system (e.g. Live IMPEX / Logi-Sys) by the exporter or CHA. "
+                                       "This plan does not replace professional customs advice.", small)]
+    doc.build(story)
+    return buf.getvalue()
