@@ -59,13 +59,15 @@ export function CrossCheck({ s }: { s: Shipment }) {
       <p className="muted" style={{ marginTop: 0 }}>Every field of every document, side by side. <Badge tone="red">red</Badge> = disagrees with the verified value, <Badge tone="green">green</Badge> = agrees. The last column is the verified value ExportSathi will use.</p>
       <div style={{ overflowX: "auto" }}>
         <table className="t matrix">
-          <thead><tr><th>Field</th>{docs.map((d) => <th key={d.id}>{DOC_SHORT[d.doc_type] ?? d.doc_type}<div className="faint" style={{ textTransform: "none", letterSpacing: 0 }}>{d.source_format}</div></th>)}<th>Verified value</th></tr></thead>
+          <thead><tr><th>Field</th>{docs.map((d) => <th key={d.id}>{DOC_SHORT[d.doc_type] ?? d.doc_type}<div className="faint" style={{ textTransform: "none", letterSpacing: 0 }}>{d.source_format}</div></th>)}<th>Status</th><th>Verified value</th></tr></thead>
           <tbody>
             {rows.map((r, i) => "section" in r
-              ? <tr key={i} className="section"><td colSpan={docs.length + 2}>{r.section}</td></tr>
+              ? <tr key={i} className="section"><td colSpan={docs.length + 3}>{r.section}</td></tr>
               : <tr key={i}><td className="muted">{r.label}</td>
                   {docs.map((d) => { const v = r.get(d); const ok = agree(v, r.gold);
                     return <td key={d.id} className={`cell ${ok === false ? "bad" : ok ? "good" : ""}`}>{v == null || v === "" ? <span className="faint">—</span> : num(v)}</td>; })}
+                  <td>{(() => { const vs = docs.map((d) => r.get(d)); const bad = vs.some((v) => agree(v, r.gold) === false); const have = vs.filter((v) => v != null && v !== "").length;
+                    return bad ? <Badge tone="red">Mismatch</Badge> : have === 0 ? <Badge tone="warning">Not found</Badge> : have < docs.length ? <Badge tone="neutral">Agrees · {docs.length - have} blank</Badge> : <Badge tone="green">Agrees</Badge>; })()}</td>
                   <td className="cell gold">{num(r.gold)}</td></tr>)}
           </tbody>
         </table>

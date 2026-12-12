@@ -125,7 +125,7 @@ export const api = {
     files.forEach((f) => fd.append("files", f));
     return req<DocumentT[]>(`/api/shipments/${id}/documents`, { method: "POST", body: fd });
   },
-  act: (sid: number, did: number, action: "apply" | "ignore" | "reopen") => post<{ readiness: number }>(`/api/shipments/${sid}/discrepancies/${did}`, { action }),
+  act: (sid: number, did: number, action: "apply" | "ignore" | "reopen" | "review" | "edit", value?: string) => post<{ readiness: number }>(`/api/shipments/${sid}/discrepancies/${did}`, { action, value }),
   fixAll: (sid: number) => post<{ applied: number; readiness: number; status: string }>(`/api/shipments/${sid}/fix-all`),
   audit: (sid: number) => req<{ action: string; detail: Record<string, unknown>; at: string }[]>(`/api/shipments/${sid}/audit`),
   similar: (sid: number) => req<(ShipmentSummary & { reasons: string[] })[]>(`/api/shipments/${sid}/similar`),

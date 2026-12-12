@@ -30,7 +30,7 @@ export function toStep(v: string | null | undefined): StepKey | null {
 }
 
 export const hasDocType = (s: Shipment, t: string) => s.documents.some((d) => d.doc_type === t);
-export const openFindings = (s: Shipment) => s.discrepancies.filter((d) => d.status === "open" && d.severity !== "info");
+export const openFindings = (s: Shipment) => s.discrepancies.filter((d) => (d.status === "open" || d.status === "review") && d.severity !== "info");
 
 export function stepDone(s: Shipment, k: StepKey): boolean {
   switch (k) {

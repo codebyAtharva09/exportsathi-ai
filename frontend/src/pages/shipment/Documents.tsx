@@ -6,6 +6,31 @@ import { Badge, Heading, Icon, Panel, Spinner } from "../../ui";
 
 const ACCEPT = ".pdf,.xlsx,.xlsm,.xls,.csv,.txt,.md,.docx,.eml,image/*";
 /* ------------------------------------------------------------------ Documents */
+/** Standard document names. UN/EDIFACT code list 1001 (document name code); Indian list from Foreign Trade Policy 2023, para 2.06. */
+export const UN_CODE: Record<string, string> = { purchase_order: "220", proforma_invoice: "325", shipping_instructions: "340", commercial_invoice: "380", packing_list: "271" };
+const STANDARD_DOCS: [string, string, string][] = [
+  ["Purchase order", "220", "read"], ["Proforma invoice", "325", "read"], ["Shipping instructions", "340", "read"],
+  ["Commercial invoice", "380", "read and made"], ["Packing list", "271", "read and made"], ["Shipping Bill (goods declaration for export)", "830", "draft made"],
+  ["Bill of lading", "705", "not yet"], ["Air waybill", "740", "not yet"], ["Phytosanitary certificate", "851", "listed when required"], ["Certificate of origin", "861", "listed when required"],
+];
+function DocStandards() {
+  return (
+    <Panel>
+      <details>
+        <summary style={{ padding: "10px 12px", cursor: "pointer", fontWeight: 600, color: "var(--navy)" }}>Standard document names</summary>
+        <div className="panel-body stack" style={{ fontSize: 13 }}>
+          <div><b>India, mandatory for every export</b> (Foreign Trade Policy 2023, para 2.06): 1. Bill of lading, airway bill, lorry, railway or postal receipt. 2. Commercial invoice cum packing list (separate ones accepted). 3. Shipping Bill or Bill of Export. Other goods-specific documents are added by the regulator concerned.</div>
+          <table className="t">
+            <thead><tr><th>Document</th><th>UN code</th><th>In ExportSathi</th></tr></thead>
+            <tbody>{STANDARD_DOCS.map(([n, c, st]) => <tr key={c}><td>{n}</td><td>{c}</td><td className={st === "not yet" ? "faint" : ""}>{st}</td></tr>)}</tbody>
+          </table>
+          <div className="faint">UN codes: UN/EDIFACT code list 1001, document name code. Shipping terms follow Incoterms 2020.</div>
+        </div>
+      </details>
+    </Panel>
+  );
+}
+
 const pageOf = (loc?: string) => { const m = loc?.match(/page\s+(\d+)/i); return m ? Number(m[1]) : undefined; };
 
 export function Documents({ s, reload, onToast }: { s: Shipment; reload: () => void; onToast: (m: string) => void }) {
@@ -41,6 +66,7 @@ export function Documents({ s, reload, onToast }: { s: Shipment; reload: () => v
           <input ref={input} type="file" multiple hidden accept={ACCEPT} onChange={(e) => upload(Array.from(e.target.files ?? []))} />
         </div>
         {s.documents.length === 0 && <SampleHint />}
+        <DocStandards />
         {s.documents.map((d) => (
           <Panel key={d.id} className={`doc-card ${sel === d.id ? "selected" : ""}`}>
             <div className="row" onClick={() => setSel(d.id)}>
@@ -48,7 +74,7 @@ export function Documents({ s, reload, onToast }: { s: Shipment; reload: () => v
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div className="fname">{d.filename}</div>
                 <div className="row" style={{ marginTop: 4, flexWrap: "wrap", gap: 6 }}>
-                  <Badge tone="blue">{DOC_LABEL[d.doc_type] ?? d.doc_type}</Badge>
+                  <Badge tone="blue">{DOC_LABEL[d.doc_type] ?? d.doc_type}{UN_CODE[d.doc_type] ? ` · UN ${UN_CODE[d.doc_type]}` : ""}</Badge>
                   <Badge>{d.extraction_method}</Badge>
                   {d.parent_id && <Badge>email attachment</Badge>}
                   {d.status === "needs_review" && <Badge tone="warning">needs review</Badge>}
