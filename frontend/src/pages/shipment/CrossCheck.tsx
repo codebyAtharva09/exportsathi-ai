@@ -21,7 +21,7 @@ const rounding = (key: string, m: number) => key.endsWith("amount") ? Math.max(0
   : key.endsWith("unit_price") || key.endsWith("wt_kg") ? Math.max(0.001 * m, 0.0001) : key.endsWith("packages") ? 0.01 : Math.max(0.001, 0.0001 * m);
 // Codes must match exactly: a 6-digit HS code does not agree with the 8-digit one.
 const EXACT = ["hs_code", "currency", "incoterm"];
-function agree(a: unknown, b: unknown, key = "") {
+export function agree(a: unknown, b: unknown, key = "") {
   if (a == null || b == null || a === "" || b === "") return null;
   if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) <= rounding(key, Math.max(Math.abs(a), Math.abs(b))) + 1e-9;
   if (EXACT.includes(key)) return String(a).trim().toUpperCase() === String(b).trim().toUpperCase();
@@ -73,14 +73,14 @@ export function CrossCheck({ s }: { s: Shipment }) {
       <p className="muted" style={{ marginTop: 0 }}>Every field of every document, side by side. <Badge tone="red">red</Badge> = disagrees with the verified value, <Badge tone="green">green</Badge> = agrees. The last column is the verified value LogiSEAL will use.</p>
       <div style={{ overflowX: "auto" }}>
         <table className="t matrix" style={{ minWidth: docs.length > 4 ? (docs.length + 3) * 104 : undefined }}>
-          <thead><tr><th>Field</th>{docs.map((d) => <th key={d.id}>{DOC_SHORT[d.doc_type] ?? d.doc_type}<div className="faint" style={{ textTransform: "none", letterSpacing: 0 }}>{d.source_format}</div></th>)}<th>Status</th><th>Verified value</th></tr></thead>
+          <thead><tr><th>Field</th>{docs.map((d) => <th key={d.id}>{DOC_SHORT[d.doc_type] ?? d.doc_type}<div className="faint">{d.source_format}</div></th>)}<th>Status</th><th>Verified value</th></tr></thead>
           <tbody>
             {rows.map((r, i) => "section" in r
               ? <tr key={i} className="section"><td colSpan={docs.length + 3}>{r.section}</td></tr>
               : <tr key={i}><td className="muted">{r.label}</td>
                   {docs.map((d) => { if (!takesPart(d, r.key)) return <td key={d.id} className="cell"><span className="faint">n/a</span></td>;
                     const v = r.get(d); const ok = agree(v, r.gold, r.key);
-                    return <td key={d.id} className={`cell ${ok === false ? "bad" : ok ? "good" : ""}`}>{v == null || v === "" ? <span className="faint">—</span> : num(v)}</td>; })}
+                    return <td key={d.id} className={`cell ${ok === false ? "bad" : ok ? "good" : ""}`}>{v == null || v === "" ? <span className="faint">—</span> : <>{ok === false && <span aria-label="differs: ">≠ </span>}{num(v)}</>}</td>; })}
                   <td>{(() => { const vs = docs.filter((d) => takesPart(d, r.key)).map((d) => r.get(d)); const bad = vs.some((v) => agree(v, r.gold, r.key) === false); const have = vs.filter((v) => v != null && v !== "").length;
                     return bad ? <Badge tone="red">Mismatch</Badge> : have === 0 ? <Badge tone="warning">Not found</Badge> : <Badge tone="green">Agrees</Badge>; })()}</td>
                   <td className="cell gold">{num(r.gold)}</td></tr>)}

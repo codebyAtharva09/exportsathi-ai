@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, fmtDate } from "../api";
 import type { Passport, RadarEvent, ShipmentSummary } from "../api";
 import { go } from "../App";
-import { Badge, Heading, Icon, Panel, Spinner, Skeleton } from "../ui";
+import { Badge, Heading, Icon, Panel, Ready, Spinner, Skeleton } from "../ui";
 import { describeActivity, fmtDateTime, prettyDates, stakeText } from "../text";
 import { PortScene } from "../illustrations";
 import { approvalOf, nextAction, stepLabel, currentStep } from "./shipment/steps";
@@ -52,30 +52,29 @@ export default function Dashboard() {
   return (
     <>
       {err && <div className="error" role="alert">{err}</div>}
-      <div className="hero">
-        <div className="hero-text">
-          <h1>Overview</h1>
-          <p>Check export documents before they reach customs.</p>
-          <div className="actions"><button className="btn primary" onClick={() => go("/new")}><Icon name="plus" size={15} />New shipment</button></div>
+      <section className="board">
+        <div className="board-top">
+          <div>
+            <h1>Overview</h1>
+            <p className="lead">Check export documents before they reach customs.</p>
+            <div className="actions"><button className="btn primary" onClick={() => go("/new")}><Icon name="plus" size={15} />New shipment</button>{sampleMenu}</div>
+          </div>
+          <PortScene className="hero-art" />
         </div>
-        <PortScene className="hero-art" />
-      </div>
+        {list.length > 0 && (
+          <p className="counts" aria-label="Shipment counts">
+            <span><b>{inProgress}</b> in progress</span><span className={needAction ? "hot" : ""}><b>{needAction}</b> need action</span><span><b>{awaiting}</b> awaiting approval</span><span><b>{approved}</b> approved</span>
+          </p>
+        )}
+      </section>
 
       {!rows ? <Skeleton label="Loading shipments…" rows={5} /> : list.length === 0 ? (
         <Panel className="panel-body">
-          <p style={{ margin: "0 0 12px", maxWidth: 640 }}>LogiSEAL reads your export documents, finds where they disagree, works out the policy, registration and document requirements for the product and destination, and prepares approved data for filing.</p>
-          <div className="row" style={{ flexWrap: "wrap" }}>
-            <button className="btn primary" onClick={() => go("/new")}><Icon name="plus" size={15} />New shipment</button>
-            {sampleMenu}
-          </div>
+          <p style={{ margin: 0, maxWidth: 760, fontSize: 17 }}>LogiSEAL reads your export documents, finds where they disagree, works out the policy, registration and document requirements for the product and destination, and prepares approved data for filing.</p>
         </Panel>
       ) : (
         <>
-          <p className="counts" aria-label="Shipment counts">
-            <span><b>{inProgress}</b> in progress</span><span><b>{needAction}</b> need action</span><span><b>{awaiting}</b> awaiting approval</span><span><b>{approved}</b> approved</span>
-            <span className="spacer" />{sampleMenu}
-          </p>
-          <div className="grid" style={{ marginBottom: 12 }}>
+          <div className="grid">
             <Panel>
               <Heading title="Your shipments" right={<button className="btn sm" onClick={() => go("/shipments")}>All shipments</button>} />
               <div style={{ overflowX: "auto" }}>
@@ -88,13 +87,14 @@ export default function Dashboard() {
                         <td><a className="mono" href={`#/shipments/${s.id}?step=${currentStep(s)}`}>{s.reference}</a></td>
                         <td>{s.product || s.title || "—"}</td><td>{s.destination_country || "—"}</td>
                         <td>{approvalOf(s) === "approved" ? <Badge tone="ok">Approved</Badge> : stepLabel(s)}</td>
-                        <td>{nextAction(s)}{s.at_stake && <div className="faint">At stake: {stakeText(s.at_stake)}</div>}</td><td className="num">{Math.round(s.readiness_score)}</td>
+                        <td>{nextAction(s)}{s.at_stake && <div className="faint">At stake: {stakeText(s.at_stake)}</div>}</td><td className="num"><Ready value={s.readiness_score} /></td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             </Panel>
+            <div className="grid g2" style={{ alignItems: "start" }}>
             <Panel>
               <Heading title="Regulatory updates" right={<a href="#/radar" className="faint">All updates</a>} />
               <ul className="lines">
@@ -109,8 +109,7 @@ export default function Dashboard() {
                 {dueSoon.length > 0 && <li><a href="#/passport" className="warn-text">Registrations: {dueSoon.map((r) => `${r.kind} ${r.status}`).join(", ")}</a></li>}
               </ul>
             </Panel>
-          </div>
-          <Panel>
+            <Panel>
             <Heading title="Recent activity" />
             <ul className="lines">
               {!act && <li><Skeleton label="Loading…" rows={2} /></li>}
@@ -119,7 +118,9 @@ export default function Dashboard() {
                 <li key={a.key}>{a.text}{a.reference && <> · <a className="mono" href={`#/shipments/${a.shipment_id}`}>{a.reference}</a></>}<div className="meta">{fmtDateTime(a.at)}</div></li>
               ))}
             </ul>
-          </Panel>
+            </Panel>
+            </div>
+          </div>
         </>
       )}
     </>

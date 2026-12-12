@@ -90,7 +90,7 @@ export function Documents({ s, reload, onToast }: { s: Shipment; reload: () => v
             <div className="row" onClick={() => setSel(d.id)}>
               <span className={`fmt ${d.source_format}`}>{d.source_format === "excel" ? "XLS" : d.source_format === "email" ? "EML" : d.source_format === "image" ? "IMG" : d.source_format === "word" ? "DOC" : d.source_format.toUpperCase()}</span>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div className="fname">{d.filename}</div>
+                <div className="fname" title={d.filename}>{d.filename}</div>
                 <div className="row" style={{ marginTop: 4, flexWrap: "wrap", gap: 6 }}>
                   <Badge tone="blue">{DOC_LABEL[d.doc_type] ?? d.doc_type}{UN_CODE[d.doc_type] ? ` · UN ${UN_CODE[d.doc_type]}` : ""}</Badge>
                   <Badge>{d.extraction_method}</Badge>

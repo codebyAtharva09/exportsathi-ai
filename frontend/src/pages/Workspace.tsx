@@ -3,6 +3,7 @@ import { api, num } from "../api";
 import type { Shipment, StepKey } from "../api";
 import { go } from "../App";
 import { Badge, Gauge, Panel, Skeleton } from "../ui";
+import { Seal } from "../illustrations";
 import { readinessWord, stakeText } from "../text";
 import { Documents } from "./shipment/Documents";
 import { Audit } from "./shipment/Audit";
@@ -91,34 +92,50 @@ export default function Workspace({ id }: { id: number }) {
     <>
       {err && <div className="error" role="alert">{err}</div>}
       <Panel className="ws-head">
-        <div>
+        <div className="ws-id">
           <div className="row" style={{ flexWrap: "wrap" }}>
             <button className="btn ghost sm" onClick={() => go("/shipments")}>← Shipments</button>
-            <Badge tone={approved ? "ok" : approval.status === "superseded" ? "warning" : "neutral"}>
+            <span className={`sealchip ${approval.status}`}><Seal state={approval.status} size={26} />
               {approved ? `Approved by ${approval.by ?? "—"}` : approval.status === "superseded" ? "Approval superseded, data changed" : "Not approved"}
-            </Badge>
+            </span>
             <button className="link" onClick={() => setHistory(!history)}>{history ? "Back to the steps" : "History"}</button>
           </div>
-          <h1 style={{ fontSize: 20, marginTop: 6 }}>{s.title || s.product || "Export shipment"}</h1>
-          <div className="ws-refs">
+          <h1>{s.title || s.product || "Export shipment"}</h1>
+          <div className="manifest">
             <span>Shipment ref <b className="mono">{s.reference}</b></span>
             <span>Inward PO no. <b className="mono">{g.purchase_order_doc_no || "—"}</b></span>
             <span>Invoice no. <b className="mono">{g.commercial_invoice_doc_no || "—"}</b></span>
-          </div>
-          <div className="ws-meta">
             <span>Exporter <b>{s.exporter || "—"}</b></span>
             <span>Buyer <b>{s.buyer || "—"}</b></span>
             <span>Destination <b>{s.destination_country || "—"}</b></span>
             <span>Incoterm <b>{g.incoterm || s.intake?.fields?.incoterm || "—"}</b></span>
             {g.totals?.amount != null && <span>Value <b>{g.currency} {num(g.totals.amount)}</b></span>}
+            {s.at_stake && s.at_stake.amount !== 0 && <span className="stake">At stake <b>{stakeText(s.at_stake)}</b> Difference between the invoice total and the agreed total.</span>}
           </div>
         </div>
+        <aside className="ws-rail" aria-label="Shipment status">
+          <div className="gauge">
+            <Gauge value={s.readiness_score} size={72} />
+            <div>
+              <div className="lbl">Readiness {Math.round(s.readiness_score)} out of 100</div>
+              <div className="word">{readinessWord(s.readiness_score)}</div>
+              <div className="row" style={{ flexWrap: "wrap", gap: 6, marginTop: 4 }}>
+                <Badge tone={critical ? "critical" : "neutral"}>{critical} critical open</Badge>
+                <Badge tone={warnings ? "warning" : "neutral"}>{warnings} warning{warnings === 1 ? "" : "s"} open</Badge>
+              </div>
+            </div>
+          </div>
+          <div className="lbl">Readiness is a preparation score, not customs clearance.</div>
+          <div className="next">
+            <div><span className="lbl">Next action</span><div className="do">{nextAction(s)}</div></div>
+            {serverStep !== step || history ? <button className="btn primary" onClick={() => goStep(serverStep)}>Go to {STEPS.find((x) => x.key === serverStep)?.label}</button> : <span className="lbl">You are on this step.</span>}
+          </div>
+        </aside>
       </Panel>
 
-      <div className="ws-layout">
-        <div className="ws-main">
+      <div>
           <nav aria-label="Shipment steps">
-            <ol className="steps" style={{ "--i": Math.max(0, idx), "--on": history ? 0 : 1 } as React.CSSProperties}>
+            <ol className="steps">
               {STEPS.map((x, i) => {
                 const done = stepDone(s, x.key), cur = !history && x.key === step;
                 const pend = (s.analysis?.readiness_detail?.pending_actions ?? []).length;
@@ -159,26 +176,6 @@ export default function Workspace({ id }: { id: number }) {
               </footer>
             )}
           </Panel>
-        </div>
-
-        <aside className="ws-rail" aria-label="Shipment status">
-          <Panel>
-            <div className="panel-body stack">
-              <div className="gauge"><Gauge value={s.readiness_score} /><div><div className="lbl">Readiness</div><div style={{ fontWeight: 600, color: "var(--navy)" }}>{readinessWord(s.readiness_score)}</div><div className="faint">{Math.round(s.readiness_score)} out of 100</div></div></div>
-              <div className="note" style={{ margin: 0 }}>Readiness is a preparation score, not customs clearance.</div>
-              {s.at_stake && s.at_stake.amount !== 0 && <div><div className="lbl faint">At stake</div><div style={{ fontWeight: 600 }}>{stakeText(s.at_stake)}</div><div className="faint">Difference between the invoice total and the agreed total.</div></div>}
-              <div>
-                <div className="lbl faint">Next action</div>
-                <div style={{ fontWeight: 600, color: "var(--navy)", margin: "2px 0 8px" }}>{nextAction(s)}</div>
-                {serverStep !== step || history ? <button className="btn primary" onClick={() => goStep(serverStep)}>Go to {STEPS.find((x) => x.key === serverStep)?.label}</button> : <span className="faint">You are on this step.</span>}
-              </div>
-              <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
-                <Badge tone="critical">{critical} critical open</Badge>
-                <Badge tone="warning">{warnings} warning{warnings === 1 ? "" : "s"} open</Badge>
-              </div>
-            </div>
-          </Panel>
-        </aside>
       </div>
       {shownToast && <div className={`toast${leaving ? " out" : ""}`} role="status">{shownToast}</div>}
     </>

@@ -51,7 +51,7 @@ export default function HsFinder() {
                   <td className="mono"><b>{h.hs_code}</b></td><td>{h.description}<div className="faint">{[h.epc, h.rodtep_rate ? `RoDTEP ${h.rodtep_rate}%` : "", h.drawback_rate ? `DBK ${h.drawback_rate}%` : ""].filter(Boolean).join(" · ")}</div>
                   {h.memory && <div><Badge tone="ok">Used before</Badge> <span className="faint">{h.memory.label}</span></div>}
                   {h.heading_only && <div className="faint">Heading only: the full 8-digit line is not identified.</div>}</td>
-                  <td><Badge tone={h.policy === "Free" ? "ok" : "warning"}>{h.policy}</Badge>{h.policy === "Not reviewed" && <div className="warn-text" style={{ fontSize: 11.5 }}>Export policy not reviewed</div>}</td><td className="num">{h.score}%</td>
+                  <td><Badge tone={h.policy === "Free" ? "ok" : "warning"}>{h.policy}</Badge>{h.policy === "Not reviewed" && <div className="warn-text">Export policy not reviewed</div>}</td><td className="num">{h.score}%</td>
                 </tr>))}</tbody>
             </table>
           )}

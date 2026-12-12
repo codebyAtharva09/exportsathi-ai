@@ -16,8 +16,8 @@ export default function Radar() {
       <div className="page-head"><div><h1>Regulatory updates</h1><p>Changes in tariff lines, export policy and scheme validity, matched against your shipments. Each row cites the official document.</p></div></div>
       {err && <div className="error">{err}</div>}
       <div style={{ marginBottom: 16 }}><DgftWatch /></div>
-      <Panel>
-        <Heading title={`Changes already applied (${events?.length ?? 0})`} />
+      <Panel className="zone">
+        <Heading title={`Changes already applied (${events?.length ?? 0})`} sub="Stored here: read by a person from the official documents and used in the checks." />
         {!events ? <div className="empty"><Spinner dark /></div> : events.length === 0 ? <div className="empty">No changes recorded in the loaded official documents.</div> : (
           <table className="t">
             <thead><tr><th>Effective</th><th>Type</th><th>What changed</th><th>Chapters</th><th className="num">Shipments affected</th><th className="num">Impact (₹)</th></tr></thead>
@@ -30,14 +30,14 @@ export default function Radar() {
                 return (
                   <Fragment key={k}>
                     <tr>
-                      <td>{fmtDate(ev.effective)}</td>
+                      <td><span className="when">{fmtDate(ev.effective)}</span></td>
                       <td>{ev.kind}</td>
                       <td>
                         <button className="link" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : k)}>{prettyDates(ev.title)}</button>
                         <div className="faint">{prettyDates(ev.summary)}</div>
                       </td>
                       <td>{ev.chapters.join(", ") || "—"}</td>
-                      <td className="num">{ev.affected.length}</td>
+                      <td className="num">{ev.affected.length ? <span className="hit">{ev.affected.length}</span> : 0}</td>
                       <td className="num">{anyImpact ? inr(impact) : "—"}</td>
                     </tr>
                     {isOpen && (

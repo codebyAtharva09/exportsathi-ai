@@ -83,6 +83,11 @@ export const Skeleton = ({ label, rows = 4 }: { label: string; rows?: number }) 
   </div>
 );
 
+/** Readiness in a table cell: the number, and a bar for reading down the column. */
+export const Ready = ({ value }: { value: number }) => (
+  <span className="ready">{Math.round(value)}<i aria-hidden="true" style={{ "--v": `${Math.max(0, Math.min(100, value))}%`, "--c": value >= 80 ? "var(--green)" : value >= 50 ? "#C48A1C" : "var(--red)" } as CSSProperties} /></span>
+);
+
 /** Circular readiness gauge (0–100). */
 export function Gauge({ value, size = 84 }: { value: number; size?: number }) {
   const r = size / 2 - 7, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, value));
@@ -90,10 +95,10 @@ export function Gauge({ value, size = 84 }: { value: number; size?: number }) {
   const color = v >= 80 ? "var(--green)" : v >= 50 ? "var(--amber)" : "var(--red)";
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`Readiness ${v}`}>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--line-2)" strokeWidth="8" />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--line)" strokeWidth="8" />
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth="8" strokeLinecap="round"
         strokeDasharray={`${c} ${c}`} strokeDashoffset={c * (1 - v / 100)} transform={`rotate(-90 ${size / 2} ${size / 2})`} className="gauge-ring" />
-      <text x="50%" y="52%" textAnchor="middle" dominantBaseline="middle" fontSize={size / 4} fontWeight="750" fill="var(--navy)">{Math.round(shown)}</text>
+      <text x="50%" y="52%" textAnchor="middle" dominantBaseline="middle" fontSize={size / 2.9} fontWeight="600" fontFamily="var(--display)" fill="var(--navy)">{Math.round(shown)}</text>
     </svg>
   );
 }

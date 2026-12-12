@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { ReactNode } from "react";
 
 /* Isometric line art in a true 30 degree projection with flat shading:
@@ -5,13 +6,13 @@ import type { ReactNode } from "react";
    x runs down-right, y runs down-left, z runs up. Inline SVG only. */
 
 const K = 0.866; // cos 30
-const OUT = "#18324B";
+const OUT = "#142B3B";
 type Pal = { t: string; l: string; r: string };
 const PAL: Record<string, Pal> = {
-  navy: { t: "#4d7396", l: "#2c4f72", r: "#18324B" },
-  blue: { t: "#62a6d3", l: "#2877AB", r: "#1d5b85" },
+  navy: { t: "#4d7396", l: "#2c4f72", r: "#142B3B" },
+  blue: { t: "#6FA9C9", l: "#2F7FAE", r: "#1B618C" },
   cyan: { t: "#d3e8f5", l: "#7FB8DD", r: "#5b9bc5" },
-  amber: { t: "#f3cd7e", l: "#dfa745", r: "#b8832a" },
+  amber: { t: "#F0A37D", l: "#D46A3A", r: "#A8481D" },
   white: { t: "#ffffff", l: "#e6edf3", r: "#c3d0db" },
   grey: { t: "#f1f5f8", l: "#dbe4eb", r: "#c2cfda" },
   steel: { t: "#cdd8e1", l: "#a3b3c1", r: "#7f93a5" },
@@ -85,10 +86,10 @@ function Sheet({ p, wd = 24, ht = 30 }: { p: P; wd?: number; ht?: number }) {
       <g transform={tx([p[0] + 2.2, p[1] - 1.1], "xz")}><rect width={wd} height={ht} fill="#9db0c1" {...ln} /></g>
       <g transform={tx(p, "xz")}>
         <rect width={wd} height={ht} fill="#fff" {...ln} />
-        <rect y={ht - 6.5} width={wd} height="6.5" fill="#2877AB" />
+        <rect y={ht - 6.5} width={wd} height="6.5" fill="#2F7FAE" />
         <rect width={wd} height={ht} fill="none" {...ln} />
         <path d={`M4 ${ht - 11}h${wd - 8}M4 ${ht - 15.5}h${wd - 8}M4 ${ht - 20}h${wd - 14}`} stroke="#8da0b1" strokeWidth="1.3" fill="none" vectorEffect="non-scaling-stroke" />
-        <circle cx={wd - 7} cy="7.5" r="5.2" fill="#2F855A" stroke="#fff" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+        <circle cx={wd - 7} cy="7.5" r="5.2" fill="#1F6B4E" stroke="#fff" strokeWidth="1" vectorEffect="non-scaling-stroke" />
         <path d={`m${wd - 9.6} 7.6 1.9 -1.9 3.3 3.7`} fill="none" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </g>
     </g>
@@ -163,9 +164,9 @@ export function PortScene({ className, title }: { className?: string; title?: st
         <Sheet p={at(sOrg, 30, 34, 3 * CH + 9)} />
       </g>
 
-      <Box p={H} w={92} d={30} h={hullH} c={{ t: "#b9c7d3", l: "#2c4f72", r: "#18324B" }} />
+      <Box p={H} w={92} d={30} h={hullH} c={{ t: "#b9c7d3", l: "#2c4f72", r: "#142B3B" }} />
       {/* waterline stripe on hull */}
-      <polygon points={pts([at(H, 0, 30, 3.2), at(H, 92, 30, 3.2), at(H, 92, 30, 0), at(H, 0, 30, 0)])} fill="#2877AB" opacity=".9" />
+      <polygon points={pts([at(H, 0, 30, 3.2), at(H, 92, 30, 3.2), at(H, 92, 30, 0), at(H, 0, 30, 0)])} fill="#2F7FAE" opacity=".9" />
       {/* deck containers: two rows of two, plus second tier */}
       <Container p={deck(2, 1)} c={PAL.amber} />
       <Container p={deck(2, 15)} c={PAL.cyan} />
@@ -221,7 +222,7 @@ export function DocStackIcon({ size = 56, className }: { size?: number; classNam
       {[0, 1, 2].map((i) => <Box key={i} p={at(O, 0, 0, i * 5.5)} w={28} d={34} h={2.6} c={PAL.paper} sw={1} />)}
       <g transform={tx(top, "xy")}>
         <path d="M5 7h18M5 13h18M5 19h11" stroke="#8da0b1" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-        <circle cx="19" cy="26" r="5.5" fill="#2F855A" stroke="#fff" strokeWidth="1" />
+        <circle cx="19" cy="26" r="5.5" fill="#1F6B4E" stroke="#fff" strokeWidth="1" />
         <path d="m16.4 26 1.8 1.8 3.4-3.6" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
       </g>
     </svg>
@@ -233,6 +234,38 @@ export function BrandMark({ size = 24 }: { size?: number }) {
   return (
     <svg className="mark" width={size} height={size} viewBox="0 0 26 26" aria-hidden="true">
       <Box p={O} w={16} d={9} h={9} c={PAL.blue} rib="l" door="r" sw={1.1} ribs={3} />
+    </svg>
+  );
+}
+
+export type SealState = "not_approved" | "approved" | "superseded";
+/* the crack runs top to bottom through the middle; each half is clipped to one side of it */
+const CRACK = "62,-12 54,18 68,36 52,58 67,76 55,98 62,132";
+const ROSETTE = Array.from({ length: 56 }, (_, i) => { const r = i % 2 ? 55 : 59, a = (i / 56) * 2 * Math.PI; return `${f(60 + r * Math.cos(a))},${f(60 + r * Math.sin(a))}`; }).join(" ");
+
+/** The data seal. A picture of the approval state the server reports; the words beside it carry the meaning. */
+export function Seal({ state, size = 160 }: { state: SealState; size?: number }) {
+  const id = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const open = state === "not_approved", small = size < 60;
+  const face = (
+    <>
+      {open ? <circle cx="60" cy="60" r="56" fill="var(--paper)" stroke="var(--ink)" strokeWidth={small ? 9 : 3} strokeDasharray={small ? undefined : "7 6"} /> : <polygon points={ROSETTE} fill="var(--ink)" />}
+      {!(open && small) && <circle cx="60" cy="60" r="50" fill="none" stroke={open ? "var(--ink)" : "var(--paper)"} strokeWidth="1.5" />}
+      {!small && <text fill={open ? "var(--muted)" : "var(--paper)"} fontSize="10" letterSpacing="1.2"><textPath href={`#${id}r`} startOffset="0">{open ? "AWAITING APPROVAL · LOGISEAL · " : "SHIPMENT DATA · LOGISEAL · DATA · "}</textPath></text>}
+      <circle cx="60" cy="60" r={small ? 42 : 35} fill={open ? "none" : "var(--paper)"} stroke="var(--ink)" strokeWidth={open && !small ? 1.5 : 0} />
+      {state === "approved" && <path d={small ? "M38 61 54 78 84 43" : "M46 54 56 64 75 43"} fill="none" stroke="var(--ink)" strokeWidth={small ? 13 : 7} />}
+      {state === "superseded" && <path d={small ? "M42 42 78 78M78 42 42 78" : "M48 39 72 63M72 39 48 63"} fill="none" stroke="var(--ink)" strokeWidth={small ? 13 : 7} />}
+      {!small && <text x="60" y={open ? 64 : 81} textAnchor="middle" fontSize={open ? 13 : 12.5} fill={open ? "var(--muted)" : "var(--ink)"}>{open ? "NOT SEALED" : state === "approved" ? "SEALED" : "BROKEN"}</text>}
+    </>
+  );
+  return (
+    <svg className={`seal ${state}`} width={size} height={size} viewBox="0 0 120 120" aria-hidden="true">
+      <defs>
+        <path id={`${id}r`} d="M60 18a42 42 0 1 1-.01 0" />
+        <clipPath id={`${id}a`}><polygon points={`-30,-12 ${CRACK} -30,132`} /></clipPath>
+        <clipPath id={`${id}b`}><polygon points={`150,-12 ${CRACK} 150,132`} /></clipPath>
+      </defs>
+      {state === "superseded" ? <><g className="h1"><g clipPath={`url(#${id}a)`}>{face}</g></g><g className="h2"><g clipPath={`url(#${id}b)`}>{face}</g></g></> : face}
     </svg>
   );
 }

@@ -74,7 +74,7 @@ export default function App() {
     <div className="shell">
       <aside className={`sidebar ${menu ? "open" : ""}`}>
         <div className="brand">
-          <div className="name"><BrandMark size={24} />LogiSEAL</div>
+          <div className="name"><BrandMark size={34} />LogiSEAL<small>No seal, no sail.</small></div>
           <button className="menu-btn" aria-expanded={menu} aria-controls="main-nav" onClick={() => setMenu(!menu)}>{menu ? "Close menu" : "Menu"}</button>
         </div>
         <nav className="nav" id="main-nav" aria-label="Main">

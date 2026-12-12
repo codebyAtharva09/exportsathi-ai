@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import type { ShipmentSummary } from "../api";
 import { go } from "../App";
-import { Badge, Heading, Icon, Panel, Skeleton } from "../ui";
+import { Badge, Heading, Icon, Panel, Ready, Skeleton } from "../ui";
 import { stakeText } from "../text";
 import { approvalOf, currentStep, nextAction, stepLabel } from "./shipment/steps";
 
@@ -71,7 +71,7 @@ export default function Shipments() {
                     <td><a className="mono" href={`#/shipments/${s.id}?step=${currentStep(s)}`}>{s.reference}</a></td>
                     <td>{s.product || s.title || "—"}</td><td>{s.buyer || "—"}</td><td>{s.destination_country || "—"}</td>
                     <td>{approvalOf(s) === "approved" ? <Badge tone="ok">Approved</Badge> : stepLabel(s)}</td>
-                    <td>{nextAction(s)}{s.at_stake && s.at_stake.amount !== 0 && <div className="faint">At stake: {stakeText(s.at_stake)}</div>}</td><td className="num"><b>{Math.round(s.readiness_score)}</b></td>
+                    <td>{nextAction(s)}{s.at_stake && s.at_stake.amount !== 0 && <div className="faint">At stake: {stakeText(s.at_stake)}</div>}</td><td className="num"><Ready value={s.readiness_score} /></td>
                     <td><button className="btn ghost sm" aria-label={`Delete ${s.reference}`} onClick={() => remove(s.id)}><Icon name="trash" size={15} /></button></td>
                   </tr>
                 ))}
