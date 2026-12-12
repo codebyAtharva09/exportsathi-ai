@@ -11,7 +11,7 @@ from typing import Any
 from ..models import Shipment
 from . import approval
 
-SCHEMA = "exportsathi.shipment/v1"
+SCHEMA = "logiseal.shipment/v1"
 
 
 def build(s: Shipment) -> dict[str, Any]:

@@ -1,4 +1,4 @@
-# ExportSathi compliance rule base (versioned). Teammates: extend by adding entries, not code.
+# LogiSEAL compliance rule base (versioned). Teammates: extend by adding entries, not code.
 # Every rule carries the official source it came from so plans stay cited.
 version: "2026.12.12"
 # verification: every entry is "unverified" until a team member checks it against the named official document

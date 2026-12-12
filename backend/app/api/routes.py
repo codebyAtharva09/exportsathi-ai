@@ -1,4 +1,4 @@
-"""REST API for ExportSathi AI (documented at /docs)."""
+"""REST API for LogiSEAL (documented at /docs)."""
 from __future__ import annotations
 
 import re

@@ -167,7 +167,7 @@ RULE = "Classification is never applied silently: the exporter confirms the 8-di
 def _line_source(code: str) -> str:
     ln = tariff.get(code)
     if not ln:
-        return "ExportSathi product list; not found in RoDTEP Appendix 4R, check the Customs Tariff"
+        return "LogiSEAL product list; not found in RoDTEP Appendix 4R, check the Customs Tariff"
     doc = next((d["title"] for d in rag.manifest()["documents"] if d["id"] == ln["source_doc"]), ln["source_doc"])
     return f"{doc[:90]}, p. {ln['page']}"
 

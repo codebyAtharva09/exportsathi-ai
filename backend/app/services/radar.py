@@ -178,7 +178,7 @@ def requirement_map(hs: str, destination: str | None, category: str | None) -> d
     line = tariff.get(hs)
     ts = evidence.tariff_status(hs)
     node("hs", 0, "hs_line", hs, f"{row['description']}" + (f". Tariff status: {ts['status']}." if ts else ""), bool(line) or bool(ts and ts["verified"]),
-         (ts or {}).get("citations"), f"{line['source_doc']}, p.{line['page']}" if line else "ExportSathi product list")
+         (ts or {}).get("citations"), f"{line['source_doc']}, p.{line['page']}" if line else "LogiSEAL product list")
     node("chapter", 1, "chapter", f"Chapter {hs[:2]}", "Registrations and documents the rule base attaches to this HS chapter.", False, [], "Rule base " + plan["rule_version"])
     edge("hs", "chapter", "First two digits of the HS code")
     dest = knowledge.rules()["destinations"].get(destination or "")

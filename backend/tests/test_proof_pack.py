@@ -46,7 +46,7 @@ def test_proof_pack_before_and_after_approval(client):
     assert re.search(r"[0-9a-f]{64}", re.sub(r"\s+", "", text))
     assert "Corrected" in flat or "corrected" in flat
     assert re.search(r"1,?000|10000|1\.25|11,?000", flat)  # an old or new value from a recorded correction
-    assert f"ExportSathi proof pack · {ref} · page 1" in flat
+    assert f"LogiSEAL proof pack · {ref} · page 1" in flat
     with pymupdf.open(stream=raw, filetype="pdf") as d:
         assert d.page_count >= 2
     c.delete(f"/api/shipments/{sid}")  # leave no approved demo shipment behind for other tests that share the database

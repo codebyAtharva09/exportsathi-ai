@@ -280,7 +280,7 @@ def test_v1_round_trip_and_workbook(client):
     r = c.post("/api/v1/shipments", json={"reference": "API-RT-1", "title": "API test", "documents": [b64(BASMATI[0]), b64(BASMATI[1])]})
     assert r.status_code == 200
     p = r.json()
-    assert p["schema"] == "exportsathi.shipment/v1" and p["reference"] == "API-RT-1" and len(p["source_documents"]) == 2
+    assert p["schema"] == "logiseal.shipment/v1" and p["reference"] == "API-RT-1" and len(p["source_documents"]) == 2
     r = c.post("/api/v1/shipments", json={"reference": "API-RT-1", "documents": [b64(BASMATI[2])]})
     assert r.json()["shipment_id"] == p["shipment_id"] and len(r.json()["source_documents"]) == 3
     got = c.get("/api/v1/shipments/API-RT-1").json()

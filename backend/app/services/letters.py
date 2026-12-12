@@ -70,4 +70,4 @@ def draft(s: Shipment, doc: Document) -> dict | None:
             "\n\nCould you please review these and send a corrected copy at your earliest convenience? "
             "Please tell us if any of the values above is right and the other documents need to change instead.\n\nThank you.\n")
     return {"to_role": TO_ROLE.get(doc.doc_type, "Document owner"), "subject": f"Correction request: {ref} (shipment {s.reference})", "body": body,
-            "items": len(rows), "note": "Draft to copy. ExportSathi does not send e-mail."}
+            "items": len(rows), "note": "Draft to copy. LogiSEAL does not send e-mail."}

@@ -10,7 +10,7 @@ BASE_DIR = Path(__file__).resolve().parents[2]
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=BASE_DIR / ".env", env_file_encoding="utf-8", extra="ignore")
 
-    app_name: str = "ExportSathi AI"
+    app_name: str = "LogiSEAL"
     environment: str = "development"
     database_url: str = f"sqlite:///{(BASE_DIR / 'data' / 'exportsathi.db').as_posix()}"
     storage_dir: Path = BASE_DIR / "data" / "files"

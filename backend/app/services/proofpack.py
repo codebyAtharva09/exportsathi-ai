@@ -1,6 +1,6 @@
 """Proof pack: one PDF per shipment that explains why the data was filed the way it was.
 
-Everything comes from what ExportSathi already stored: the shipment, its documents (and a SHA-256 of each stored original
+Everything comes from what LogiSEAL already stored: the shipment, its documents (and a SHA-256 of each stored original
 file), the corrections recorded on documents, the analysis (rules, sources, incentives) and the audit log. Nothing is
 invented; where something was not recorded the pack says so.
 """
@@ -22,7 +22,7 @@ from ..models import Shipment
 from . import approval, evidence, knowledge
 from .docgen import BLUE, GRID, NAVY
 
-NOTICE = "Prepared from documents and official sources stored in ExportSathi. Not a customs decision."
+NOTICE = "Prepared from documents and official sources stored in LogiSEAL. Not a customs decision."
 METHOD = {"rules": "Rules", "ocr+rules": "OCR then rules", "rules+llm": "Rules plus language model"}
 DOC_TYPE = lambda t: (t or "unknown").replace("_", " ").capitalize()  # noqa: E731
 STATUS = {"open": "Open", "resolved": "Corrected", "ignored": "Ignored", "review": "Manual review"}
@@ -234,7 +234,7 @@ def proof_pack_pdf(s: Shipment, events: list) -> bytes:
                                               _detail({k: (docname.get(v, v) if k == "document_id" else v) for k, v in (e.detail or {}).items()})] for e in events]
     story.append(table(rows, [34, 38, 110]))
     story.append(Spacer(1, 8))
-    story.append(KeepTogether([Paragraph("This pack lists what ExportSathi stored and what it computed from official sources. It is a preparation record. "
+    story.append(KeepTogether([Paragraph("This pack lists what LogiSEAL stored and what it computed from official sources. It is a preparation record. "
                                          "Customs decides; the exporter or customs broker files.", note)]))
 
     def footer(c, doc):
@@ -243,12 +243,12 @@ def proof_pack_pdf(s: Shipment, events: list) -> bytes:
         c.line(16 * mm, 17 * mm, A4[0] - 16 * mm, 17 * mm)
         c.setFont("Helvetica", 7.5)
         c.setFillColor(colors.HexColor("#475467"))
-        c.drawString(16 * mm, 13 * mm, f"ExportSathi proof pack · {s.reference} · page {doc.page}")
+        c.drawString(16 * mm, 13 * mm, f"LogiSEAL proof pack · {s.reference} · page {doc.page}")
         c.drawString(16 * mm, 9.5 * mm, NOTICE)
         c.restoreState()
 
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=14 * mm, rightMargin=14 * mm, topMargin=14 * mm, bottomMargin=22 * mm,
-                            title=f"Proof pack {s.reference}", author="ExportSathi")
+                            title=f"Proof pack {s.reference}", author="LogiSEAL")
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
     return buf.getvalue()

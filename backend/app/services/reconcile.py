@@ -421,7 +421,7 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
                                         item_index=idx, values={d.doc_type: hs}, suggestion={"reason": "Use the full 8-digit ITC(HS) code.", "apply_to": [d.id]}))
             elif hs and hs_lookup and not hs_lookup(hs):
                 findings.append(Finding("hs_unknown", "warning", "hs_code",
-                                        f"HS code {hs} is not in the ExportSathi tariff master; check it against ITC(HS) Schedule 2.",
+                                        f"HS code {hs} is not in the LogiSEAL tariff master; check it against ITC(HS) Schedule 2.",
                                         item_index=idx, values={d.doc_type: hs}))
         tot = (d.fields.get("totals") or {}).get("amount")
         line_sum = sum(i["amount"] for i in items if i.get("amount") is not None) + sum(c.get("amount") or 0 for c in d.fields.get("charges") or [])

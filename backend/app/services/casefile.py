@@ -94,7 +94,7 @@ def checks(db: Session, shipment: Shipment, docs: list[Document], chosen: dict[s
         if len(set(vals.values())) > 1:
             out.append(Finding("bank_details_mismatch", "critical", key,
                                f"{name} differs: " + "; ".join(f"{DOC_LABELS[k]} {v}" for k, v in vals.items()) + ". Confirm it with the exporter by phone before anyone pays.",
-                               values=vals, suggestion={"reason": "A changed bank account can be a payment fraud. ExportSathi never picks one for you."}))
+                               values=vals, suggestion={"reason": "A changed bank account can be a payment fraud. LogiSEAL never picks one for you."}))
     # the same invoice number on another shipment
     no = _base_no(inv) if inv else ""
     if no and not shipment.reference.startswith("EXP-DEMO"):

@@ -1,4 +1,4 @@
-"""ExportSathi AI API: document intelligence for Indian exporters."""
+"""LogiSEAL API: document intelligence for Indian exporters."""
 import logging
 import time
 
@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from .api.demo import router as demo_router
 from .api.routes import router
 from .api.v1 import router as v1_router
+from .api.xport import router as xport_router
 from .core.config import get_settings
 from .core.db import init_db
 
@@ -20,7 +21,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 settings = get_settings()
 
 app = FastAPI(
-    title="ExportSathi AI",
+    title="LogiSEAL",
     version="1.0.0",
     description="Pre-filing document intelligence for Indian exporters: extract, reconcile, correct, generate, and surface compliance and incentives.",
 )
@@ -61,6 +62,7 @@ def _startup() -> None:
 app.include_router(router)
 app.include_router(demo_router)
 app.include_router(v1_router)
+app.include_router(xport_router)
 
 # Serve the built web app (frontend/dist) from the same origin when present: one deployable unit.
 WEB = Path(__file__).resolve().parents[2] / "frontend" / "dist"
@@ -71,4 +73,4 @@ if WEB.exists():
 else:
     @app.get("/", include_in_schema=False)
     def root():
-        return {"app": "ExportSathi AI", "docs": "/docs", "health": "/api/health"}
+        return {"app": "LogiSEAL", "docs": "/docs", "health": "/api/health"}
