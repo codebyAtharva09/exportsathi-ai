@@ -1,3 +1,4 @@
+import { DocStackIcon } from "../../illustrations";
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { DragEvent, ReactNode } from "react";
 import { api, BASE, DOC_LABEL, DOC_SHORT, num } from "../../api";
@@ -59,7 +60,7 @@ export function Documents({ s, reload, onToast }: { s: Shipment; reload: () => v
       <div className="grid" style={{ alignContent: "start" }}>
         {upErr && <div className="error" role="alert" style={{ margin: 0 }}>Upload refused: {upErr}</div>}
         <div className={`dropzone ${over ? "over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={drop}>
-          <Icon name="upload" size={26} />
+          <DocStackIcon size={64} />
           <div style={{ fontWeight: 600, marginTop: 6 }}>{busy ? "Reading documents…" : "Drop trade documents here"}</div>
           <div className="faint">Purchase order, proforma invoice, supplier invoice, commercial invoice, packing list, shipping instructions, shipping bill, bill of lading or air waybill, or an email with attachments</div>
           <div className="formats"><Badge>PDF</Badge><Badge>Word</Badge><Badge>Excel / CSV</Badge><Badge>Scan / photo (OCR)</Badge><Badge>Email .eml</Badge></div>

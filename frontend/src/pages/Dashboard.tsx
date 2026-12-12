@@ -4,6 +4,7 @@ import type { Passport, RadarEvent, ShipmentSummary } from "../api";
 import { go } from "../App";
 import { Badge, Heading, Icon, Panel, Spinner } from "../ui";
 import { describeActivity, fmtDateTime, prettyDates, stakeText } from "../text";
+import { PortScene } from "../illustrations";
 import { approvalOf, nextAction, stepLabel, currentStep } from "./shipment/steps";
 
 const SAMPLES = [
@@ -50,9 +51,13 @@ export default function Dashboard() {
   return (
     <>
       {err && <div className="error" role="alert">{err}</div>}
-      <div className="page-head">
-        <div><h1>Overview</h1></div>
-        <div className="actions"><button className="btn primary" onClick={() => go("/new")}><Icon name="plus" size={15} />New shipment</button></div>
+      <div className="hero">
+        <div className="hero-text">
+          <h1>Overview</h1>
+          <p>Check export documents before they reach customs.</p>
+          <div className="actions"><button className="btn primary" onClick={() => go("/new")}><Icon name="plus" size={15} />New shipment</button></div>
+        </div>
+        <PortScene className="hero-art" />
       </div>
 
       {!rows ? <div className="empty"><Spinner dark /> Loading shipments…</div> : list.length === 0 ? (

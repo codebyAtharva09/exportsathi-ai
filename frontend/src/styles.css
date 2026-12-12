@@ -477,3 +477,22 @@ table.t a.mono, table.t td .mono { white-space: nowrap; }
 .steps .t b { overflow-wrap: normal; }
 @media (max-width: 1400px) and (min-width: 1101px) { .steps button { flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 10px; } .steps .t { width: 100%; } }
 .doc-pair { grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); }
+
+/* ---------- isometric illustrations ---------- */
+.hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 0 20px 0 24px; margin-bottom: 12px; min-height: 172px; overflow: hidden; }
+.hero-text h1 { font-size: 22px; }
+.hero-text p { margin: 4px 0 14px; color: var(--muted); font-size: 14.5px; }
+.hero-text .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.hero-art { height: 168px; width: auto; flex: 0 1 470px; min-width: 0; margin: 2px 0; }
+@media (max-width: 860px) { .hero-art { display: none; } }
+.empty-art { display: block; margin: 0 auto 6px; }
+.dropzone > svg.iso { display: block; margin: 0 auto 2px; }
+.doc-card { transition: transform .15s ease, box-shadow .15s ease; }
+.doc-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(24, 50, 75, .12); }
+.iso-float { animation: iso-float 5s ease-in-out infinite; }
+.iso-trolley { animation: iso-trolley 9s ease-in-out infinite; }
+.iso-truck { animation: iso-truck 10s ease-in-out infinite; }
+@keyframes iso-float { 50% { transform: translateY(-3px); } }
+@keyframes iso-trolley { 50% { transform: translate(-9px, 5.2px); } }
+@keyframes iso-truck { 50% { transform: translate(-7px, 4px); } }
+@media (prefers-reduced-motion: reduce) { .iso-float, .iso-trolley, .iso-truck { animation: none; } .doc-card { transition: none; } .doc-card:hover { transform: none; } }
