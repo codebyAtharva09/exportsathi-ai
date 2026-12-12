@@ -14,7 +14,7 @@ from ..core.db import get_db, is_sqlite
 from ..models import AuditLog, Discrepancy, Document, GeneratedDocument, Registration, Shipment
 from ..schemas import (ActionToggle, ApprovalIn, DiscrepancyAction, ExchangeRate, ExporterCategory, DocumentOut, FieldsUpdate, HsConfirm, IntakeText, IntakeUpdate, RegistrationIn, ShipmentCreate,
                        ShipmentDetail, ShipmentOut)
-from ..services import approval, docgen, evidence, extractor, highlight, impact, intake, knowledge, letters, llm, pipeline, progress, provenance, radar, rag, priority
+from ..services import proofpack, approval, docgen, evidence, extractor, highlight, impact, intake, knowledge, letters, llm, pipeline, progress, provenance, radar, rag, priority
 from ..services.ingest import check_file
 
 router = APIRouter(prefix="/api")
@@ -535,6 +535,17 @@ def export_plan(sid: int, db: Session = Depends(get_db)):
     pipeline.audit(db, sid, "export_plan_generated")
     db.commit()
     return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{s.reference}_export_plan.pdf"'})
+
+
+@router.get("/shipments/{sid}/proof-pack.pdf", tags=["generation"])
+def proof_pack(sid: int, db: Session = Depends(get_db)):
+    """One PDF per shipment for a customs query or an audit: documents with file hashes, HS code, differences and decisions, rules and sources, timeline."""
+    s = _shipment(db, sid)
+    events = db.scalars(select(AuditLog).where(AuditLog.shipment_id == sid)).all()
+    pdf = proofpack.proof_pack_pdf(s, list(events))
+    pipeline.audit(db, sid, "proof_pack_generated")
+    db.commit()
+    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{s.reference}_proof_pack.pdf"'})
 
 
 # ---------------------------------------------------------------- official sources (RAG)
