@@ -5,7 +5,7 @@
 ExportSathi reads an exporter's trade documents in any format, extracts the shipment data, cross-checks the
 Purchase Order, Commercial Invoice, Packing List and Shipping Instructions against each other, explains every
 discrepancy with a cited fix, and generates corrected export documents plus a structured Shipping Bill hand-off for
-filing systems such as Live IMPEX / Logi-Sys. It then surfaces compliance actions and export incentives for the shipment.
+any filing system. It then surfaces compliance actions and export incentives for the shipment.
 
 ## What it does (mapped to the PS2 brief)
 
@@ -36,18 +36,18 @@ Shipment ─▶ reconcile across documents ──┴─▶ discrepancies + sugge
 * **Explainable.** Every suggestion names the documents that agree and the authority rule used.
 * **Deploy-ready.** FastAPI, SQLAlchemy (SQLite or PostgreSQL), Docker + docker-compose, health check, optional API key, OpenAPI docs.
 
-## XportPRO integration
+## Integration API
 
-ExportSathi plugs into **XportPRO** as its AI document assistant: XportPRO posts an export order's documents to a
-signed webhook, ExportSathi analyses them and calls back with verified data, open issues, compliance actions and the
-incentive estimate; users can also push results manually, and XportPRO can embed the workspace (`?embed=1`).
-A built-in sandbox makes the full loop work offline. See [docs/XPORTPRO_INTEGRATION.md](docs/XPORTPRO_INTEGRATION.md).
+ExportSathi is standalone. Any export, ERP or filing system can send documents and read the result over a small
+neutral API under `/api/v1` (documents as base64 in the request body, structured JSON and an Excel workbook back,
+`X-API-Key` header when a key is configured). The workspace can also be embedded with `?embed=1`.
+There is no vendor-specific connector. See [docs/API_INTEGRATION.md](docs/API_INTEGRATION.md).
 
 ## Web app
 
 React + TypeScript (Vite) in a Softlink-style enterprise theme: Dashboard, Shipments, Shipment workspace
 (Documents · Cross-check matrix · Issues & fixes · Compliance & incentives · Generate & file · History),
-Document Repository, HS Code & Compliance, XportPRO Connector.
+Document Repository, HS Code & Compliance.
 
 ## Run locally
 

@@ -14,7 +14,7 @@ React + TS (Vite) web app ──/api──▶ FastAPI (one process, serves the b
                                      ├─ services/knowledge.py   HS master, YAML rules engine, incentive estimator
                                      ├─ services/docgen.py      Commercial Invoice / Packing List / Shipping Bill draft PDFs + JSON
                                      ├─ services/pipeline.py    orchestration, audit log, FTS index
-                                     └─ integrations/xportpro.py + sandbox.py   webhook in, callback/push out, embed mode
+                                     └─ api/v1.py + services/handoff.py   neutral integration API: documents in, JSON / workbook out, embed mode
 SQLite (default) / PostgreSQL via DATABASE_URL · Docker (single image) · docker-compose (app + Postgres)
 ```
 
@@ -31,7 +31,7 @@ SQLite (default) / PostgreSQL via DATABASE_URL · Docker (single image) · docke
 | 6b | Compare documents against the *shipment details* the exporter entered | **NOT STARTED** | Documents are compared with each other only |
 | 7 | Transparent readiness score + blocking issues + actions | **PARTIALLY DONE** | Score exists (penalty formula) but no breakdown shown; no "completed checks" list |
 | 8 | Export plan PDF (summary, HS, policy, docs, registrations, incentives, validation, score, citations, actions) | **NOT STARTED** | Only CI / PL / Shipping Bill draft PDFs |
-| 9 | Softlink hand-off JSON, simulated integration clearly labelled | **DONE** | `shipping_bill_json` + XportPRO payload v1; sandbox labelled "sandbox" |
+| 9 | Softlink hand-off JSON, simulated integration clearly labelled | **DONE** | `shipping_bill_json` + neutral hand-off payload `exportsathi.shipment/v1` (`/api/v1`); no vendor connector |
 | A | Readiness what-if | **NOT STARTED** | |
 | B | Compliance knowledge graph | **NOT STARTED** | |
 | C | Regulatory change radar (versioned sample changes) | **NOT STARTED** | |

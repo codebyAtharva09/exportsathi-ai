@@ -5,7 +5,7 @@ Open http://localhost:8000 (or the deployed URL) before the judges arrive. Have 
 ## 0:00 · The problem (30 s, Dashboard)
 "An MSME exporter types the same shipment into a PO, an invoice, a packing list and shipping instructions.
 One wrong number means a port hold, demurrage or a rejected incentive claim. ExportSathi reads all of them,
-catches every mismatch and fixes it before anything reaches ICEGATE, inside XportPRO."
+catches every mismatch and fixes it before anything reaches ICEGATE."
 
 ## 0:30 · Upload real documents in four formats (60 s)
 1. **Shipments → Create shipment** "Basmati rice to Dubai".
@@ -32,11 +32,12 @@ Then **Fix all with AI suggestions**: toast shows "Applied 11 fixes · readiness
 Open **Compliance & incentives**: basmati needs APEDA RCMC and contract registration (RCAC), India–UAE CEPA
 certificate of origin, and **₹27,216** of RoDTEP + Drawback surfaced on this one shipment.
 
-## 4:15 · Generate and hand off to XportPRO (60 s)
-Open **Generate & file**: download the corrected Commercial Invoice PDF (show FOB, 1.25, 10,000).
-Click **Send to XportPRO**, then the **XportPRO Connector** page: the export order now shows *verified, readiness 85,
-0 open issues, ₹27,216*. Point at the webhook and the embed snippet: "XportPRO sends documents in, we call back;
-or XportPRO shows us inside its own screen."
+## 4:15 · Approve, generate and hand off (60 s)
+Open **Generate & file**: the PDFs are stamped DRAFT until a named person approves the data. Click **Approve data**
+(it is refused while critical issues are open), then download the Commercial Invoice again: version 2, header
+"Data approved by ...", no watermark (show FOB, 1.25, 10,000). Change any value and the approval shows as superseded.
+Open `/api/v1/shipments/EXP-DEMO-BASMATI` and the `/workbook` link: the same verified data as structured JSON and
+as an Excel workbook, ready for any export or filing system.
 
 ## 5:15 · It is not one template (30 s)
 Dashboard → **Demo: T-shirts → UK (scanned PL)**: a buyer's Excel PO, a grid-style invoice, a **scanned** packing
@@ -44,7 +45,7 @@ list read by OCR, and an email. It catches GBP vs USD, 2,500 vs 2,400 pieces, a 
 
 ## 5:45 · Close (15 s)
 "Deploy-ready today: one Docker image, PostgreSQL, API docs at /docs, 9 automated tests, offline OCR and rules,
-optional free LLM. ExportSathi makes sure every shipment filed through XportPRO is the right shipment."
+optional free LLM. ExportSathi makes sure every shipment you file is the right shipment."
 
 ---
 ### If a judge asks…
@@ -52,7 +53,7 @@ optional free LLM. ExportSathi makes sure every shipment filed through XportPRO 
   anything not found shows as a missing field to fill, never a guess.
 - **"Where is the AI?"** Document understanding (classification, layout reading, OCR, item alignment) plus optional
   LLM gap-filling; decisions use transparent rules so every fix is auditable.
-- **"How does it reach XportPRO?"** Signed webhook in, callback out, embeddable workspace, versioned JSON schema
-  (`docs/XPORTPRO_INTEGRATION.md`). Sandbox now; live with a URL and key.
+- **"How does it reach our system?"** A neutral REST API (`/api/v1`): send documents, read the versioned JSON
+  (`exportsathi.shipment/v1`) or the workbook, or embed the workspace. See `docs/API_INTEGRATION.md`. No vendor adapter is built yet.
 - **"Incentive numbers?"** Indicative rates from our master, clearly labelled; production reads the current
   RoDTEP Appendix 4R and Drawback schedule.
