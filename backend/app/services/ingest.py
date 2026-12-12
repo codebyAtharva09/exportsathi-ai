@@ -4,12 +4,16 @@ Every reader returns an IngestResult so the extractor works the same way for eve
 """
 from __future__ import annotations
 
+import csv
 import email
 import io
+import re
 import logging
 from dataclasses import dataclass, field
 from email import policy
 from pathlib import Path
+
+from . import extractor
 
 log = logging.getLogger(__name__)
 
@@ -72,6 +76,7 @@ class IngestResult:
     attachments: list[Attachment] = field(default_factory=list)
     used_ocr: bool = False
     warnings: list[str] = field(default_factory=list)
+    decimal_comma: bool = False  # a ';'-separated CSV is what spreadsheets in decimal-comma locales save
 
 
 def detect_format(filename: str) -> str:
@@ -117,10 +122,14 @@ def _pdf(data: bytes, ocr_enabled: bool) -> IngestResult:
     with pdfplumber.open(io.BytesIO(data)) as pdf:
         for page in pdf.pages:
             texts.append(page.extract_text() or "")
+            ruled = []
             for tbl in page.extract_tables() or []:
                 rows = [[(c or "").strip() for c in row] for row in tbl if row and any(c for c in row)]
                 if rows:
-                    res.tables.append(rows)
+                    ruled.append(rows)
+            res.tables += ruled
+            if not any(len(extractor._map_header(r)) >= 3 for t in ruled for r in t[:20]):  # table without ruling lines: read it from the page layout
+                res.tables += extractor.tables_from_text(_cell_lines(page))
     res.text = "\n".join(texts).strip()
     if len(res.text) < 40 and ocr_enabled:  # scanned PDF: rasterise and OCR
         import fitz
@@ -135,19 +144,45 @@ def _pdf(data: bytes, ocr_enabled: bool) -> IngestResult:
     return res
 
 
+def _cell_lines(page) -> str:
+    """Text of a page as lines whose columns are separated by two spaces, found from word positions (for tables drawn without ruling lines)."""
+    words = sorted(page.extract_words(x_tolerance=1.5), key=lambda w: (w["top"], w["x0"]))
+    lines: list[list[dict]] = []
+    for w in words:
+        if lines and abs(w["top"] - lines[-1][0]["top"]) <= 0.5 * (w["bottom"] - w["top"]):
+            lines[-1].append(w)
+        else:
+            lines.append([w])
+    rows = []  # each row: list of [x0, x1, text]
+    for ln in lines:
+        cells: list[list] = []
+        for w in sorted(ln, key=lambda w: w["x0"]):
+            if cells and w["x0"] - cells[-1][1] <= 0.7 * (w["bottom"] - w["top"]):
+                cells[-1][1], cells[-1][2] = w["x1"], cells[-1][2] + " " + w["text"]
+            else:
+                cells.append([w["x0"], w["x1"], w["text"]])
+        if rows and all(re.fullmatch(r"\(.{1,12}\)", c[2]) for c in cells):  # a unit wrapped under its column title: "(KGS)"
+            for x0, x1, t in cells:
+                tgt = min(rows[-1], key=lambda c: abs((c[0] + c[1]) / 2 - (x0 + x1) / 2))
+                tgt[2] += " " + t
+            continue
+        rows.append(cells)
+    return "\n".join("  ".join(c[2] for c in r) for r in rows)
+
+
 # ---------------------------------------------------------------- Excel / CSV
 def _excel(filename: str, data: bytes) -> IngestResult:
     import pandas as pd
 
     res = IngestResult("excel")
     if filename.lower().endswith(".csv"):
-        sheets = {"Sheet1": pd.read_csv(io.BytesIO(data), header=None, dtype=str)}
+        rows_, res.decimal_comma = _csv_rows(data)
+        sheets = {"Sheet1": rows_}
     else:
-        sheets = pd.read_excel(io.BytesIO(data), sheet_name=None, header=None, dtype=str)
+        sheets = {k: df.fillna("").values.tolist() for k, df in pd.read_excel(io.BytesIO(data), sheet_name=None, header=None, dtype=str).items()}
     lines: list[str] = []
-    for _, df in sheets.items():
-        df = df.fillna("")
-        rows = [[str(c).strip() for c in r] for r in df.values.tolist()]
+    for _, raw in sheets.items():
+        rows = [[str(c).strip() for c in r] for r in raw]
         rows = [r for r in rows if any(r)]
         if rows:
             res.tables.append(rows)
@@ -156,6 +191,22 @@ def _excel(filename: str, data: bytes) -> IngestResult:
             lines.append("  ".join(cells))
     res.text = "\n".join(lines)
     return res
+
+
+def _csv_rows(data: bytes) -> tuple[list[list[str]], bool]:
+    """CSV with whatever delimiter (comma, semicolon, tab, pipe) and rows of different length, as exporters' spreadsheets save them."""
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = data.decode("cp1252", errors="replace")
+    sample = text.splitlines()[:40]
+
+    def score(d: str) -> int:
+        lens = [len(r) for r in csv.reader(sample, delimiter=d) if len(r) > 1]
+        return max((lens.count(n) * n for n in set(lens)), default=0)
+
+    delim = max(",;\t|", key=score)
+    return [r for r in csv.reader(io.StringIO(text), delimiter=delim)], delim == ";"
 
 
 # ---------------------------------------------------------------- Word
@@ -186,13 +237,17 @@ def _docx(data: bytes) -> IngestResult:
 _ocr_engine = None
 
 
-def _ocr_bytes(img: bytes) -> str:
+def _engine():
     global _ocr_engine
     if _ocr_engine is None:
         from rapidocr_onnxruntime import RapidOCR
 
         _ocr_engine = RapidOCR()
-    result, _ = _ocr_engine(img)
+    return _ocr_engine
+
+
+def _ocr_bytes(img: bytes) -> str:
+    result, _ = _engine()(img)
     if not result:
         return ""
     # cluster boxes into rows by vertical centre, then read each row left-to-right

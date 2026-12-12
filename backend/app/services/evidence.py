@@ -44,7 +44,9 @@ def parse_date(v) -> date | None:
             return datetime.strptime(s, fmt).date()
         except ValueError:
             continue
-    return None
+    from .extractor import to_date
+
+    return to_date(s)
 
 
 def cite(c: dict | None) -> dict | None:

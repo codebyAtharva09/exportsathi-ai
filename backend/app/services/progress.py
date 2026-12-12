@@ -35,7 +35,7 @@ def next_step(s: Shipment) -> tuple[str, str]:
     missing = [LABELS[k] for k in LABELS if k not in have]
     if missing:
         return "documents", "Upload the " + " and the ".join(missing)
-    open_ = [d for d in s.discrepancies if d.status == "open"]
+    open_ = [d for d in s.discrepancies if d.status in ("open", "review")]
     crit, warn = sum(d.severity == "critical" for d in open_), sum(d.severity == "warning" for d in open_)
     if crit:
         return "check", f"Resolve {crit} critical difference{'s' if crit != 1 else ''}"

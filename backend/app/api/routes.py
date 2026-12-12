@@ -14,7 +14,7 @@ from ..core.db import get_db, is_sqlite
 from ..models import AuditLog, Discrepancy, Document, GeneratedDocument, Registration, Shipment
 from ..schemas import (ActionToggle, ApprovalIn, DiscrepancyAction, ExporterCategory, DocumentOut, FieldsUpdate, HsConfirm, IntakeText, IntakeUpdate, RegistrationIn, ShipmentCreate,
                        ShipmentDetail, ShipmentOut)
-from ..services import approval, docgen, evidence, extractor, intake, knowledge, llm, pipeline, progress, provenance, radar, rag
+from ..services import approval, docgen, evidence, extractor, highlight, impact, intake, knowledge, letters, llm, pipeline, progress, provenance, radar, rag
 from ..services.ingest import check_file
 
 router = APIRouter(prefix="/api")
@@ -30,8 +30,8 @@ def _shipment(db: Session, sid: int) -> Shipment:
 def _summary(s: Shipment) -> dict:
     step, nxt = progress.next_step(s)
     return {**{c: getattr(s, c) for c in ShipmentOut.model_fields if hasattr(s, c)},
-            "document_count": len(s.documents), "open_issues": sum(1 for d in s.discrepancies if d.status == "open" and d.severity != "info"),
-            "product": progress.product(s), "approval_status": approval.state(s)["status"], "step": step, "next_action": nxt}
+            "document_count": len(s.documents), "open_issues": sum(1 for d in s.discrepancies if d.status in ("open", "review") and d.severity != "info"),
+            "product": progress.product(s), "approval_status": approval.state(s)["status"], "step": step, "next_action": nxt, "at_stake": impact.at_stake(s)}
 
 
 # ------------------------------------------------------------------ system
@@ -60,7 +60,7 @@ def activity(limit: int = Query(12, ge=1, le=100), db: Session = Depends(get_db)
 @router.get("/stats", tags=["system"])
 def stats(db: Session = Depends(get_db)):
     ships = db.scalars(select(Shipment)).all()
-    discs = db.scalars(select(Discrepancy).where(Discrepancy.status == "open")).all()
+    discs = db.scalars(select(Discrepancy).where(Discrepancy.status.in_(["open", "review"]))).all()
     resolved = db.scalar(select(func.count(AuditLog.id)).where(AuditLog.action == "suggestion_applied")) or 0
     return {"shipments": len(ships), "documents": db.scalar(select(func.count(Document.id))) or 0,
             "verified": sum(1 for s in ships if s.status == "verified"),
@@ -90,6 +90,7 @@ def list_shipments(db: Session = Depends(get_db)):
 @router.get("/shipments/{sid}", response_model=ShipmentDetail, tags=["shipments"])
 def get_shipment(sid: int, db: Session = Depends(get_db)):
     s = _shipment(db, sid)
+    impact.annotate(s)
     return {**_summary(s), "intake": s.intake, "hs_recommendation": s.hs_recommendation, "confirmed_hs": s.confirmed_hs,
             "golden_record": s.golden_record, "analysis": s.analysis, "approval": approval.state(s),
             "documents": s.documents, "discrepancies": sorted(s.discrepancies, key=lambda d: ["critical", "warning", "info"].index(d.severity))}
@@ -147,12 +148,33 @@ def act_on_discrepancy(sid: int, did: int, body: DiscrepancyAction, db: Session 
     if not d or d.shipment_id != sid:
         raise HTTPException(404, "Discrepancy not found")
     changed = []
-    if body.action == "apply":
+    if body.action == "edit":
+        # The user types the right value. It is written to the verified data like a suggestion; the uploaded files stay as they are.
+        if body.value is None or str(body.value).strip() == "":
+            raise HTTPException(422, "Enter a value")
+        val = body.value
+        sample = next((v for k, v in (d.values or {}).items() if k != "replaced_by" and v not in (None, "")), None)
+        if isinstance(sample, (int, float)) and isinstance(val, str):
+            try:
+                val = float(val.replace(",", ""))
+            except ValueError:
+                raise HTTPException(422, "This field needs a number")
+        sug = dict(d.suggestion or {})
+        if not sug.get("apply_to"):
+            types = {k for k in (d.values or {}) if k != "replaced_by"}
+            sug["apply_to"] = [x.id for x in s.documents if x.doc_type in types]
+        d.suggestion = {**sug, "value": val, "reason": "Value entered by the reviewer", "entered_by_user": True}
+        changed = pipeline.apply_suggestion(db, s, d)
+        db.flush()
+        pipeline.analyze(db, s)
+    elif body.action == "apply":
         changed = pipeline.apply_suggestion(db, s, d)
         db.flush()
         pipeline.analyze(db, s)
     else:
-        d.status = "ignored" if body.action == "ignore" else "open"
+        if body.action not in ("ignore", "reopen", "review"):
+            raise HTTPException(422, "Unknown action")
+        d.status = {"ignore": "ignored", "review": "review"}.get(body.action, "open")
         pipeline.audit(db, sid, f"discrepancy_{body.action}", code=d.code)
     db.commit()
     return {"changed_documents": changed, "readiness": s.readiness_score}
@@ -252,6 +274,18 @@ def generated_file(gid: int, db: Session = Depends(get_db)):
     return FileResponse(g.stored_path, media_type="application/pdf", filename=f"{g.shipment.reference}_{g.kind}_v{g.version}.pdf")
 
 
+@router.get("/shipments/{sid}/correction-request", tags=["analysis"])
+def correction_request(sid: int, doc_type: str = "commercial_invoice", db: Session = Depends(get_db)):
+    """A polite e-mail draft listing what to correct on one document (open and already applied). Nothing is sent."""
+    s = _shipment(db, sid)
+    used = ((s.analysis or {}).get("documents_used") or {}).get(doc_type)
+    doc = next((d for d in s.documents if d.id == used), None) or next((d for d in s.documents if d.doc_type == doc_type), None)
+    out = letters.draft(s, doc) if doc else None
+    if not out:
+        raise HTTPException(404, "Nothing to correct on this document")
+    return out
+
+
 @router.get("/shipments/{sid}/what-if", tags=["analysis"])
 def what_if(sid: int, db: Session = Depends(get_db)):
     """The same goods to every destination in the rule base, and RoDTEP per exporter category."""
@@ -285,6 +319,31 @@ def document_provenance(did: int, db: Session = Depends(get_db)):
     if not d:
         raise HTTPException(404, "Document not found")
     return provenance.locate(d)
+
+
+@router.get("/documents/{did}/highlight", tags=["documents"])
+def document_highlight(did: int, field: str = Query(..., description="a key of /provenance, e.g. buyer, totals.amount, items.0"), db: Session = Depends(get_db)):
+    """Where the value sits on the original PDF page or scan, as boxes in the pixels of the page image. 404 for Excel, Word and text files."""
+    d = db.get(Document, did)
+    if not d or not Path(d.stored_path).exists():
+        raise HTTPException(404, "Document not found")
+    if field not in provenance.source_values(d):
+        raise HTTPException(404, f"Unknown field '{field}'")
+    out = highlight.locate_box(d, field)
+    if out is None:
+        raise HTTPException(404, "This file has no page to show; use the cell or line reference from /provenance")
+    return out
+
+
+@router.get("/documents/{did}/page/{n}.png", tags=["documents"])
+def document_page(did: int, n: int, db: Session = Depends(get_db)):
+    d = db.get(Document, did)
+    if not d or not Path(d.stored_path).exists():
+        raise HTTPException(404, "Document not found")
+    png = highlight.page_png(d, n)
+    if png is None:
+        raise HTTPException(404, "No such page for this file")
+    return Response(png, media_type="image/png")
 
 
 @router.get("/documents/{did}/text", tags=["documents"])
@@ -500,6 +559,20 @@ def hs_evidence(hs: str, on: str | None = None):
     if not knowledge.hs_master().get(hs):
         raise HTTPException(404, f"{hs} is not in the tariff master")
     return evidence.line_evidence(hs, evidence.parse_date(on))
+
+
+@router.get("/quality", tags=["system"])
+def quality():
+    """Latest accuracy check on the synthetic document sets (eval/run.py): field accuracy, planted errors caught, false alarms."""
+    p = Path(__file__).resolve().parents[2] / "eval" / "results.json"
+    if not p.exists():
+        raise HTTPException(404, "No accuracy check has been run yet (python eval/run.py)")
+    import json
+
+    r = json.loads(p.read_text(encoding="utf-8"))
+    return {k: r[k] for k in ("date", "fields", "by_format", "by_field", "planted_errors", "false_alarms")} | \
+           {"documents_checked": sum(len(st["docs"]) for st in r["sets"]), "sets": len(r["sets"]), "synthetic": True,
+            "failures": r["failures"][:50], "note": "Synthetic documents written for this check; not a promise for real documents."}
 
 
 # ---------------------------------------------------------------- regulatory radar, compliance passport, requirement map, masters

@@ -37,6 +37,7 @@ class DiscrepancyOut(BaseModel):
     values: dict[str, Any]
     suggestion: dict[str, Any]
     status: str
+    impact: dict[str, Any] | None = None  # money effect of the finding, computed per response (services/impact.py)
 
 
 class ShipmentOut(BaseModel):
@@ -57,6 +58,7 @@ class ShipmentOut(BaseModel):
     approval_status: str = "not_approved"
     step: str = "details"
     next_action: str = ""
+    at_stake: dict[str, Any] | None = None  # invoice total minus agreed total, or null
 
 
 class ShipmentDetail(ShipmentOut):
@@ -76,7 +78,8 @@ class FieldsUpdate(BaseModel):
 
 
 class DiscrepancyAction(BaseModel):
-    action: str = "apply"  # apply | ignore | reopen
+    action: str = "apply"  # apply | ignore | reopen | review | edit
+    value: str | float | int | None = None  # for edit: the value the user typed
 
 
 class IntakeText(BaseModel):

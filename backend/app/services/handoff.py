@@ -18,7 +18,7 @@ def build(s: Shipment) -> dict[str, Any]:
     g, a = s.golden_record or {}, s.analysis or {}
     seller, buyer = g.get("seller_details") or {}, g.get("buyer_details") or {}
     inc, comp = a.get("incentives") or {}, a.get("compliance") or {}
-    open_issues = [d for d in s.discrepancies if d.status == "open" and d.severity != "info"]
+    open_issues = [d for d in s.discrepancies if d.status in ("open", "review") and d.severity != "info"]
     return {
         "schema": SCHEMA,
         "shipment_id": s.id,

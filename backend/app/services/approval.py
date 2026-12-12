@@ -36,6 +36,9 @@ def blockers(s: Shipment) -> list[str]:
     n = sum(1 for d in s.discrepancies if d.status == "open" and d.severity == "critical")
     if n:
         out.append(f"{n} critical discrepanc{'y is' if n == 1 else 'ies are'} still open")
+    r = sum(1 for d in s.discrepancies if d.status == "review")
+    if r:
+        out.append(f"{r} item{' is' if r == 1 else 's are'} marked for manual review")
     items = (s.golden_record or {}).get("items") or []
     if not s.confirmed_hs and any(len(i.get("hs_code") or "") != 8 for i in items):
         out.append("An 8-digit HS code is missing on at least one line")

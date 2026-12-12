@@ -46,7 +46,7 @@ def process_file(db: Session, shipment: Shipment, filename: str, data: bytes, mi
 
     res = ingest(filename, data, s.ocr_enabled)
     doc_type, conf = extractor.classify(res.text, filename)
-    fields, fconf = extractor.extract_fields(res.text, res.tables, doc_type)
+    fields, fconf = extractor.extract_fields(res.text, res.tables, doc_type, res.decimal_comma)
     method = "ocr+rules" if res.used_ocr else "rules"
     if llm.enabled() and res.text and (len(fields) < 8 or not fields.get("items")):
         fields, fconf, used = llm.merge(fields, fconf, llm.extract(res.text, doc_type))
@@ -273,7 +273,7 @@ def analyze(db: Session, shipment: Shipment) -> dict:
     for f in findings:
         shipment.discrepancies.append(Discrepancy(code=f.code, severity=f.severity, field=f.field, item_index=f.item_index,
                                                   message=f.message, values=f.values, suggestion=f.suggestion,
-                                                  status="ignored" if old.get((f.code, f.field, f.item_index)) == "ignored" else "open"))
+                                                  status=old.get((f.code, f.field, f.item_index)) if old.get((f.code, f.field, f.item_index)) in ("ignored", "review") else "open"))
     ignored = {(x.code, x.field, x.item_index) for x in shipment.discrepancies if x.status == "ignored"}
     counts = {s: sum(1 for f in findings if f.severity == s and (f.code, f.field, f.item_index) not in ignored) for s in ("critical", "warning", "info")}
     shipment.golden_record = golden

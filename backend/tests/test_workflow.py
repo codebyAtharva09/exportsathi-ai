@@ -432,3 +432,25 @@ def test_document_shipment_gets_hs_suggestions_and_utc_times():
         s = c.get(f"/api/shipments/{c.post('/api/demo/seed?set=basmati').json()['shipment_id']}").json()
         assert [x["hs_code"] for x in s["hs_recommendation"]["candidates"]][:2] == ["10063012", "10063092"]
         assert s["created_at"].endswith(("Z", "+00:00"))
+
+
+def test_manual_edit_and_review_keep_the_uploaded_values(client):
+    c = client
+    sid = seed(c)
+    c.post(f"/api/shipments/{sid}/hs/confirm", json={"hs_code": "10063012"})
+    s = get(c, sid)
+    d = next(x for x in s["discrepancies"] if x["status"] == "open" and x["field"] == "incoterm")
+    # mark for review: stays blocking and survives a re-analysis
+    assert c.post(f"/api/shipments/{sid}/discrepancies/{d['id']}", json={"action": "review"}).status_code == 200
+    c.post(f"/api/shipments/{sid}/analyze")
+    d2 = next(x for x in get(c, sid)["discrepancies"] if x["field"] == "incoterm")
+    assert d2["status"] == "review"
+    assert c.post(f"/api/shipments/{sid}/approve", json=PERSON).status_code == 409
+    # an empty value is refused; a typed value is applied and recorded as a correction
+    assert c.post(f"/api/shipments/{sid}/discrepancies/{d2['id']}", json={"action": "edit", "value": " "}).status_code == 422
+    assert c.post(f"/api/shipments/{sid}/discrepancies/{d2['id']}", json={"action": "edit", "value": "FOB"}).status_code == 200
+    s = get(c, sid)
+    assert not any(x["field"] == "incoterm" and x["status"] in ("open", "review") for x in s["discrepancies"])
+    assert s["golden_record"]["incoterm"] == "FOB"
+    assert "suggestion_applied" in audit_actions(c, sid)
+    assert c.post(f"/api/shipments/{sid}/discrepancies/{d2['id']}", json={"action": "nonsense"}).status_code in (404, 422)

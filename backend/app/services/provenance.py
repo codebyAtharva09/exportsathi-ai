@@ -36,6 +36,23 @@ def _places(d: Document) -> list[tuple[str, str]]:
     return [(f"{label} {i + 1}", ln) for i, ln in enumerate((d.text or "").splitlines()) if ln.strip()]
 
 
+def source_values(d: Document) -> dict:
+    """The value of every provenance key as it was read from the original file (a later correction does not change it)."""
+    f = d.fields or {}
+    original = {c["path"]: c["from"] for c in f.get("_corrections") or [] if c.get("from") not in (None, "")}
+    values = {k: f.get(k) for k in SIMPLE}
+    for side in ("buyer", "seller"):
+        values[side] = (f.get(side) or {}).get("name")
+        values[f"{side}.iec"] = (f.get(side) or {}).get("iec")
+        values[f"{side}.gstin"] = (f.get(side) or {}).get("gstin")
+    for k, v in (f.get("totals") or {}).items():
+        values[f"totals.{k}"] = v
+    for i, it in enumerate(f.get("items") or []):
+        values[f"items.{i}"] = it.get("description")
+    values.update({k: v for k, v in original.items() if k in values})
+    return values
+
+
 def locate(d: Document) -> dict[str, str]:
     try:
         places = _places(d)
@@ -56,16 +73,4 @@ def locate(d: Document) -> dict[str, str]:
                 return hit
         return None
 
-    f = d.fields or {}
-    original = {c["path"]: c["from"] for c in f.get("_corrections") or [] if c.get("from") not in (None, "")}
-    values = {k: f.get(k) for k in SIMPLE}
-    for side in ("buyer", "seller"):
-        values[side] = (f.get(side) or {}).get("name")
-        values[f"{side}.iec"] = (f.get(side) or {}).get("iec")
-        values[f"{side}.gstin"] = (f.get(side) or {}).get("gstin")
-    for k, v in (f.get("totals") or {}).items():
-        values[f"totals.{k}"] = v
-    for i, it in enumerate(f.get("items") or []):
-        values[f"items.{i}"] = it.get("description")
-    values.update({k: v for k, v in original.items() if k in values})
-    return {k: w for k, v in values.items() if (w := find(v))}
+    return {k: w for k, v in source_values(d).items() if (w := find(v))}

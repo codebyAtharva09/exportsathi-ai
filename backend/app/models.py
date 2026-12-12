@@ -76,7 +76,7 @@ class Discrepancy(Base):
     message: Mapped[str] = mapped_column(Text)
     values: Mapped[dict] = mapped_column(JSON, default=dict)  # {doc_type: value}
     suggestion: Mapped[dict] = mapped_column(JSON, default=dict)  # {value, reason, apply_to:[doc_ids]}
-    status: Mapped[str] = mapped_column(String(16), default="open")  # open | resolved | ignored
+    status: Mapped[str] = mapped_column(String(16), default="open")  # open | review | resolved | ignored
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
 
     shipment: Mapped[Shipment] = relationship(back_populates="discrepancies")

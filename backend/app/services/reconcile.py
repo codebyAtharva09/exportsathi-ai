@@ -112,7 +112,8 @@ def _same(a: Any, b: Any, kind: str) -> bool:
     if kind == "number":
         return abs(a - b) <= max(0.005 * max(abs(a), abs(b)), 0.01)
     if kind in {"name", "place", "text"}:
-        return a == b or fuzz.token_set_ratio(a, b) >= 88
+        sa, sb = a.replace(" ", ""), b.replace(" ", "")  # OCR drops spaces: "HandToolsLimited"
+        return a == b or fuzz.token_set_ratio(a, b) >= 88 or (kind == "name" and min(len(sa), len(sb)) >= 8 and (sa in sb or sb in sa))
     return a == b
 
 
@@ -137,6 +138,53 @@ def _pick(values: dict[str, Any], canon: dict[str, Any], authority: str, kind: s
     else:
         reason = f"{DOC_LABELS.get(source, source)} is the source of truth for {authority} details"
     return source, values[source], reason
+
+
+MASS_KG = {"KG": 1, "KGS": 1, "KILOGRAM": 1, "KILOGRAMS": 1, "MT": 1000, "MTS": 1000, "TON": 1000, "TONS": 1000, "TONNE": 1000, "TONNES": 1000,
+           "G": 0.001, "GM": 0.001, "GMS": 0.001, "LB": 0.45359237, "LBS": 0.45359237}
+
+
+def _unify_units(docs: list[Doc]) -> tuple[list[Doc], dict[int, float]]:
+    """A document in tonnes (price per tonne) is compared with one in kilograms in kilograms (price per kg).
+    Returns the documents to compare and {document id: factor to kg} for the ones that were converted."""
+    out, conv = [], {}
+    for d in docs:
+        items = d.fields.get("items") or []
+        fs = {MASS_KG.get(re.sub(r"[^A-Z]", "", str(i.get("unit") or "").upper())) for i in items if i.get("unit")}
+        f = fs.pop() if len(fs) == 1 else None
+        if f and f != 1:
+            new = dict(d.fields)
+            new["items"] = [{**i, "qty": i["qty"] * f if i.get("qty") is not None else None, "unit": "KGS",
+                             "unit_price": round(i["unit_price"] / f, 6) if i.get("unit_price") is not None else None} for i in items]
+            tot = dict(d.fields.get("totals") or {})
+            if tot.get("qty") is not None:
+                tot["qty"] = tot["qty"] * f
+            new["totals"] = tot
+            out.append(Doc(d.id, d.doc_type, new))
+            conv[d.id] = f
+        else:
+            out.append(d)
+    return out, conv
+
+
+def _back_to_own_unit(findings: list[Finding], conv: dict[int, float]) -> None:
+    """Suggested values were computed in kg; write them in the document's own unit, or withhold them when the documents differ."""
+    for fd in findings:
+        sug = fd.suggestion
+        if not conv or "value" not in sug or fd.field not in ("qty", "unit_price", "totals.qty"):
+            continue
+        fs = {conv.get(i, 1) for i in sug.get("apply_to", [])}
+        if fs == {1}:
+            continue
+        if len(fs) == 1:
+            f = fs.pop()
+            sug["value"] = round(sug["value"] * f if fd.field == "unit_price" else sug["value"] / f, 6)
+        else:
+            sug.pop("value")
+            sug["reason"] = f"{sug.get('reason', '')}. The documents use different units (tonnes and kilograms); correct it by hand in each document's own unit.".strip(". ") + "."
+    for fd in findings:
+        if conv and fd.field in ("qty", "unit_price", "totals.qty") and fd.code.endswith("_mismatch"):
+            fd.message += " (compared in kilograms)"
 
 
 def _match_items(docs: list[Doc]) -> list[dict[str, tuple[int, dict]]]:
@@ -171,6 +219,7 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
     """declared: header/total values the exporter stated (a vote, not an override).
     confirmed_hs: the 8-digit code the exporter confirmed (overrides document HS codes in the same heading)."""
     declared = declared or {}
+    docs, conv = _unify_units(docs)
     findings: list[Finding] = []
     golden: dict[str, Any] = {"sources": {}}
     present = {d.doc_type for d in docs}
@@ -313,7 +362,7 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
                                         f"HS code {hs} is not in the ExportSathi tariff master; check it against ITC(HS) Schedule 2.",
                                         item_index=idx, values={d.doc_type: hs}))
         tot = (d.fields.get("totals") or {}).get("amount")
-        line_sum = sum(i["amount"] for i in items if i.get("amount") is not None)
+        line_sum = sum(i["amount"] for i in items if i.get("amount") is not None) + sum(c.get("amount") or 0 for c in d.fields.get("charges") or [])
         if tot and line_sum and abs(line_sum - tot) > max(0.005 * tot, 1):
             agreed = golden_totals.get("amount")
             if agreed and abs(agreed - line_sum) > max(0.005 * agreed, 1):
@@ -325,6 +374,7 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
                                     f"{DOC_LABELS.get(d.doc_type)}: line amounts add up to {line_sum:,.2f} but the total says {tot:,.2f}.",
                                     values={d.doc_type: tot}, suggestion=sug))
 
+    _back_to_own_unit(findings, conv)
     return golden, findings
 
 
