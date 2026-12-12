@@ -78,3 +78,11 @@ def test_search_is_fast():
     for r in _rows("hs_heldout.csv")[:20]:
         knowledge.hs_search(r["description"])
     assert (time.perf_counter() - t) / 20 < 0.05
+
+
+def test_hindi_and_marathi_product_words():
+    from app.services import knowledge
+    assert knowledge.hs_search("बासमती चावल", 3)[0]["hs_code"].startswith("100630")
+    assert knowledge.hs_search("काली मिर्च", 3)[0]["hs_code"].startswith("0904")
+    assert knowledge.hs_search("हळद पावडर", 3)[0]["hs_code"].startswith("0910")
+    assert knowledge.hs_search("ताजे सफरचंद", 3)[0]["hs_code"] == "08081000"

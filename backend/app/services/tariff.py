@@ -99,6 +99,27 @@ _WORD = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 PACK_CUES = {"packed", "packaged", "wrapped", "bagged", "bottled", "boxed"}
 
 
+# Hindi and Marathi product words (Devanagari and common romanised forms) -> English, so an exporter can search in their own words.
+# Applied to search text only; tariff text is English. Longer phrases first, so "kali mirch" becomes black pepper, not chilli.
+LOCAL_WORDS = {
+    "काली मिर्च": "black pepper", "kali mirch": "black pepper", "टी-शर्ट": "t-shirt", "बासमती": "basmati", "चावल": "rice", "तांदूळ": "rice",
+    "chawal": "rice", "जीरा": "cumin", "जिरे": "cumin", "हल्दी": "turmeric", "हळद": "turmeric", "इलायची": "cardamom", "वेलची": "cardamom",
+    "धनिया": "coriander", "धणे": "coriander", "मिर्च": "chilli", "मिरची": "chilli", "चाय": "tea", "चहा": "tea", "chai": "tea",
+    "अदरक": "ginger", "आले": "ginger", "लहसुन": "garlic", "लसूण": "garlic", "कपास": "cotton", "कापूस": "cotton", "सूती": "cotton",
+    "kapas": "cotton", "चीनी": "sugar", "साखर": "sugar", "गेहूं": "wheat", "गहू": "wheat", "आम": "mango", "आंबा": "mango", "केला": "banana",
+    "केळी": "banana", "सेब": "apple", "सफरचंद": "apple", "अंगूर": "grapes", "द्राक्षे": "grapes", "प्याज": "onion", "कांदा": "onion",
+    "आलू": "potato", "बटाटा": "potato", "झींगा": "shrimp", "कोळंबी": "shrimp", "मछली": "fish", "मासे": "fish", "चमड़ा": "leather",
+    "चामडे": "leather", "जूते": "footwear", "दवा": "medicament", "औषध": "medicament",
+    "पावडर": "powder", "पाउडर": "powder", "ताजे": "fresh", "ताजा": "fresh", "सूखा": "dried", "सुका": "dried", "बीज": "seeds", "बिया": "seeds",
+}
+_LOCAL_RX = re.compile("|".join(re.escape(k) for k in sorted(LOCAL_WORDS, key=len, reverse=True)), re.I)
+
+
+def to_english(text: str) -> str:
+    """Replace known Hindi/Marathi product words with the English the tariff uses; other text is left as it is."""
+    return _LOCAL_RX.sub(lambda m: f" {LOCAL_WORDS[m.group(0).lower()] if m.group(0).lower() in LOCAL_WORDS else LOCAL_WORDS[m.group(0)]} ", text or "")
+
+
 def analyse(text: str) -> dict:
     """Read a piece of tariff or product text.
 
@@ -296,7 +317,7 @@ def _state_conflict(q_states: set, doc_words: set) -> bool:
 def search(query: str, limit: int = 5, supplement: tuple = ()) -> list[dict]:
     """Up to `limit` current tariff lines, best first. supplement: curated (code, text, keywords) rows to match as well."""
     idx = _index(supplement)
-    q = _parse_query(query, idx)
+    q = _parse_query(to_english(query), idx)
     terms = q["terms"]
     if not terms:
         return []
