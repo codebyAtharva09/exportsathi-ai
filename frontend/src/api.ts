@@ -91,7 +91,8 @@ export interface RootCauseReport {
 }
 export interface Stats { shipments: number; documents: number; verified: number; avg_readiness: number; issues_caught: number; issues_resolved: number; incentives_surfaced_inr: number }
 export interface Health { status: string; app: string; llm: string; ocr: boolean; rule_version: string }
-export interface SearchHit { doc_id: number; shipment_id: number; filename: string; doc_type: string; buyer: string; hs_codes: string; snip: string; partial?: boolean }
+export interface SearchHit { doc_id: number; shipment_id: number; filename: string; doc_type: string; buyer: string; hs_codes: string; snip: string; partial?: boolean; reference: string; title: string; shipment_buyer: string; approved: boolean; added: string; doc_no?: string | null; doc_date?: string | null }
+export interface BuyerHistory { buyer: string; earlier: number; approved: number; rows: { label: string; now: string; before: string; same: boolean; note: string; alert: boolean; shipment_id: number; reference: string; approved_at: string }[]; mistakes: { label: string; shipments: number }[] }
 export interface HsHit { hs_code: string; description: string; chapter: string; policy: string; policy_note: string; epc: string; rodtep_rate?: string | null; drawback_rate?: string | null; score: number; heading?: string; heading_only?: boolean; matched?: string; memory?: HsMemory }
 export interface HsGuided { results: HsHit[]; narrow: HsNarrow | null; memory_removed: HsMemoryRemoved | null }
 
@@ -167,7 +168,9 @@ export const api = {
   similar: (sid: number) => req<(ShipmentSummary & { reasons: string[] })[]>(`/api/shipments/${sid}/similar`),
   docText: (did: number) => req<{ text: string }>(`/api/documents/${did}/text`),
   shippingBill: (sid: number) => req<Record<string, unknown>>(`/api/shipments/${sid}/generate/shipping_bill_json`),
-  search: (q: string, docType?: string) => req<SearchHit[]>(`/api/search?q=${encodeURIComponent(q)}${docType ? `&doc_type=${docType}` : ""}`),
+  search: (q: string, f: { type?: string; buyer?: string; approved?: boolean } = {}) =>
+    req<SearchHit[]>(`/api/search?q=${encodeURIComponent(q)}${f.type ? `&doc_type=${f.type}` : ""}${f.buyer ? `&buyer=${encodeURIComponent(f.buyer)}` : ""}${f.approved ? "&approved=true" : ""}`),
+  history: (sid: number) => req<BuyerHistory>(`/api/shipments/${sid}/history`),
   hs: (q: string) => req<HsHit[]>(`/api/hs/search?q=${encodeURIComponent(q)}&limit=6`),
   hsGuided: (q: string) => req<HsGuided>(`/api/hs/search?q=${encodeURIComponent(q)}&limit=6&guided=true`),
   seed: (set = "basmati") => post<{ shipment_id: number }>(`/api/demo/seed?set=${set}`),

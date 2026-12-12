@@ -4,6 +4,7 @@ import type { Discrepancy, Shipment } from "../../api";
 import { Badge, Cites, Heading, Icon, Panel, Spinner } from "../../ui";
 import { agree, CrossCheck } from "./CrossCheck";
 import { BankCheck, RootCauses } from "./BankCheck";
+import { BuyerHistory } from "./BuyerHistory";
 import { stakeText } from "../../text";
 import { prettyDates } from "../../text";
 
@@ -148,6 +149,7 @@ export function StepCheck({ s, reload, onToast, setErr }: { s: Shipment; reload:
   return (
     <div className="grid">
       <BankCheck s={s} reload={reload} onToast={onToast} />
+      <BuyerHistory s={s} alertOnly />
       <RootCauses s={s} />
       <Panel>
         <div className="tally">
@@ -235,6 +237,7 @@ export function StepCheck({ s, reload, onToast, setErr }: { s: Shipment; reload:
           })}
         </div>
       </Panel>
+      <BuyerHistory s={s} />
       <CorrectionRequest s={s} />
       <div ref={table} style={{ scrollMarginTop: 60 }}><Panel>
         <details open>

@@ -15,7 +15,7 @@ from ..core.db import get_db, is_sqlite
 from ..models import AuditLog, Discrepancy, Document, GeneratedDocument, Registration, Shipment
 from ..schemas import (ActionToggle, ApprovalIn, DiscrepancyAction, ExchangeRate, ExporterCategory, DocumentOut, FieldsUpdate, HsConfirm, IntakeText, IntakeUpdate, RegistrationIn, ShipmentCreate,
                        ShipmentDetail, ShipmentOut)
-from ..services import proofpack, approval, dgft_watch, docgen, evidence, extractor, highlight, impact, intake, knowledge, letters, llm, pipeline, progress, provenance, radar, rag, priority, tariff
+from ..services import proofpack, approval, dgft_watch, docgen, evidence, extractor, highlight, history, impact, intake, knowledge, letters, llm, pipeline, progress, provenance, radar, rag, priority, tariff
 from ..services.ingest import check_file
 
 router = APIRouter(prefix="/api")
@@ -458,32 +458,58 @@ def doc_types():
 _FILLER = set("a an and the of to from for in on at by with show find me my our all any which what when where how did we is are was were last latest old past please documents document".split())
 
 
+def _with_shipment(db: Session, rows: list[dict], buyer: str | None, approved: bool) -> list[dict]:
+    """Say which shipment each file belongs to, and keep only the buyer or the approved shipments asked for."""
+    ships = {s.id: s for s in db.scalars(select(Shipment).where(Shipment.id.in_({r["shipment_id"] for r in rows}))).all()}
+    docs = {i: (t, f) for i, t, f in db.execute(select(Document.id, Document.created_at, Document.fields).where(Document.id.in_([r["doc_id"] for r in rows]))).all()}
+    out = []
+    for r in rows:
+        s = ships.get(r["shipment_id"])
+        if not s or r["doc_id"] not in docs or (buyer and s.buyer != buyer):
+            continue
+        ok = approval.is_approved(s)
+        if approved and not ok:
+            continue
+        added, f = docs[r["doc_id"]]
+        out.append({**r, "reference": s.reference, "title": s.title, "shipment_buyer": s.buyer, "approved": ok, "added": added,
+                    "doc_no": (f or {}).get("doc_no"), "doc_date": (f or {}).get("date")})
+    return out[:50]
+
+
 @router.get("/search", tags=["repository"])
-def search(q: str = Query("", description="Full-text query"), doc_type: str | None = None, db: Session = Depends(get_db)):
+def search(q: str = Query("", description="Full-text query; empty lists the newest documents"), doc_type: str | None = None, buyer: str | None = None,
+           approved: bool = False, db: Session = Depends(get_db)):
     if is_sqlite and q.strip():
         words = [t for t in tariff.to_english(q.replace('"', " ")).split() if re.search(r"\w", t)]
         words = [t for t in words if t.lower() not in _FILLER] or words
         if not words:
             return []
         sql = text("SELECT doc_id, shipment_id, filename, doc_type, buyer, hs_codes, snippet(doc_fts, 7, '[', ']', ' … ', 12) AS snip "
-                   "FROM doc_fts WHERE doc_fts MATCH :q " + ("AND doc_type = :t " if doc_type else "") + "ORDER BY rank LIMIT 50")
+                   "FROM doc_fts WHERE doc_fts MATCH :q " + ("AND doc_type = :t " if doc_type else "") + "ORDER BY rank LIMIT 500")
 
         def run(terms: str):
-            return db.execute(sql, {"q": terms, "t": doc_type} if doc_type else {"q": terms}).mappings().all()
+            rows = db.execute(sql, {"q": terms, "t": doc_type} if doc_type else {"q": terms}).mappings().all()
+            return _with_shipment(db, [dict(r) for r in rows], buyer, approved)
 
         rows = run(" ".join(f'"{t}"*' for t in words))
         part = not rows and len(words) > 1
         if part:  # nothing holds every word: show the closest files, and say so
             rows = run(" OR ".join(f'"{t}"*' for t in words))
-        return [{**dict(r), "partial": part} for r in rows]
-    stmt = select(Document).order_by(Document.created_at.desc()).limit(50)
+        return [{**r, "partial": part} for r in rows]
+    stmt = select(Document).order_by(Document.created_at.desc(), Document.id.desc()).limit(500)
     if doc_type:
         stmt = stmt.where(Document.doc_type == doc_type)
     if q.strip():
         stmt = stmt.where(Document.text.ilike(f"%{q}%"))
-    return [{"doc_id": d.id, "shipment_id": d.shipment_id, "filename": d.filename, "doc_type": d.doc_type,
-             "buyer": (d.fields.get("buyer") or {}).get("name"), "hs_codes": " ".join(d.fields.get("hs_codes") or []), "snip": d.text[:160]}
-            for d in db.scalars(stmt).all()]
+    return _with_shipment(db, [{"doc_id": d.id, "shipment_id": d.shipment_id, "filename": d.filename, "doc_type": d.doc_type,
+                                "buyer": ((d.fields or {}).get("buyer") or {}).get("name"), "hs_codes": " ".join((d.fields or {}).get("hs_codes") or []),
+                                "snip": " ".join((d.text or "")[:160].split()) if q.strip() else ""} for d in db.scalars(stmt).all()], buyer, approved)
+
+
+@router.get("/shipments/{sid}/history", tags=["repository"])
+def buyer_history(sid: int, db: Session = Depends(get_db)):
+    """What approved earlier shipments to the same buyer used, next to this shipment. Information only: it changes nothing."""
+    return history.reference(db, _shipment(db, sid))
 
 
 @router.get("/shipments/{sid}/similar", tags=["repository"])
