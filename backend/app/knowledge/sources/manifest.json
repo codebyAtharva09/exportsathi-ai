@@ -396,6 +396,21 @@
       "pages": 2,
       "text_layer": "scanned (OCR)",
       "retrieved_on": "2026-12-12"
+    },
+    {
+      "id": "itchs2023_schedule2_ch01_39_notification60_2023",
+      "file": "ITCHS2023_Schedule2_ExportPolicy_Ch01-39_Notification60-2023.pdf",
+      "title": "DGFT Notification 60/2023 - ITC(HS) 2023 Schedule-2 Export Policy, Chapters 01-39 (8-digit lines with 6-digit sub-heading descriptions)",
+      "authority": "DGFT, Ministry of Commerce & Industry",
+      "url": "https://content.dgft.gov.in/Website/English-Notification%20No.%2060-2023.pdf",
+      "publication_date": "2024-02-13",
+      "effective_date": null,
+      "status": "available",
+      "notes": "Used for the 6-digit sub-heading text of chapters 01-39 (tariff_lines.csv 'subheading' column). Notification date 13.02.2024 as stated in DGFT Trade Notice 11/2024-25; the PDF's own dates are not read. Chapters 40-98 are not in this file; the official draft for them (Trade Notice 11/2024-25) is a scrambled layout and is not used.",
+      "sha256": "bad5120b495bb87826e826948c614e143f20861a799a23660e89fd8c8c94d943",
+      "pages": 377,
+      "text_layer": "text",
+      "retrieved_on": "2026-12-12"
     }
   ],
   "unavailable": [

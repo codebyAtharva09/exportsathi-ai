@@ -5,6 +5,9 @@ Lines:    RoDTEP Appendix 4R (w.e.f. 10.10.2024), then the Schedule 4R part of t
           Schedule 4R part of the 01.05.2026 change list. Appendix 4RE is not used for any line.
 Headings: 4-digit heading text from the Duty Drawback Schedule (Notification 77/2023), whose Note 1 says it is aligned with
           the Customs Tariff at the four-digit level. Needed because many 8-digit lines just say "Other".
+Subheadings: 6-digit sub-heading text for chapters 01-39 from DGFT Notification 60/2023 (ITC(HS) 2023 Schedule-2 Export Policy), whose
+          table prints each 6-digit sub-heading with its parent text ("Seeds of cumin : --Neither crushed nor ground"). The 2023 schedule for
+          chapters 40-98 is not available from DGFT as a notified text, so those lines have no subheading text.
 Every row keeps the document and page it came from. Run: python scripts/build_tariff.py
 """
 import csv
@@ -42,6 +45,35 @@ def headings():
                 if len(text) >= 3:
                     out[code] = (text, pno + 1)
     return out
+
+
+SUBHEAD_DOC = "ITCHS2023_Schedule2_ExportPolicy_Ch01-39_Notification60-2023.pdf"
+
+
+def subheadings():
+    """{6-digit code: (text, page)} read from the table rows of DGFT Notification 60/2023. A row is [S.No., '', code, '', text, ...]; the
+    text cell holds the parent text, a line break, then the dashed sub-heading line ("Seeds of cumin :/--Neither crushed nor ground").
+    A sub-heading that has no row of its own is printed on its first 8-digit line ending in 00; that line is used then."""
+    out, by00 = {}, {}
+    with pymupdf.open(S / SUBHEAD_DOC) as d:
+        for pno in range(len(d)):
+            for t in d[pno].find_tables().tables:
+                for r in t.extract():
+                    cells = [clean(c) for c in r]
+                    code = next((c for c in cells if re.fullmatch(r"\d{6}|\d{8}", c)), None)
+                    if not code:
+                        continue
+                    raw = next((c for c in (r[cells.index(code) + 1:] or []) if c and c.strip()), "") or ""
+                    text = clean(re.sub(r"\s*-{1,4}\s*(?=[A-Za-z(])", " ", raw.replace("\n", " ")))
+                    text = re.sub(r"\s+:", ":", text).strip(" :-")
+                    if len(code) == 6:
+                        out.setdefault(code, (text, pno + 1))
+                    elif code.endswith("00") and code[:6] not in by00:
+                        by00[code[:6]] = (text, pno + 1, "\n" in raw or raw.lstrip().startswith("-"))
+    for c, (text, page, dashed) in by00.items():
+        if c not in out and dashed:
+            out[c] = (text, page)
+    return {c: v for c, v in out.items() if v[0].lower() not in ("", "other", "others")}
 
 
 def appendix_4r():
@@ -123,7 +155,7 @@ def tables(doc, pages):
 
 
 def main():
-    hd, lines, changes = headings(), {}, []
+    hd, sh, lines, changes = headings(), subheadings(), {}, []
 
     def put(code, desc, uqc, rate, cap, doc, page):
         lines[code] = dict(hs_code=code, description=desc, uqc=uqc, rodtep_4r=rate, cap=cap, source_doc=doc, page=page, status="current")
@@ -185,13 +217,14 @@ def main():
     out = sorted(lines.values(), key=lambda x: x["hs_code"])
     for x in out:
         x["heading"], x["heading_page"] = hd.get(x["hs_code"][:4], ("", ""))
+        x["subheading"], x["subheading_page"] = sh.get(x["hs_code"][:6], ("", ""))
     for name, recs in (("tariff_lines.csv", out), ("tariff_changes.csv", changes)):
         with open(K / name, "w", encoding="utf-8", newline="") as fh:
             w = csv.DictWriter(fh, fieldnames=list(recs[0]), lineterminator="\n")
             w.writeheader()
             w.writerows(recs)
     print("entries", entries, "headings", len(hd), "total", len(out), "current", sum(x["status"] == "current" for x in out),
-          "no heading", sum(not x["heading"] for x in out), "no rate", sum(not x["rodtep_4r"] for x in out), "no desc", sum(not x["description"] for x in out), n26,
+          "no heading", sum(not x["heading"] for x in out), "subheadings", len(sh), "lines with subheading", sum(bool(x["subheading"]) for x in out), "no rate", sum(not x["rodtep_4r"] for x in out), "no desc", sum(not x["description"] for x in out), n26,
           "2025:", sum(c["doc"].endswith("2025") for c in changes))
 
 
