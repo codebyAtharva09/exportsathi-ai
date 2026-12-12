@@ -58,7 +58,7 @@ export function Documents({ s, reload, onToast }: { s: Shipment; reload: () => v
     setBusy(true); setUpErr("");
     try {
       const docs = await api.upload(s.id, files);
-      onToast(`Read ${docs.length} document(s): ${docs.map((d) => DOC_SHORT[d.doc_type] ?? "Unclassified").join(", ")}`);
+      onToast(docs.length ? `Read ${docs.length} document(s): ${docs.map((d) => DOC_SHORT[d.doc_type] ?? "Unclassified").join(", ")}` : "Already uploaded to this shipment; nothing was added.");
       await reload();
       setSel(docs[0]?.id ?? null);
     } catch (e) { setUpErr((e as Error).message); } finally { setBusy(false); if (input.current) input.current.value = ""; }

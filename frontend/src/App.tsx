@@ -12,6 +12,7 @@ import Sources from "./pages/Sources";
 import Radar from "./pages/Radar";
 import Passport from "./pages/Passport";
 import Masters from "./pages/Masters";
+import HowWeCheck from "./pages/HowWeCheck";
 import Quality from "./pages/Quality";
 import NewShipment from "./pages/NewShipment";
 
@@ -36,6 +37,7 @@ const NAV = [
   { path: "/repository", label: "Documents", icon: "search" },
   { path: "/masters", label: "Masters", icon: "layers" },
   { path: "/sources", label: "Official sources", icon: "shield" },
+  { path: "/how", label: "How we check", icon: "grid" },
 ] as const;
 
 export default function App() {
@@ -56,6 +58,7 @@ export default function App() {
   else if (route.startsWith("/radar")) { page = <Radar />; crumb = "Regulatory updates"; }
   else if (route.startsWith("/passport")) { page = <Passport />; crumb = "Registrations"; }
   else if (route.startsWith("/quality")) { page = <Quality />; crumb = "Accuracy"; }
+  else if (route.startsWith("/how")) { page = <HowWeCheck />; crumb = "How we check"; }
   else if (route.startsWith("/masters")) { page = <Masters />; crumb = "Masters"; }
 
   // Embedded in another page: no sidebar or top bar.

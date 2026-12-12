@@ -6,6 +6,16 @@ import { CrossCheck } from "./CrossCheck";
 import { stakeText } from "../../text";
 import { prettyDates } from "../../text";
 
+/** What a finding rests on, so nobody has to guess whether it is law, arithmetic or just two files disagreeing. */
+const basisOf = (code: string) =>
+  code === "hs_line_omitted" ? "Official government document (cited below)"
+  : code === "arithmetic" || code === "total_vs_lines" || code === "weight_logic" ? "Arithmetic inside one document"
+  : code === "hs_incomplete" ? "ITC(HS) codes have 8 digits"
+  : code === "hs_unknown" ? "Tariff list built from DGFT schedules"
+  : code.startsWith("missing") || code === "unreadable_document" ? "Completeness of the files you uploaded"
+  : code.startsWith("intake") ? "Compared with the details you declared"
+  : "Your documents compared with each other";
+
 const isOpen = (d: Discrepancy) => d.status === "open" || d.status === "review";
 const cellText = (v: unknown) => (v == null || v === "" ? "blank" : Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : num(v));
 
@@ -139,6 +149,7 @@ export function StepCheck({ s, reload, onToast, setErr }: { s: Shipment; reload:
                     {d.status !== "open" && <Badge tone={d.status === "resolved" ? "green" : d.status === "review" ? "warning" : "neutral"}>{d.status === "review" ? "manual review" : d.status === "resolved" ? "corrected" : d.status}</Badge>}
                   </div>
                   <div className="msg">{prettyDates(d.message)}</div>
+                  <div className="faint">Basis: {basisOf(d.code)}. <a href="#/how">How we check</a></div>
                   {d.impact && d.impact.amount !== 0 && (
                     <div style={{ margin: "4px 0" }}><b>{impactLine(d.impact)}</b>
                       {d.impact.rodtep_inr != null && d.impact.rodtep_inr !== 0 && <> · RoDTEP estimate changes by ₹{Math.round(d.impact.rodtep_inr).toLocaleString("en-IN")}</>}

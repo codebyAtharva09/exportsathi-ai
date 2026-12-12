@@ -74,7 +74,7 @@ export default function Dashboard() {
             <span><b>{inProgress}</b> in progress</span><span><b>{needAction}</b> need action</span><span><b>{awaiting}</b> awaiting approval</span><span><b>{approved}</b> approved</span>
             <span className="spacer" />{sampleMenu}
           </p>
-          <div className="grid g-main" style={{ marginBottom: 12 }}>
+          <div className="grid" style={{ marginBottom: 12 }}>
             <Panel>
               <Heading title="Your shipments" right={<button className="btn sm" onClick={() => go("/shipments")}>All shipments</button>} />
               <div style={{ overflowX: "auto" }}>
