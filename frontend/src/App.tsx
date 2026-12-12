@@ -65,7 +65,7 @@ export default function App() {
     <div className="shell">
       <aside className={`sidebar ${menu ? "open" : ""}`}>
         <div className="brand">
-          <div className="name">ExportSathi</div>
+          <div className="name"><svg className="mark" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#18324B" /><path d="M8 6.5h6.5L18.5 10.5V19.5H8Z" fill="none" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" /><path d="m10.6 14.2 2 2 3.6-3.8" fill="none" stroke="#7FB8DD" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>ExportSathi</div>
           <button className="menu-btn" aria-expanded={menu} aria-controls="main-nav" onClick={() => setMenu(!menu)}>{menu ? "Close menu" : "Menu"}</button>
         </div>
         <nav className="nav" id="main-nav" aria-label="Main">
@@ -78,7 +78,7 @@ export default function App() {
       </aside>
       <div className="main">
         <header className="topbar">
-          <span className="crumbs">ExportSathi / <b>{crumb}</b></span>
+          <span className="crumbs"><span className="crumb-root">ExportSathi</span><span className="sep">/</span><b>{crumb}</b></span>
           <div className="right">
             {health && <span className="hide-sm">Rules v{health.rule_version}</span>}
             <span className={`conn ${health ? "" : "off"}`}>{health ? "Connected" : "Server offline"}</span>

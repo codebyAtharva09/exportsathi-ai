@@ -179,7 +179,7 @@ function DocDetail({ d }: { d: DocumentT }) {
   );
   if (!original) return extracted;
   return (
-    <div className="grid g2" style={{ alignItems: "start" }}>
+    <div className="grid doc-pair" style={{ alignItems: "start" }}>
       {extracted}
       <Panel>
         <Heading title="Original" sub={d.filename} />
