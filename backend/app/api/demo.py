@@ -20,6 +20,8 @@ DEMO_SETS = {
     "spices": ("EXP-DEMO-SPICES", "Cumin seeds · Mundra → Hamburg (all eight documents)",
                ["21_Purchase_Order.pdf", "22_Proforma_Invoice.pdf", "23_Supplier_Invoice.pdf", "24_Commercial_Invoice.pdf", "25_Packing_List.xlsx",
                 "26_Shipping_Instructions.eml", "27_Shipping_Bill.pdf", "28_Bill_of_Lading.pdf"]),
+    "credit": ("EXP-DEMO-CREDIT", "Basmati rice · Nhava Sheva → Jebel Ali (paid by letter of credit)",
+               ["31_Purchase_Order.pdf", "32_Letter_of_Credit_MT700.pdf", "33_Commercial_Invoice.pdf", "34_Packing_List.xlsx", "35_Shipping_Instructions.eml"]),
 }
 
 
@@ -49,7 +51,7 @@ def seed(set: str = "basmati", db: Session = Depends(get_db)):
     ref, title, names = DEMO_SETS[set]
     missing = [n for n in names if not (SAMPLES / n).exists()]
     if missing:
-        raise HTTPException(500, f"Sample files missing: {missing}. Run scripts/make_samples.py, make_samples_2.py and make_samples_3.py")
+        raise HTTPException(500, f"Sample files missing: {missing}. Run scripts/make_samples.py, make_samples_2.py, make_samples_3.py and make_samples_4.py")
     previous = db.scalars(select(Shipment).where(Shipment.reference.like(f"{ref}%")).order_by(Shipment.id.desc())).all()
     if previous and _untouched(db, previous[0].id):  # loading a sample twice should not fill the list with copies
         s = previous[0]
