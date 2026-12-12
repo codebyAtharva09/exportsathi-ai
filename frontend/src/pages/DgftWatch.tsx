@@ -25,13 +25,13 @@ export default function DgftWatch() {
   const newest = w?.notifications[0];
   const hit = rows.filter((n) => n.shipments.length).length;
   return (
-    <Panel>
+    <Panel className="zone live">
       <Heading title="Live check: DGFT notifications" sub="Reads the list on dgft.gov.in and compares it with the documents stored here. It only warns: a person reads the notification before any rule changes."
-        right={<button className="btn primary sm" onClick={check} disabled={busy}>{busy ? <Spinner /> : <Icon name="clock" size={14} />}{busy ? "Reading dgft.gov.in" : "Check DGFT now"}</button>} />
+        right={<button className="btn primary" onClick={check} disabled={busy}>{busy ? <Spinner /> : <Icon name="clock" size={14} />}{busy ? "Reading dgft.gov.in" : "Check DGFT now"}</button>} />
       <div aria-live="polite">
         {err && <div className="error" style={{ margin: 12 }}>The check did not run: {err}</div>}
         {w?.error && <div className="warnbox" style={{ margin: 12 }}>{w.error} {w.checked_at ? `Showing the last check, ${when(w.checked_at)}.` : "There is no earlier check to show."}</div>}
-        {!w?.checked_at ? !w?.error && <div className="empty">Not checked on this computer yet. Press "Check DGFT now".</div> : (
+        {!w?.checked_at ? !w?.error && <div className="idle">Not checked on this computer yet. Press "Check DGFT now".</div> : (
           <>
             <div className="panel-body" style={{ paddingBottom: 8 }}>
               Checked {when(w.checked_at)}.{newest && <> Newest on DGFT's list: {newest.number}, {fmtDate(newest.date)}.</>}{" "}<b>{w.not_reviewed} notifications from the last 12 months are not in our stored sources.</b>{" "}
@@ -43,7 +43,7 @@ export default function DgftWatch() {
                 <thead><tr><th>Date</th><th>Number</th><th>Subject</th><th>Type</th><th>Status</th><th>May affect</th></tr></thead>
                 <tbody>{(all ? rows : rows.slice(0, SHORT)).map((n) => (
                   <tr key={n.number}>
-                    <td style={{ whiteSpace: "nowrap" }}>{fmtDate(n.date)}</td><td className="mono" style={{ whiteSpace: "nowrap" }}>{n.number}</td>
+                    <td><span className="when">{fmtDate(n.date)}</span></td><td className="mono" style={{ whiteSpace: "nowrap" }}>{n.number}</td>
                     <td>{n.url ? <a href={n.url} target="_blank" rel="noreferrer">{n.title}</a> : n.title}</td>
                     <td>{n.topic}</td>
                     <td>{n.reviewed ? <Badge tone="green">In our sources</Badge> : <Badge tone="warning">Not reviewed</Badge>}</td>

@@ -110,7 +110,7 @@ export function StepRequirements({ s, onChange, onToast, goStep }: { s: Shipment
                 const rs = rows.filter((r) => r.group === g);
                 return (
                   <Fragment key={g}>
-                    <tr className="section"><td colSpan={4} style={{ background: "var(--head)", fontWeight: 600, color: "var(--navy)" }}>{g}</td></tr>
+                    <tr className="section"><td colSpan={4}>{g}</td></tr>
                     {rs.length === 0 ? <tr><td colSpan={4} className="faint">{g === "Incentives" ? (inc ? "No incentive schemes found for these lines." : "Not worked out yet.") : "None listed for this shipment."}</td></tr> : rs.map((r) => <Fragment key={r.key}>{cell(r)}</Fragment>)}
                     {g === "Incentives" && inc && (
                       <tr><td colSpan={4} className="faint">

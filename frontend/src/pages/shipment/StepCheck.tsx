@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, DOC_LABEL, DOC_SHORT, num } from "../../api";
 import type { Discrepancy, Shipment } from "../../api";
 import { Badge, Cites, Heading, Icon, Panel, Spinner } from "../../ui";
-import { CrossCheck } from "./CrossCheck";
+import { agree, CrossCheck } from "./CrossCheck";
 import { stakeText } from "../../text";
 import { prettyDates } from "../../text";
 
@@ -15,6 +15,14 @@ const basisOf = (code: string) =>
   : code.startsWith("missing") || ["unreadable_document", "older_version", "version_unclear", "several_documents"].includes(code) ? "Completeness of the files you uploaded"
   : code.startsWith("intake") ? "Compared with the details you declared"
   : "Your documents compared with each other";
+
+/** Short name of the field in question, so a finding can be read from the back of the room. The full message stays below it. */
+const FIELD: Record<string, string> = {
+  incoterm: "Incoterm", currency: "Currency", payment_terms: "Payment terms", buyer: "Buyer", seller: "Seller", port_loading: "Port of loading", port_discharge: "Port of discharge",
+  destination_country: "Destination country", hs_code: "HS code", qty: "Quantity", unit_price: "Unit price", amount: "Amount", net_wt_kg: "Net weight (kg)", gross_wt_kg: "Gross weight (kg)", packages: "Packages",
+  "totals.amount": "Total value", "totals.qty": "Total quantity", "totals.net_wt_kg": "Total net weight (kg)", "totals.gross_wt_kg": "Total gross weight (kg)", "totals.packages": "Total packages", documents: "Documents",
+};
+const fieldName = (f: string) => FIELD[f] ?? f.replace(/^totals\./, "total ").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 const isOpen = (d: Discrepancy) => d.status === "open" || d.status === "review";
 const cellText = (v: unknown) => (v == null || v === "" ? "blank" : Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : num(v));
@@ -129,45 +137,71 @@ export function StepCheck({ s, reload, onToast, setErr }: { s: Shipment; reload:
 
   const rank = (d: Discrepancy) => (!isOpen(d) ? 3 : d.code === "hs_line_omitted" ? 0 : d.severity === "critical" ? 1 : d.severity === "warning" ? 2 : 2.5);
   const sorted = [...s.discrepancies].sort((a, b) => rank(a) - rank(b));
+  const crit = s.discrepancies.filter((d) => isOpen(d) && d.severity === "critical").length;
+  const warn = s.discrepancies.filter((d) => isOpen(d) && d.severity === "warning").length;
+  const closed = s.discrepancies.filter((d) => !isOpen(d)).length;
+  const table = useRef<HTMLDivElement>(null);
   const openCount = s.discrepancies.filter((d) => isOpen(d) && d.severity !== "info").length;
 
   return (
     <div className="grid">
       <Panel>
-        <Heading title={openCount ? `${openCount} difference${openCount === 1 ? "" : "s"} to resolve` : "Differences between documents"}
-          sub="Where your documents disagree with each other or with the rules. Apply the suggestion, or ignore it if the document is right."
-          right={fixable > 0 ? <button className="btn success sm" onClick={fixAll} disabled={allBusy}>{allBusy ? <Spinner /> : null}Apply all suggested corrections ({fixable})</button> : undefined} />
-        <div className="panel-body grid" style={{ gap: 10 }}>
+        <div className="tally">
+          <h2>{openCount ? `${openCount} difference${openCount === 1 ? "" : "s"} to resolve` : "Differences between documents"}</h2>
+          <div className="nums">
+            <span><i className="c-crit" aria-hidden="true" /><b>{crit}</b> critical</span>
+            <span><i className="tri" aria-hidden="true" /><b>{warn}</b> warning{warn === 1 ? "" : "s"}</span>
+            <span><i className="c-done" aria-hidden="true" /><b>{closed}</b> closed</span>
+          </div>
+          {fixable > 0 ? <button className="btn success" onClick={fixAll} disabled={allBusy}>{allBusy ? <Spinner /> : null}Apply all suggested corrections ({fixable})</button> : <span />}
+          {crit + warn + closed > 0 && <div className="bar" aria-hidden="true">{([["c-crit", crit], ["c-warn", warn], ["c-done", closed]] as const).filter(([, n]) => n > 0).map(([c, n]) => <i key={c} className={c} style={{ flex: n }} />)}</div>}
+        </div>
+        <div className="tally-sub">
+          <span>Where your documents disagree with each other or with the rules. Apply the suggestion, or ignore it if the document is right.</span>
+          {s.documents.length > 0 && <button className="link" onClick={() => table.current?.scrollIntoView({ block: "start" })}>See every field, document by document</button>}
+        </div>
+        <div>
           {s.discrepancies.length === 0 && <div className="empty">{s.documents.length ? "No differences found. These documents agree with each other." : "Upload documents in step 4 to start the check."}</div>}
-          {sorted.map((d) => {
+          {sorted.map((d, i) => {
             const vals = Object.entries(d.values ?? {}).filter(([k]) => k !== "replaced_by");
             const repl = replacements(d);
+            const item = d.code.startsWith("item_") && d.item_index != null ? s.golden_record.items?.[d.item_index]?.description : undefined;
+            const hold = repl.length > 0 && d.status === "open" && d.code === "item_hs_code_mismatch";
+            const suggestion = d.suggestion.value !== undefined && !hold ? cellText(d.suggestion.value) : "";
             return (
-              <Panel key={d.id} className={`disc ${d.severity} ${!isOpen(d) ? "resolved" : ""} ${flash[d.id] ?? ""}`}>
-                <div className="bar" />
+              <Panel key={d.id} className={`disc ${d.severity} ${!isOpen(d) ? `resolved ${d.status}` : ""} ${flash[d.id] ?? ""}`}>
+                <div className="no" aria-hidden="true">{String(i + 1).padStart(2, "0")}</div>
                 <div className="body">
-                  <div className="row" style={{ gap: 8, marginBottom: 4 }}>
+                  <div className="top">
+                    <h3>{fieldName(d.field)}{item ? `: ${item}` : ""}</h3>
                     <span title={d.code}><Badge tone={d.severity}>{d.severity}</Badge></span>
                     {d.status !== "open" && <Badge tone={d.status === "resolved" ? "green" : d.status === "review" ? "warning" : "neutral"}>{d.status === "review" ? "manual review" : d.status === "resolved" ? "corrected" : d.status}</Badge>}
+                    {!isOpen(d) && <button className="btn ghost sm" style={{ marginLeft: "auto" }} onClick={() => act(d, "reopen")}>Reopen</button>}
                   </div>
                   <div className="msg">{prettyDates(d.message)}</div>
-                  <div className="faint">Basis: {basisOf(d.code)}. <a href="#/how">How we check</a></div>
                   {d.impact && d.impact.amount !== 0 && (
-                    <div style={{ margin: "4px 0" }}><b>{impactLine(d.impact)}</b>
+                    <div className="impact"><b>{impactLine(d.impact)}</b>
                       {d.impact.rodtep_inr != null && d.impact.rodtep_inr !== 0 && <> · RoDTEP estimate changes by ₹{Math.round(d.impact.rodtep_inr).toLocaleString("en-IN")}</>}
-                      {d.impact.basis && <details><summary className="faint" style={{ cursor: "pointer" }}>How this is worked out</summary><div className="faint">{d.impact.basis}</div></details>}
+                      {d.impact.basis && <details><summary>How this is worked out</summary><div className="faint">{d.impact.basis}</div></details>}
                     </div>
                   )}
-                  {vals.length > 0 && (
-                    <div style={{ overflowX: "auto", margin: "8px 0" }}>
-                      <table className="t" style={{ width: "auto" }}>
-                        <thead><tr>{vals.map(([k]) => <th key={k}>{DOC_SHORT[k] ?? k.replace(/_/g, " ")}</th>)}</tr></thead>
-                        <tbody><tr>{vals.map(([k, v]) => <td key={k}>{cellText(v)}</td>)}</tr></tbody>
-                      </table>
+                  {isOpen(d) && <div className="cmp">
+                    {vals.map(([k, v]) => {
+                      const ok = d.suggestion.value !== undefined && repl.length === 0 ? agree(v, d.suggestion.value, d.field) : null;
+                      const text = cellText(v);
+                      return <div key={k} className={`plate ${ok === false ? "differs" : ok ? "same" : ""}`}><span className="from">{DOC_SHORT[k] ?? k.replace(/_/g, " ")}{ok === false ? <b>differs</b> : ok ? <b>✓<span className="sr"> matches</span></b> : null}</span><span className={`val ${text.length > 18 ? "long" : ""}`}>{text}</span></div>;
+                    })}
+                    {suggestion && <>{vals.length > 0 && <span className="arrow" aria-hidden="true">→</span>}<div className="plate suggest"><span className="from">Suggested value</span><span className={`val ${suggestion.length > 18 ? "long" : ""}`}>{suggestion}</span></div></>}
+                    <div className="acts">
+                      {repl.map((c) => <button key={c} className="btn success" disabled={busy === d.id} onClick={() => confirmHs(d, c)}>Confirm {c}</button>)}
+                      {d.suggestion.value !== undefined && repl.length === 0 && <button className="btn success" disabled={busy === d.id} onClick={() => act(d, "apply")}>{busy === d.id ? <Spinner /> : <Icon name="check" size={14} />}Apply</button>}
+                      {repl.length === 0 && d.field !== "documents" && <button className="btn" disabled={busy === d.id} onClick={() => { setEditing(d.id); setEditVal(d.suggestion.value != null ? String(d.suggestion.value) : ""); }}>Edit value</button>}
+                      {d.status === "open" && <button className="btn" disabled={busy === d.id} onClick={() => act(d, "review")}>Needs review</button>}
+                      <button className="btn" disabled={busy === d.id} onClick={() => { if (d.severity === "critical") { setExcusing(d.id); setWhy(""); } else act(d, "ignore"); }}>Ignore</button>
                     </div>
-                  )}
+                  </div>}
                   {editing === d.id && (
-                    <form className="form-row" style={{ margin: "8px 0" }} onSubmit={(e) => { e.preventDefault(); act(d, "edit", editVal); }}>
+                    <form className="form-row" style={{ marginTop: 10 }} onSubmit={(e) => { e.preventDefault(); act(d, "edit", editVal); }}>
                       <label className="muted" htmlFor={`ed-${d.id}`}>Correct value</label>
                       <input id={`ed-${d.id}`} className="inp" style={{ maxWidth: 260 }} value={editVal} autoFocus onChange={(e) => setEditVal(e.target.value)} />
                       <button className="btn primary sm" disabled={busy === d.id || !editVal.trim()}>Save</button>
@@ -176,7 +210,7 @@ export function StepCheck({ s, reload, onToast, setErr }: { s: Shipment; reload:
                     </form>
                   )}
                   {excusing === d.id && (
-                    <form className="form-row" style={{ margin: "8px 0" }} onSubmit={(e) => { e.preventDefault(); act(d, "ignore", undefined, why.trim()); }}>
+                    <form className="form-row" style={{ marginTop: 10 }} onSubmit={(e) => { e.preventDefault(); act(d, "ignore", undefined, why.trim()); }}>
                       <label className="muted" htmlFor={`why-${d.id}`}>Why is this acceptable?</label>
                       <input id={`why-${d.id}`} className="inp" style={{ minWidth: 280 }} value={why} autoFocus maxLength={500} onChange={(e) => setWhy(e.target.value)} />
                       <button className="btn primary sm" disabled={busy === d.id || why.trim().length < 5}>Ignore with this reason</button>
@@ -184,25 +218,13 @@ export function StepCheck({ s, reload, onToast, setErr }: { s: Shipment; reload:
                       <span className="faint">Kept in the history and the proof pack.</span>
                     </form>
                   )}
-                  {(d.suggestion.reason || d.suggestion.value !== undefined) && (
-                    <div className="fix">
-                      {repl.length > 0 && d.status === "open" && d.code === "item_hs_code_mismatch" ? <b>Confirm a current code first: {repl.join(", ")}</b> : (
-                        <>{d.suggestion.value !== undefined && <>Suggested value: <span className="val">{cellText(d.suggestion.value)}</span></>}</>
-                      )}
-                      {d.suggestion.reason && <span className="muted">Why: {prettyDates(d.suggestion.reason)}</span>}
-                      {d.suggestion.citation && <Cites cites={[d.suggestion.citation]} />}
-                      {d.suggestion.apply_to && d.suggestion.apply_to.length > 0 && <span className="faint">Updates: {d.suggestion.apply_to.map(docName).join(", ")}</span>}
-                    </div>
-                  )}
-                </div>
-                <div className="acts">
-                  {isOpen(d) ? <>
-                    {repl.map((c) => <button key={c} className="btn success sm" disabled={busy === d.id} onClick={() => confirmHs(d, c)}>Confirm {c}</button>)}
-                    {d.suggestion.value !== undefined && repl.length === 0 && <button className="btn success sm" disabled={busy === d.id} onClick={() => act(d, "apply")}>{busy === d.id ? <Spinner /> : <Icon name="check" size={14} />}Apply</button>}
-                    {repl.length === 0 && d.field !== "documents" && <button className="btn sm" disabled={busy === d.id} onClick={() => { setEditing(d.id); setEditVal(d.suggestion.value != null ? String(d.suggestion.value) : ""); }}>Edit value</button>}
-                    {d.status === "open" && <button className="btn sm" disabled={busy === d.id} onClick={() => act(d, "review")}>Needs review</button>}
-                    <button className="btn sm" disabled={busy === d.id} onClick={() => { if (d.severity === "critical") { setExcusing(d.id); setWhy(""); } else act(d, "ignore"); }}>Ignore</button>
-                  </> : <button className="btn ghost sm" onClick={() => act(d, "reopen")}>Reopen</button>}
+                  <div className="why">
+                    {repl.length > 0 && d.status === "open" && d.code === "item_hs_code_mismatch" && <b>Confirm a current code first: {repl.join(", ")}</b>}
+                    {d.suggestion.reason && <span><b>Why:</b> {prettyDates(d.suggestion.reason)}</span>}
+                    {d.suggestion.apply_to && d.suggestion.apply_to.length > 0 && <span><b>Updates:</b> {d.suggestion.apply_to.map(docName).join(", ")}</span>}
+                    <span><b>Basis:</b> {basisOf(d.code)}. <a href="#/how">How we check</a></span>
+                    {d.suggestion.citation && <Cites cites={[d.suggestion.citation]} />}
+                  </div>
                 </div>
               </Panel>
             );
@@ -210,12 +232,12 @@ export function StepCheck({ s, reload, onToast, setErr }: { s: Shipment; reload:
         </div>
       </Panel>
       <CorrectionRequest s={s} />
-      <Panel>
+      <div ref={table} style={{ scrollMarginTop: 60 }}><Panel>
         <details open>
-          <summary style={{ padding: "10px 12px", cursor: "pointer", fontWeight: 600, color: "var(--navy)" }}>Reconciliation: every compared field, document by document</summary>
+          <summary style={{ padding: "12px 16px", cursor: "pointer", fontWeight: 600, fontSize: 18, color: "var(--navy)" }}>Reconciliation: every compared field, document by document</summary>
           <div className="panel-body"><CrossCheck s={s} /></div>
         </details>
-      </Panel>
+      </Panel></div>
     </div>
   );
 }
