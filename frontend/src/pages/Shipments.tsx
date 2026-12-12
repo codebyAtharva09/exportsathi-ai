@@ -15,7 +15,7 @@ export default function Shipments() {
   const [rows, setRows] = useState<ShipmentSummary[] | null>(null);
   const [q, setQ] = useState("");
   const [tab, setTab] = useState<Tab>("all");
-  const [sort, setSort] = useState<"date" | "readiness">("date");
+  const [sort, setSort] = useState<"priority" | "date" | "readiness">("priority");
   const [err, setErr] = useState("");
   const load = () => api.shipments().then((r) => { setRows(r); setErr(""); }).catch((e) => { setRows([]); setErr(`Shipments could not be loaded: ${e.message}. Check the server and try again.`); });
   useEffect(() => { load(); }, []);
@@ -29,13 +29,13 @@ export default function Shipments() {
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
     const f = all.filter((s) => inTab(s, tab) && (!t || [s.reference, s.title, s.product, s.buyer, s.exporter, s.destination_country].some((x) => (x ?? "").toLowerCase().includes(t))));
-    return f.sort((a, b) => (sort === "readiness" ? a.readiness_score - b.readiness_score : (b.updated_at ?? "").localeCompare(a.updated_at ?? "")));
+    return f.sort((a, b) => (sort === "priority" ? (b.priority?.score ?? 0) - (a.priority?.score ?? 0) || (b.updated_at ?? "").localeCompare(a.updated_at ?? "") : sort === "readiness" ? a.readiness_score - b.readiness_score : (b.updated_at ?? "").localeCompare(a.updated_at ?? "")));
   }, [all, q, tab, sort]);
 
   return (
     <>
       <div className="page-head">
-        <div><h1>Shipments</h1><p>Every shipment with the step it is on and what to do next.</p></div>
+        <div><h1>Shipments</h1><p>Every shipment, most urgent first, with the reason and what to do next.</p></div>
         <div className="actions"><button className="btn primary" onClick={() => go("/new")}><Icon name="plus" />New shipment</button></div>
       </div>
       {err && <div className="error" role="alert">{err}</div>}
@@ -49,8 +49,8 @@ export default function Shipments() {
           <label className="muted" htmlFor="sq">Search</label>
           <input id="sq" className="inp" style={{ minWidth: 220 }} placeholder="Reference, product, buyer, destination" value={q} onChange={(e) => setQ(e.target.value)} />
           <label className="muted" htmlFor="ss">Sort by</label>
-          <select id="ss" className="inp" value={sort} onChange={(e) => setSort(e.target.value as "date" | "readiness")}>
-            <option value="date">Last updated</option><option value="readiness">Readiness, lowest first</option>
+          <select id="ss" className="inp" value={sort} onChange={(e) => setSort(e.target.value as "priority" | "date" | "readiness")}>
+            <option value="priority">Needs attention first</option><option value="date">Last updated</option><option value="readiness">Readiness, lowest first</option>
           </select>
         </div>
         <Heading title={`${shown.length} shipment${shown.length === 1 ? "" : "s"}`} />
@@ -59,10 +59,14 @@ export default function Shipments() {
         ) : (
           <div style={{ overflowX: "auto" }}>
             <table className="t">
-              <thead><tr><th>Reference</th><th>Product</th><th>Buyer</th><th>Destination</th><th>Step</th><th>Next action</th><th className="num">Readiness</th><th><span className="sr">Delete</span></th></tr></thead>
+              <thead><tr><th>Priority</th><th>Reference</th><th>Product</th><th>Buyer</th><th>Destination</th><th>Step</th><th>Next action</th><th className="num">Readiness</th><th><span className="sr">Delete</span></th></tr></thead>
               <tbody>
                 {shown.map((s) => (
                   <tr key={s.id}>
+                    <td style={{ minWidth: 180 }}>{s.priority ? <>
+                      <Badge tone={{ high: "critical", medium: "warning", low: "neutral", done: "ok" }[s.priority.level]}>{{ high: "High", medium: "Medium", low: "Low", done: "Done" }[s.priority.level]}</Badge>
+                      {s.priority.reasons[0] && <div className="faint" title={s.priority.reasons.join("\n")}>{s.priority.reasons[0]}{s.priority.reasons.length > 1 ? ` (+${s.priority.reasons.length - 1} more)` : ""}</div>}
+                    </> : "—"}</td>
                     <td><a className="mono" href={`#/shipments/${s.id}?step=${currentStep(s)}`}>{s.reference}</a></td>
                     <td>{s.product || s.title || "—"}</td><td>{s.buyer || "—"}</td><td>{s.destination_country || "—"}</td>
                     <td>{approvalOf(s) === "approved" ? <Badge tone="ok">Approved</Badge> : stepLabel(s)}</td>

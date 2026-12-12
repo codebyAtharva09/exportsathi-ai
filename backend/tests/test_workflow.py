@@ -454,3 +454,15 @@ def test_manual_edit_and_review_keep_the_uploaded_values(client):
     assert s["golden_record"]["incoterm"] == "FOB"
     assert "suggestion_applied" in audit_actions(c, sid)
     assert c.post(f"/api/shipments/{sid}/discrepancies/{d2['id']}", json={"action": "nonsense"}).status_code in (404, 422)
+
+
+def test_priority_explains_itself_and_drops_after_fixes(client):
+    c = client
+    sid = seed(c)
+    row = next(x for x in c.get("/api/shipments").json() if x["id"] == sid)
+    p = row["priority"]
+    assert p["level"] == "high" and p["score"] >= 50 and any("removed from the tariff" in r for r in p["reasons"])
+    make_ready(c, sid)
+    c.post(f"/api/shipments/{sid}/approve", json=PERSON)
+    p2 = next(x for x in c.get("/api/shipments").json() if x["id"] == sid)["priority"]
+    assert p2["score"] < p["score"] and p2["level"] in ("done", "low")

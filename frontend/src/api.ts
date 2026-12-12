@@ -58,6 +58,7 @@ export interface ShipmentSummary {
   id: number; reference: string; title: string; exporter: string; buyer: string; destination_country: string; status: string;
   readiness_score: number; created_at: string; updated_at: string; document_count: number; open_issues: number;
   product?: string; approval_status?: "not_approved" | "approved" | "superseded"; step?: StepKey | "done"; next_action?: string; at_stake?: AtStake | null;
+  priority?: { score: number; level: "high" | "medium" | "low" | "done"; reasons: string[] } | null;
 }
 export type StepKey = "details" | "hs" | "requirements" | "documents" | "check" | "approve";
 export interface Activity { at: string; action: string; label?: string; shipment_id: number | null; reference: string | null; detail: Record<string, unknown> | string | null }

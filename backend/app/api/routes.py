@@ -14,7 +14,7 @@ from ..core.db import get_db, is_sqlite
 from ..models import AuditLog, Discrepancy, Document, GeneratedDocument, Registration, Shipment
 from ..schemas import (ActionToggle, ApprovalIn, DiscrepancyAction, ExporterCategory, DocumentOut, FieldsUpdate, HsConfirm, IntakeText, IntakeUpdate, RegistrationIn, ShipmentCreate,
                        ShipmentDetail, ShipmentOut)
-from ..services import approval, docgen, evidence, extractor, highlight, impact, intake, knowledge, letters, llm, pipeline, progress, provenance, radar, rag
+from ..services import approval, docgen, evidence, extractor, highlight, impact, intake, knowledge, letters, llm, pipeline, progress, provenance, radar, rag, priority
 from ..services.ingest import check_file
 
 router = APIRouter(prefix="/api")
@@ -31,7 +31,7 @@ def _summary(s: Shipment) -> dict:
     step, nxt = progress.next_step(s)
     return {**{c: getattr(s, c) for c in ShipmentOut.model_fields if hasattr(s, c)},
             "document_count": len(s.documents), "open_issues": sum(1 for d in s.discrepancies if d.status in ("open", "review") and d.severity != "info"),
-            "product": progress.product(s), "approval_status": approval.state(s)["status"], "step": step, "next_action": nxt, "at_stake": impact.at_stake(s)}
+            "product": progress.product(s), "approval_status": approval.state(s)["status"], "step": step, "next_action": nxt, "at_stake": impact.at_stake(s), "priority": priority.priority(s)}
 
 
 # ------------------------------------------------------------------ system

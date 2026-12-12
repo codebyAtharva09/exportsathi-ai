@@ -59,6 +59,7 @@ class ShipmentOut(BaseModel):
     step: str = "details"
     next_action: str = ""
     at_stake: dict[str, Any] | None = None  # invoice total minus agreed total, or null
+    priority: dict[str, Any] | None = None  # {score, level, reasons}: which shipment to look at first
 
 
 class ShipmentDetail(ShipmentOut):
