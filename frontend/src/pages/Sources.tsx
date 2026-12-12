@@ -11,20 +11,22 @@ export default function Sources() {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SourceHit[] | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { api.sources().then(setInfo); }, []);
+  const [err, setErr] = useState("");
+  useEffect(() => { api.sources().then(setInfo).catch((e) => setErr(`Official sources could not be loaded: ${e.message}. Check the server and reload.`)); }, []);
   const run = async (query = q) => {
     if (query.trim().length < 2) return;
     setQ(query); setBusy(true);
-    try { setHits((await api.sourceSearch(query)).hits); } finally { setBusy(false); }
+    setErr(""); try { setHits((await api.sourceSearch(query)).hits); } catch (e) { setErr(`Search failed: ${(e as Error).message}`); } finally { setBusy(false); }
   };
   const ix = info?.index;
   return (
     <>
-      <div className="page-head"><div><h1>Official Sources</h1>
-        <p>Every compliance and incentive statement is tied to a page of an official DGFT, CBIC (Gazette) or APEDA document stored here, and re-checked against that page.</p></div></div>
+      <div className="page-head"><div><h1>Official sources</h1>
+        <p>Every compliance and incentive statement is tied to a page of an official DGFT, CBIC (Gazette) or APEDA document stored here, and re-checked against that page. <a href="#/quality">How accurate is the document reading?</a></p></div></div>
+      {err && <div className="error" role="alert">{err}</div>}
       <Panel>
         <div className="panel-body searchbar">
-          <input className="inp" placeholder="Search the official documents: a tariff code, a scheme, a condition…" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && run()} />
+          <input className="inp" aria-label="Search" placeholder="Search the official documents: a tariff code, a scheme, a condition…" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && run()} />
           <button className="btn primary" onClick={() => run()} disabled={busy || q.length < 2}>{busy ? <Spinner /> : <Icon name="search" />}Search sources</button>
         </div>
         <div className="panel-body" style={{ paddingTop: 0 }}>

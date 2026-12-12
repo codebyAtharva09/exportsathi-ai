@@ -16,7 +16,6 @@ export const Icon = ({ name, size = 18 }: { name: string; size?: number }) => {
     download: <><path d="M12 4v12m-5-5 5 5 5-5" /><path d="M4 20h16" /></>,
     grid: <><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><rect x="14" y="14" width="6" height="6" rx="1" /></>,
     clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
-    spark: <path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z" />,
     plus: <path d="M12 5v14M5 12h14" />,
     play: <path d="m8 5 11 7-11 7V5Z" />,
     trash: <><path d="M4 7h16M10 11v6M14 11v6" /><path d="M6 7l1 13h10l1-13M9 7V4h6v3" /></>,

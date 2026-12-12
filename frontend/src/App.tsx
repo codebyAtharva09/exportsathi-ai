@@ -8,7 +8,10 @@ import Workspace from "./pages/Workspace";
 import Repository from "./pages/Repository";
 import HsFinder from "./pages/HsFinder";
 import Sources from "./pages/Sources";
-import XportPro from "./pages/XportPro";
+import Radar from "./pages/Radar";
+import Passport from "./pages/Passport";
+import Masters from "./pages/Masters";
+import Quality from "./pages/Quality";
 import NewShipment from "./pages/NewShipment";
 
 /** Tiny hash router: #/ , #/shipments , #/shipments/12 , #/repository , #/hs */
@@ -24,61 +27,61 @@ function useRoute() {
 export const go = (path: string) => { window.location.hash = path; };
 
 const NAV = [
-  { group: "Workspace" },
-  { path: "/", label: "Dashboard", icon: "home" },
-  { path: "/new", label: "New shipment request", icon: "plus" },
+  { path: "/", label: "Overview", icon: "home" },
   { path: "/shipments", label: "Shipments", icon: "ship" },
-  { group: "Intelligence" },
-  { path: "/repository", label: "Document Repository", icon: "search" },
-  { path: "/hs", label: "HS Code & Compliance", icon: "tag" },
-  { path: "/sources", label: "Official Sources", icon: "shield" },
-  { group: "Integrations" },
-  { path: "/xportpro", label: "XportPRO Connector", icon: "link" },
+  { path: "/hs", label: "HS code finder", icon: "tag" },
+  { path: "/radar", label: "Regulatory updates", icon: "clock" },
+  { path: "/passport", label: "Registrations", icon: "check" },
+  { path: "/repository", label: "Documents", icon: "search" },
+  { path: "/masters", label: "Masters", icon: "layers" },
+  { path: "/sources", label: "Official sources", icon: "shield" },
 ] as const;
 
 export default function App() {
   const route = useRoute();
   const [health, setHealth] = useState<Health | null>(null);
+  const [menu, setMenu] = useState(false);
+  useEffect(() => setMenu(false), [route]);
   useEffect(() => { api.health().then(setHealth).catch(() => setHealth(null)); }, []);
 
   const m = route.match(/^\/shipments\/(\d+)/);
-  let page = <Dashboard />, crumb = "Dashboard";
-  if (m) { page = <Workspace id={Number(m[1])} />; crumb = "Shipments / Workspace"; }
+  let page = <Dashboard />, crumb = "Overview";
+  if (m) { page = <Workspace id={Number(m[1])} />; crumb = "Shipments / Shipment"; }
   else if (route.startsWith("/shipments")) { page = <Shipments />; crumb = "Shipments"; }
-  else if (route.startsWith("/new")) { page = <NewShipment />; crumb = "New shipment request"; }
-  else if (route.startsWith("/repository")) { page = <Repository />; crumb = "Document Repository"; }
-  else if (route.startsWith("/hs")) { page = <HsFinder />; crumb = "HS Code & Compliance"; }
-  else if (route.startsWith("/sources")) { page = <Sources />; crumb = "Official Sources"; }
-  else if (route.startsWith("/xportpro")) { page = <XportPro />; crumb = "XportPRO Connector"; }
+  else if (route.startsWith("/new")) { page = <NewShipment />; crumb = "New shipment"; }
+  else if (route.startsWith("/repository")) { page = <Repository />; crumb = "Documents"; }
+  else if (route.startsWith("/hs")) { page = <HsFinder />; crumb = "HS code finder"; }
+  else if (route.startsWith("/sources")) { page = <Sources />; crumb = "Official sources"; }
+  else if (route.startsWith("/radar")) { page = <Radar />; crumb = "Regulatory updates"; }
+  else if (route.startsWith("/passport")) { page = <Passport />; crumb = "Registrations"; }
+  else if (route.startsWith("/quality")) { page = <Quality />; crumb = "Accuracy"; }
+  else if (route.startsWith("/masters")) { page = <Masters />; crumb = "Masters"; }
 
-  // Embedded inside XportPRO: no sidebar or top bar, just the assistant.
+  // Embedded in another page: no sidebar or top bar.
   if (window.location.hash.includes("embed=1")) return <main className="content embed">{page}</main>;
 
-  const active = (p: string) => (p === "/" ? route === "/" : route.startsWith(p));
+  const active = (p: string) => (p === "/" ? route === "/" : route.startsWith(p) || (p === "/sources" && route.startsWith("/quality")));
   return (
     <div className="shell">
-      <aside className="sidebar">
+      <aside className={`sidebar ${menu ? "open" : ""}`}>
         <div className="brand">
-          <div className="name">ExportSathi <span>| Export Docs</span></div>
+          <div className="name">ExportSathi</div>
+          <button className="menu-btn" aria-expanded={menu} aria-controls="main-nav" onClick={() => setMenu(!menu)}>{menu ? "Close menu" : "Menu"}</button>
         </div>
-        <nav className="nav">
-          {NAV.map((n, i) => "group" in n
-            ? <div className="group" key={i}>{n.group}</div>
-            : <a key={n.path} href={`#${n.path}`} className={active(n.path) ? "active" : ""}><Icon name={n.icon} />{n.label}</a>)}
+        <nav className="nav" id="main-nav" aria-label="Main">
+          {NAV.map((n) => <a key={n.path} href={`#${n.path}`} className={active(n.path) ? "active" : ""} aria-current={active(n.path) ? "page" : undefined}><Icon name={n.icon} />{n.label}</a>)}
         </nav>
         <div className="foot">
-          <img src="/logithon_white.png" alt="LogiTHON 3.0" />
-          Team Regnum Carya, PS 02<br />
-          {health ? <>Language model: {health.llm === "none" || health.llm.startsWith("off") ? "off (rules and OCR only)" : health.llm}</> : "Server offline"}
+          <img src="/logithon_navy.png" alt="LogiTHON 3.0" />
+          Team Regnum Carya, PS 02{!health && <><br />Server offline</>}
         </div>
       </aside>
       <div className="main">
         <header className="topbar">
           <span className="crumbs">ExportSathi / <b>{crumb}</b></span>
           <div className="right">
-            {health && <span>Rules v{health.rule_version}</span>}
+            {health && <span className="hide-sm">Rules v{health.rule_version}</span>}
             <span className={`conn ${health ? "" : "off"}`}>{health ? "Connected" : "Server offline"}</span>
-            <img className="logo" src="/softlink_navy.png" alt="Softlink Global" />
           </div>
         </header>
         <main className="content">{page}</main>

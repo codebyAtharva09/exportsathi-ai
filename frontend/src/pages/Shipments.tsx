@@ -1,50 +1,78 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import type { ShipmentSummary } from "../api";
 import { go } from "../App";
-import { Badge, Heading, Icon, Panel, statusTone } from "../ui";
+import { Badge, Heading, Icon, Panel, Spinner } from "../ui";
+import { stakeText } from "../text";
+import { approvalOf, currentStep, nextAction, stepLabel } from "./shipment/steps";
+
+type Tab = "all" | "action" | "awaiting" | "approved";
+const TABS: [Tab, string][] = [["all", "All"], ["action", "Needs action"], ["awaiting", "Awaiting approval"], ["approved", "Approved"]];
+const inTab = (s: ShipmentSummary, t: Tab) =>
+  t === "all" || (t === "approved" ? approvalOf(s) === "approved" : t === "awaiting" ? approvalOf(s) !== "approved" && s.step === "approve" : approvalOf(s) !== "approved" && s.step !== "approve");
 
 export default function Shipments() {
-  const [rows, setRows] = useState<ShipmentSummary[]>([]);
-  const [title, setTitle] = useState("");
+  const [rows, setRows] = useState<ShipmentSummary[] | null>(null);
+  const [q, setQ] = useState("");
+  const [tab, setTab] = useState<Tab>("all");
+  const [sort, setSort] = useState<"date" | "readiness">("date");
   const [err, setErr] = useState("");
-  const load = () => api.shipments().then(setRows).catch((e) => setErr(e.message));
+  const load = () => api.shipments().then((r) => { setRows(r); setErr(""); }).catch((e) => { setRows([]); setErr(`Shipments could not be loaded: ${e.message}. Check the server and try again.`); });
   useEffect(() => { load(); }, []);
 
-  const create = async () => {
-    try { const s = await api.createShipment(title || "New export shipment"); go(`/shipments/${s.id}`); } catch (e) { setErr((e as Error).message); }
-  };
   const remove = async (id: number) => {
-    if (!window.confirm("Delete this shipment and its documents?")) return;
-    await api.deleteShipment(id); load();
+    if (!window.confirm("Delete this shipment and its documents? This cannot be undone.")) return;
+    try { await api.deleteShipment(id); load(); } catch (e) { setErr(`Not deleted: ${(e as Error).message}`); }
   };
+
+  const all = rows ?? [];
+  const shown = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    const f = all.filter((s) => inTab(s, tab) && (!t || [s.reference, s.title, s.product, s.buyer, s.exporter, s.destination_country].some((x) => (x ?? "").toLowerCase().includes(t))));
+    return f.sort((a, b) => (sort === "readiness" ? a.readiness_score - b.readiness_score : (b.updated_at ?? "").localeCompare(a.updated_at ?? "")));
+  }, [all, q, tab, sort]);
 
   return (
     <>
       <div className="page-head">
-        <div><h1>Shipments</h1><p>Each shipment groups the trade documents that must agree before filing.</p></div>
-        <div className="actions">
-          <input className="inp" placeholder="Shipment title, e.g. Basmati rice to Dubai" value={title} onChange={(e) => setTitle(e.target.value)} style={{ width: 300 }} />
-          <button className="btn primary" onClick={create}><Icon name="plus" />Create shipment</button>
-        </div>
+        <div><h1>Shipments</h1><p>Every shipment with the step it is on and what to do next.</p></div>
+        <div className="actions"><button className="btn primary" onClick={() => go("/new")}><Icon name="plus" />New shipment</button></div>
       </div>
-      {err && <div className="error">{err}</div>}
+      {err && <div className="error" role="alert">{err}</div>}
       <Panel>
-        <Heading title={`${rows.length} shipments`} />
-        {rows.length === 0 ? <div className="empty">Create a shipment, then upload its documents.</div> : (
-          <table className="t">
-            <thead><tr><th>Reference</th><th>Title</th><th>Exporter</th><th>Buyer</th><th>Destination</th><th className="num">Docs</th><th className="num">Open issues</th><th className="num">Readiness</th><th>Status</th><th /></tr></thead>
-            <tbody>
-              {rows.map((s) => (
-                <tr key={s.id} className="click" onClick={() => go(`/shipments/${s.id}`)}>
-                  <td className="mono">{s.reference}</td><td>{s.title || "—"}</td><td>{s.exporter || "—"}</td><td>{s.buyer || "—"}</td><td>{s.destination_country || "—"}</td>
-                  <td className="num">{s.document_count}</td><td className="num">{s.open_issues}</td><td className="num"><b>{Math.round(s.readiness_score)}</b></td>
-                  <td><Badge tone={statusTone(s.status)}>{s.status}</Badge></td>
-                  <td onClick={(e) => e.stopPropagation()}><button className="btn ghost sm" title="Delete" onClick={() => remove(s.id)}><Icon name="trash" size={15} /></button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="tabs" role="tablist">
+          {TABS.map(([k, label]) => (
+            <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{label} ({all.filter((s) => inTab(s, k)).length})</button>
+          ))}
+        </div>
+        <div className="panel-body form-row">
+          <label className="muted" htmlFor="sq">Search</label>
+          <input id="sq" className="inp" style={{ minWidth: 220 }} placeholder="Reference, product, buyer, destination" value={q} onChange={(e) => setQ(e.target.value)} />
+          <label className="muted" htmlFor="ss">Sort by</label>
+          <select id="ss" className="inp" value={sort} onChange={(e) => setSort(e.target.value as "date" | "readiness")}>
+            <option value="date">Last updated</option><option value="readiness">Readiness, lowest first</option>
+          </select>
+        </div>
+        <Heading title={`${shown.length} shipment${shown.length === 1 ? "" : "s"}`} />
+        {!rows ? <div className="empty"><Spinner dark /> Loading shipments…</div> : shown.length === 0 ? (
+          <div className="empty">{all.length === 0 ? "No shipments yet. Choose New shipment to start one." : "No shipment matches this search and tab. Clear the search or choose All."}</div>
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table className="t">
+              <thead><tr><th>Reference</th><th>Product</th><th>Buyer</th><th>Destination</th><th>Step</th><th>Next action</th><th className="num">Readiness</th><th><span className="sr">Delete</span></th></tr></thead>
+              <tbody>
+                {shown.map((s) => (
+                  <tr key={s.id}>
+                    <td><a className="mono" href={`#/shipments/${s.id}?step=${currentStep(s)}`}>{s.reference}</a></td>
+                    <td>{s.product || s.title || "—"}</td><td>{s.buyer || "—"}</td><td>{s.destination_country || "—"}</td>
+                    <td>{approvalOf(s) === "approved" ? <Badge tone="ok">Approved</Badge> : stepLabel(s)}</td>
+                    <td>{nextAction(s)}{s.at_stake && s.at_stake.amount !== 0 && <div className="faint">At stake: {stakeText(s.at_stake)}</div>}</td><td className="num"><b>{Math.round(s.readiness_score)}</b></td>
+                    <td><button className="btn ghost sm" aria-label={`Delete ${s.reference}`} onClick={() => remove(s.id)}><Icon name="trash" size={15} /></button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Panel>
     </>

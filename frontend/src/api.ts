@@ -6,24 +6,29 @@ export interface Item {
   description?: string; hs_code?: string | null; qty?: number | null; unit?: string | null; unit_price?: number | null;
   amount?: number | null; net_wt_kg?: number | null; gross_wt_kg?: number | null; packages?: number | null; present_in?: string[];
 }
+export interface Correction { path: string; from: unknown; to: unknown; reason?: string }
 export interface Fields {
   doc_no?: string; date?: string; buyer?: Party; seller?: Party; currency?: string; incoterm?: string; port_loading?: string;
   port_discharge?: string; destination_country?: string; payment_terms?: string; hs_codes?: string[]; items?: Item[];
   totals?: Record<string, number>; _warnings?: string[];
+  _corrections?: Correction[];
 }
 export interface DocumentT {
   id: number; shipment_id: number; filename: string; source_format: string; doc_type: string; doc_type_confidence: number;
   fields: Fields; field_confidence: Record<string, number>; extraction_method: string; status: string; parent_id: number | null; created_at: string;
 }
+export interface Impact { amount: number; currency: string; inr: number | null; rodtep_inr?: number | null; basis: string }
+export interface AtStake { amount: number; currency: string; inr: number | null }
 export interface Discrepancy {
   id: number; code: string; severity: "critical" | "warning" | "info"; field: string; item_index: number | null; message: string;
+  impact?: Impact | null;
   values: Record<string, unknown>; suggestion: { value?: unknown; reason?: string; apply_to?: number[]; citation?: Citation }; status: string;
 }
 export interface Compliance {
   rule_version: string; fta: string | null; action_count: number;
   policies: { hs_code: string; name?: string | null; title?: string; description: string; policy: string; note: string; epc: string; source: string; severity: string; verified?: boolean; verification?: string; citations?: Citation[]; caveat?: string | null; replaced_by?: string[] }[];
   documents: { name: string; note?: string; scope: string }[];
-  registrations: { name: string; source?: string; severity: string; scope: string; verified?: boolean }[];
+  registrations: { name: string; source?: string; severity: string; scope: string; verified?: boolean; on_file?: boolean }[];
   destination_rules: { name: string; severity: string; source: string }[];
 }
 export interface Citation { doc_id: string; title: string; authority?: string; page: number; url: string; effective_date?: string | null; publication_date?: string | null; verification: "verified_on_page" | "not_found_on_page" | "source_unavailable"; missing?: string[] }
@@ -38,9 +43,9 @@ export interface Incentives {
   other_schemes: { code: string; name: string; source: string; basis: string }[];
 }
 export interface HsCandidate { hs_code: string; description: string; chapter: string; confidence: number; confidence_label: string; policy: string; policy_verified: boolean; reasons: string[]; source: string }
-export interface HsRecommendation { candidates: HsCandidate[]; needs_clarification: boolean; question: string | null; rule?: string }
+export interface HsRecommendation { candidates: HsCandidate[]; needs_clarification: boolean; question: string | null; rule?: string; no_match?: boolean }
 export interface IntakeFields {
-  product?: string; specifications?: string[]; quantity?: { value: number; unit: string; kg?: number }; fob_value?: { amount: number; currency: string | null; raw?: string; inr?: number | null };
+  product?: string; specifications?: string[]; quantity?: { value: number; unit: string; kg?: number }; fob_value?: { amount: number; currency: string | null; raw?: string; inr?: number | null; basis?: string | null };
   origin_country?: string; destination_country?: string; port_loading?: string; port_discharge?: string; transport_mode?: string; incoterm?: string;
 }
 export interface IntakeParse { raw_text: string; fields: IntakeFields; source: Record<string, string>; missing: string[]; questions: { field: string; question: string }[]; hs: HsRecommendation }
@@ -52,13 +57,18 @@ export interface Readiness {
 export interface ShipmentSummary {
   id: number; reference: string; title: string; exporter: string; buyer: string; destination_country: string; status: string;
   readiness_score: number; created_at: string; updated_at: string; document_count: number; open_issues: number;
+  product?: string; approval_status?: "not_approved" | "approved" | "superseded"; step?: StepKey | "done"; next_action?: string; at_stake?: AtStake | null;
 }
+export type StepKey = "details" | "hs" | "requirements" | "documents" | "check" | "approve";
+export interface Activity { at: string; action: string; label?: string; shipment_id: number | null; reference: string | null; detail: Record<string, unknown> | string | null }
 export interface Golden {
   buyer?: string; seller?: string; currency?: string; incoterm?: string; payment_terms?: string; port_loading?: string; port_discharge?: string;
   destination_country?: string; items?: Item[]; totals?: Record<string, number>; sources?: Record<string, string>;
-  seller_details?: Party; buyer_details?: Party; [k: string]: unknown;
+  seller_details?: Party; buyer_details?: Party; purchase_order_doc_no?: string; commercial_invoice_doc_no?: string; [k: string]: unknown;
 }
+export interface Approval { status: "not_approved" | "approved" | "superseded"; by?: string | null; role?: string | null; at?: string | null; blockers: string[] }
 export interface Shipment extends ShipmentSummary {
+  approval?: Approval;
   intake: { raw_text?: string; fields?: IntakeFields; source?: Record<string, string>; completed_actions?: string[] };
   hs_recommendation: HsRecommendation; confirmed_hs: string;
   golden_record: Golden;
@@ -68,16 +78,34 @@ export interface Shipment extends ShipmentSummary {
 export interface Stats { shipments: number; documents: number; verified: number; avg_readiness: number; issues_caught: number; issues_resolved: number; incentives_surfaced_inr: number }
 export interface Health { status: string; app: string; llm: string; ocr: boolean; rule_version: string }
 export interface SearchHit { doc_id: number; shipment_id: number; filename: string; doc_type: string; buyer: string; hs_codes: string; snip: string }
-export interface HsHit { hs_code: string; description: string; chapter: string; policy: string; policy_note: string; epc: string; rodtep_rate: string; drawback_rate: string; score: number }
+export interface HsHit { hs_code: string; description: string; chapter: string; policy: string; policy_note: string; epc: string; rodtep_rate?: string | null; drawback_rate?: string | null; score: number; heading?: string; heading_only?: boolean; matched?: string }
 
-export interface XpStatus { mode: string; target: string | null; webhook_url: string; embed_url: string; schema: string; configured: boolean; signed_webhooks: boolean }
-export interface XpOrder { export_order_ref: string; received_at: string; status: string; readiness: number; buyer: string; invoice_value: number; currency: string; open_issues: number; incentives_inr: number }
+
+export interface GeneratedDoc { id: number; kind: string; title: string; version: number; approved_by: string | null; created_at: string; status: "draft" | "approved" | "superseded"; needs_regeneration: boolean }
+export interface RadarAffected { id: number; reference: string; title: string; reason: string; impact_inr: number | null }
+export interface RadarEvent { id: number | string; kind: string; title: string; effective: string; summary: string; chapters: string[]; citation: Citation | null; affected: RadarAffected[] }
+export interface PassportEntry { id: number; kind: string; number: string; valid_to: string | null; days_left: number | null; status: "valid" | "expiring" | "expired" | "no expiry" }
+export interface Passport { kinds: string[]; registrations: PassportEntry[]; shipments_rechecked?: number }
+export interface WhatIf {
+  hs_codes: string[]; note: string;
+  markets: { destination: string; current: boolean; fta: string | null; origin_certificate: string | null; actions: string[] }[];
+  categories: { category: string; label: string; total_inr: number | null; rates: number[] }[];
+}
+export interface ReqNode { id: string; col: number; type: string; label: string; detail: string; verified: boolean; citations: Citation[]; source: string }
+export interface ReqEdge { from: string; to: string; why: string }
+export interface ReqMap { hs_code: string; destination: string; nodes: ReqNode[]; edges: ReqEdge[] }
+export interface Masters {
+  customers: { name: string; address?: string; country?: string; port_discharge?: string; incoterm?: string; currency?: string; shipments?: number; last_reference?: string }[];
+  exporters: { name: string; address?: string; iec?: string; gstin?: string; country?: string; port_discharge?: string; incoterm?: string; currency?: string; shipments: number; last_reference?: string }[];
+  products: { description: string; hs_code?: string; unit?: string; last_price?: number | null; currency?: string; last_reference?: string }[];
+}
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(BASE + path, init);
   if (!r.ok) {
     let msg = r.statusText;
     try { msg = (await r.json()).detail ?? msg; } catch { /* not json */ }
+    if (Array.isArray(msg)) msg = msg.map((m: { loc?: unknown[]; msg?: string }) => `${(m.loc ?? []).filter((x) => x !== "body").join(".")}: ${m.msg ?? ""}`).join("; ");
     throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
   }
   return r.json() as Promise<T>;
@@ -117,10 +145,23 @@ export const api = {
   sources: () => req<SourcesInfo>("/api/sources"),
   sourceSearch: (q: string) => req<{ query: string; hits: SourceHit[] }>(`/api/sources/search?q=${encodeURIComponent(q)}&k=10`),
   sourceFileUrl: (docId: string, page?: number) => `${BASE}/api/sources/${docId}/file${page ? `#page=${page}` : ""}`,
-  xpStatus: () => req<XpStatus>("/api/integrations/xportpro/status"),
-  xpPush: (sid: number) => post<{ status: string; export_order_ref: string; response: Record<string, unknown> }>(`/api/integrations/xportpro/push/${sid}`),
-  xpHistory: (sid: number) => req<{ id: number; direction: string; status: string; ref: string; at: string; response: Record<string, unknown> }[]>(`/api/integrations/xportpro/history/${sid}`),
-  xpOrders: () => req<XpOrder[]>("/xportpro-sandbox/export-orders"),
+  approve: (sid: number, name: string, role: string) => post<Shipment>(`/api/shipments/${sid}/approve`, { name, role }),
+  correctionRequest: (sid: number, docType: string) => req<{ to_role: string; subject: string; body: string; items: number }>(`/api/shipments/${sid}/correction-request?doc_type=${encodeURIComponent(docType)}`),
+  highlight: (did: number, field: string) => req<Highlight>(`/api/documents/${did}/highlight?field=${encodeURIComponent(field)}`),
+  quality: () => req<Record<string, unknown>>("/api/quality"),
+  activity: (limit = 12) => req<Activity[]>(`/api/activity?limit=${limit}`),
+  generated: (sid: number) => req<GeneratedDoc[]>(`/api/shipments/${sid}/generated`),
+  generatedFileUrl: (gid: number) => `${BASE}/api/generated/${gid}/file`,
+  workbookUrl: (ref: string) => `${BASE}/api/v1/shipments/${encodeURIComponent(ref)}/workbook`,
+  provenance: (did: number) => req<Record<string, string>>(`/api/documents/${did}/provenance`),
+  radar: () => req<{ events: RadarEvent[] }>("/api/radar"),
+  passport: () => req<Passport>("/api/passport"),
+  addRegistration: (kind: string, number: string, valid_to: string | null) => post<Passport>("/api/passport", { kind, number, valid_to }),
+  deleteRegistration: (id: number) => req<Passport>(`/api/passport/${id}`, { method: "DELETE" }),
+  whatIf: (sid: number) => req<WhatIf>(`/api/shipments/${sid}/what-if`),
+  reqMap: (hs: string, destination: string, category?: string) => req<ReqMap>(`/api/requirement-map?hs=${encodeURIComponent(hs)}&destination=${encodeURIComponent(destination)}${category ? `&category=${encodeURIComponent(category)}` : ""}`),
+  masters: () => req<Masters>("/api/masters"),
+  compliance: (hs: string, destination: string) => req<Compliance>(`/api/compliance?hs=${encodeURIComponent(hs)}&destination=${encodeURIComponent(destination)}`),
   fileUrl: (did: number) => `${BASE}/api/documents/${did}/file`,
   genUrl: (sid: number, kind: string) => `${BASE}/api/shipments/${sid}/generate/${kind}`,
   sampleUrl: (name: string) => `${BASE}/api/demo/samples/${encodeURIComponent(name)}`,
@@ -133,5 +174,7 @@ export const DOC_LABEL: Record<string, string> = {
 export const DOC_SHORT: Record<string, string> = {
   purchase_order: "PO", commercial_invoice: "Invoice", packing_list: "Packing List", shipping_instructions: "Shipping Instr.", proforma_invoice: "Proforma",
 };
+export interface Highlight { page: number; width: number; height: number; image: string; boxes: number[][] }
 export const inr = (n?: number) => "₹" + Math.round(n ?? 0).toLocaleString("en-IN");
 export const num = (n: unknown) => (typeof n === "number" ? n.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : n == null ? "—" : String(n));
+export const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—");

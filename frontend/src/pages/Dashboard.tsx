@@ -1,122 +1,120 @@
 import { useEffect, useState } from "react";
-import { api, inr } from "../api";
-import type { ShipmentSummary, SourcesInfo, Stats } from "../api";
+import { api, fmtDate } from "../api";
+import type { Passport, RadarEvent, ShipmentSummary } from "../api";
 import { go } from "../App";
-import { Badge, Heading, Icon, Panel, Spinner, statusTone } from "../ui";
+import { Badge, Heading, Icon, Panel, Spinner } from "../ui";
+import { describeActivity, fmtDateTime, prettyDates, stakeText } from "../text";
+import { approvalOf, nextAction, stepLabel, currentStep } from "./shipment/steps";
 
 const SAMPLES = [
   { set: "basmati", label: "Basmati rice, Nhava Sheva to Jebel Ali", note: "PO, invoice (PDF), packing list (Excel), shipping instructions" },
   { set: "apparel", label: "Cotton T-shirts, Chennai to London", note: "Excel PO, grid invoice, scanned packing list, email" },
 ];
-
-const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "");
-
 export default function Dashboard() {
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [rows, setRows] = useState<ShipmentSummary[]>([]);
-  const [src, setSrc] = useState<SourcesInfo | null>(null);
+  const [rows, setRows] = useState<ShipmentSummary[] | null>(null);
+  const [events, setEvents] = useState<RadarEvent[] | null>(null);
+  const [act, setAct] = useState<Parameters<typeof describeActivity>[0] | null>(null);
+  const [pass, setPass] = useState<Passport | null>(null);
   const [busy, setBusy] = useState("");
   const [menu, setMenu] = useState(false);
   const [err, setErr] = useState("");
 
   useEffect(() => {
-    api.stats().then(setStats).catch((e) => setErr(e.message));
-    api.shipments().then(setRows).catch(() => undefined);
-    api.sources().then(setSrc).catch(() => undefined);
+    api.shipments().then(setRows).catch((e) => { setRows([]); setErr(`Shipments could not be loaded: ${e.message}. Check the server and reload.`); });
+    api.radar().then((r) => setEvents(r.events)).catch(() => setEvents([]));
+    api.activity(40).then(setAct).catch(() => setAct([]));
+    api.passport().then(setPass).catch(() => undefined);
   }, []);
 
   const load = async (set: string) => {
     setBusy(set); setMenu(false);
-    try { const r = await api.seed(set); go(`/shipments/${r.shipment_id}`); } catch (e) { setErr((e as Error).message); setBusy(""); }
+    try { const r = await api.seed(set); go(`/shipments/${r.shipment_id}`); } catch (e) { setErr(`The sample could not be loaded: ${(e as Error).message}`); setBusy(""); }
   };
 
-  const queue = rows.filter((s) => s.status !== "verified").sort((a, b) => a.readiness_score - b.readiness_score);
-  const updates = [...(src?.documents ?? [])]
-    .filter((d) => d.publication_date)
-    .sort((a, b) => (b.publication_date ?? "").localeCompare(a.publication_date ?? ""))
-    .slice(0, 6);
-  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
+  const list = rows ?? [];
+  const inProgress = list.filter((s) => approvalOf(s) !== "approved").length;
+  const awaiting = list.filter((s) => approvalOf(s) !== "approved" && s.step === "approve").length;
+  const approved = list.filter((s) => approvalOf(s) === "approved").length;
+  const needAction = inProgress - awaiting;
+  const updates = [...(events ?? [])].sort((a, b) => b.affected.length - a.affected.length || b.effective.localeCompare(a.effective)).slice(0, 6);
+  const dueSoon = (pass?.registrations ?? []).filter((r) => r.status === "expiring" || r.status === "expired");
+
+  const sampleMenu = (
+    <div className="menu">
+      <button className="btn" aria-expanded={menu} onClick={() => setMenu(!menu)} disabled={!!busy}>{busy ? <Spinner dark /> : null}Load sample shipment ▾</button>
+      {menu && <div className="pop">{SAMPLES.map((x) => <button key={x.set} onClick={() => load(x.set)}>{x.label}<span className="faint">{x.note}</span></button>)}</div>}
+    </div>
+  );
 
   return (
     <>
-      {err && <div className="error">{err}</div>}
+      {err && <div className="error" role="alert">{err}</div>}
       <div className="page-head">
-        <div><h1>Dashboard</h1><p>{today}</p></div>
-        <div className="actions">
-          <div className="menu">
-            <button className="btn" onClick={() => setMenu(!menu)} disabled={!!busy}>{busy ? <Spinner dark /> : null}Load sample shipment ▾</button>
-            {menu && (
-              <div className="pop">
-                {SAMPLES.map((x) => <button key={x.set} onClick={() => load(x.set)}>{x.label}<span className="faint">{x.note}</span></button>)}
-              </div>
-            )}
+        <div><h1>Overview</h1></div>
+        <div className="actions"><button className="btn primary" onClick={() => go("/new")}><Icon name="plus" size={15} />New shipment</button></div>
+      </div>
+
+      {!rows ? <div className="empty"><Spinner dark /> Loading shipments…</div> : list.length === 0 ? (
+        <Panel className="panel-body">
+          <p style={{ margin: "0 0 12px", maxWidth: 640 }}>ExportSathi reads your export documents, finds where they disagree, works out the policy, registration and document requirements for the product and destination, and prepares approved data for filing.</p>
+          <div className="row" style={{ flexWrap: "wrap" }}>
+            <button className="btn primary" onClick={() => go("/new")}><Icon name="plus" size={15} />New shipment</button>
+            {sampleMenu}
           </div>
-          <button className="btn primary" onClick={() => go("/new")}><Icon name="plus" size={15} />New shipment</button>
-        </div>
-      </div>
-
-      <div className="summary">
-        <div><div className="label">Shipments</div><div className="value">{stats?.shipments ?? "–"}</div><div className="hint">{stats?.verified ?? 0} verified</div></div>
-        <div><div className="label">Documents read</div><div className="value">{stats?.documents ?? "–"}</div><div className="hint">PDF, Excel, scans, email</div></div>
-        <div><div className="label">Issues found</div><div className="value">{stats?.issues_caught ?? "–"}</div><div className="hint">before filing</div></div>
-        <div><div className="label">Issues resolved</div><div className="value">{stats?.issues_resolved ?? "–"}</div><div className="hint">corrections applied</div></div>
-        <div><div className="label">Average readiness</div><div className="value">{stats ? stats.avg_readiness : "–"}</div><div className="hint">out of 100</div></div>
-        <div><div className="label">RoDTEP estimated</div><div className="value">{stats && stats.incentives_surfaced_inr ? inr(stats.incentives_surfaced_inr) : "–"}</div><div className="hint">verified rates only</div></div>
-      </div>
-
-      <div className="grid g-main" style={{ marginBottom: 12 }}>
-        <Panel>
-          <Heading title={`Needs attention (${queue.length})`} right={<button className="btn sm" onClick={() => go("/shipments")}>All shipments</button>} />
-          {queue.length === 0 ? (
-            <div className="empty">No open shipments. Create one or load a sample shipment.</div>
-          ) : (
-            <table className="t">
-              <thead><tr><th>Reference</th><th>Shipment</th><th>Destination</th><th className="num">Open issues</th><th className="num">Readiness</th><th>Status</th></tr></thead>
-              <tbody>
-                {queue.slice(0, 8).map((s) => (
-                  <tr key={s.id} className="click" onClick={() => go(`/shipments/${s.id}`)}>
-                    <td className="mono">{s.reference}</td><td>{s.title || "–"}</td><td>{s.destination_country || "–"}</td>
-                    <td className="num">{s.open_issues}</td><td className="num">{Math.round(s.readiness_score)}</td>
-                    <td><Badge tone={statusTone(s.status)}>{s.status}</Badge></td>
-                  </tr>
+        </Panel>
+      ) : (
+        <>
+          <p className="counts" aria-label="Shipment counts">
+            <span><b>{inProgress}</b> in progress</span><span><b>{needAction}</b> need action</span><span><b>{awaiting}</b> awaiting approval</span><span><b>{approved}</b> approved</span>
+            <span className="spacer" />{sampleMenu}
+          </p>
+          <div className="grid g-main" style={{ marginBottom: 12 }}>
+            <Panel>
+              <Heading title="Your shipments" right={<button className="btn sm" onClick={() => go("/shipments")}>All shipments</button>} />
+              <div style={{ overflowX: "auto" }}>
+                <table className="t">
+                  <thead><tr><th>Reference</th><th>Product</th><th>Destination</th><th>Step</th><th>Next action</th><th className="num">Readiness</th></tr></thead>
+                  <tbody>
+                    {list.slice(0, 10).map((s) => (
+                      <tr key={s.id} className="click" tabIndex={0} onClick={() => go(`/shipments/${s.id}?step=${currentStep(s)}`)}
+                        onKeyDown={(e) => { if (e.key === "Enter") go(`/shipments/${s.id}?step=${currentStep(s)}`); }}>
+                        <td><a className="mono" href={`#/shipments/${s.id}?step=${currentStep(s)}`}>{s.reference}</a></td>
+                        <td>{s.product || s.title || "—"}</td><td>{s.destination_country || "—"}</td>
+                        <td>{approvalOf(s) === "approved" ? <Badge tone="ok">Approved</Badge> : stepLabel(s)}</td>
+                        <td>{nextAction(s)}{s.at_stake && <div className="faint">At stake: {stakeText(s.at_stake)}</div>}</td><td className="num">{Math.round(s.readiness_score)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+            <Panel>
+              <Heading title="Regulatory updates" right={<a href="#/radar" className="faint">All updates</a>} />
+              <ul className="lines">
+                {!events && <li className="faint">Loading…</li>}
+                {events && updates.length === 0 && <li className="faint">No changes recorded in the loaded official documents.</li>}
+                {updates.map((ev) => (
+                  <li key={ev.id}>
+                    <a href="#/radar">{prettyDates(ev.title)}</a>
+                    <div className="meta">{ev.kind}, effective {fmtDate(ev.effective)}. {ev.affected.length ? <b>Affects {ev.affected.length === 1 ? "1 of your shipments" : `${ev.affected.length} of your shipments`}</b> : "Affects none of your shipments"}</div>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          )}
-        </Panel>
-        <Panel>
-          <Heading title="Regulatory updates" right={<a href="#/sources" className="faint">Official sources</a>} />
-          <ul className="lines">
-            {updates.map((d) => (
-              <li key={d.id}>
-                <a href={api.sourceFileUrl(d.id)} target="_blank" rel="noreferrer">{d.title}</a>
-                <div className="meta">{d.authority}, issued {fmtDate(d.publication_date)}{d.effective_date && d.effective_date !== d.publication_date ? `, effective ${fmtDate(d.effective_date)}` : ""}</div>
-              </li>
-            ))}
-            {updates.length === 0 && <li className="faint">Loading…</li>}
-          </ul>
-        </Panel>
-      </div>
-
-      <Panel>
-        <Heading title="Recent shipments" right={<button className="btn sm" onClick={() => go("/shipments")}>View all</button>} />
-        {rows.length === 0 ? (
-          <div className="empty">No shipments yet.</div>
-        ) : (
-          <table className="t">
-            <thead><tr><th>Reference</th><th>Shipment</th><th>Buyer</th><th>Destination</th><th className="num">Docs</th><th className="num">Open issues</th><th className="num">Readiness</th><th>Status</th></tr></thead>
-            <tbody>
-              {rows.slice(0, 8).map((s) => (
-                <tr key={s.id} className="click" onClick={() => go(`/shipments/${s.id}`)}>
-                  <td className="mono">{s.reference}</td><td>{s.title || "–"}</td><td>{s.buyer || "–"}</td><td>{s.destination_country || "–"}</td>
-                  <td className="num">{s.document_count}</td><td className="num">{s.open_issues}</td><td className="num">{Math.round(s.readiness_score)}</td>
-                  <td><Badge tone={statusTone(s.status)}>{s.status}</Badge></td>
-                </tr>
+                {dueSoon.length > 0 && <li><a href="#/passport" className="warn-text">Registrations: {dueSoon.map((r) => `${r.kind} ${r.status}`).join(", ")}</a></li>}
+              </ul>
+            </Panel>
+          </div>
+          <Panel>
+            <Heading title="Recent activity" />
+            <ul className="lines">
+              {!act && <li className="faint">Loading…</li>}
+              {act && act.length === 0 && <li className="faint">No activity yet.</li>}
+              {act && describeActivity(act).slice(0, 10).map((a) => (
+                <li key={a.key}>{a.text}{a.reference && <> · <a className="mono" href={`#/shipments/${a.shipment_id}`}>{a.reference}</a></>}<div className="meta">{fmtDateTime(a.at)}</div></li>
               ))}
-            </tbody>
-          </table>
-        )}
-      </Panel>
+            </ul>
+          </Panel>
+        </>
+      )}
     </>
   );
 }

@@ -1,0 +1,76 @@
+import { useMemo } from "react";
+import { DOC_SHORT, num } from "../../api";
+import type { DocumentT, Item, Shipment } from "../../api";
+import { Badge } from "../../ui";
+
+const ORDER = ["purchase_order", "proforma_invoice", "commercial_invoice", "packing_list", "shipping_instructions"];
+/* ------------------------------------------------------------------ Cross-check matrix */
+const norm = (v: unknown) => String(v ?? "").toLowerCase().replace(/\b(pvt|private|ltd|limited|llc|l l c|co|inc|the|port|of)\b/g, " ").replace(/[^a-z0-9]/g, "");
+const tokens = (v: unknown) => new Set(String(v ?? "").toLowerCase().replace(/\(.*?\)/g, " ").replace(/\b([a-z])\.(?=[a-z]\.)/g, "$1")
+  .split(/[^a-z0-9]+/).map((t) => t.replace(/s$/, "")).filter((t) => t.length > 1 && !["pvt", "private", "ltd", "limited", "llc", "co", "inc", "the", "port", "of"].includes(t)));
+function agree(a: unknown, b: unknown) {
+  if (a == null || b == null || a === "" || b === "") return null;
+  if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) <= Math.max(0.005 * Math.max(Math.abs(a), Math.abs(b)), 0.01);
+  const x = norm(a), y = norm(b);
+  if (x === y || x.includes(y) || y.includes(x)) return true;
+  const A = tokens(a), B = tokens(b);
+  const inter = [...A].filter((t) => B.has(t)).length;
+  return Math.min(A.size, B.size) > 0 && inter / Math.min(A.size, B.size) >= 0.75;
+}
+
+export function CrossCheck({ s }: { s: Shipment }) {
+  const docs = useMemo(() => {
+    const used = s.analysis?.documents_used ?? {};
+    const pick = Object.values(used).map((id) => s.documents.find((d) => d.id === id)).filter(Boolean) as DocumentT[];
+    return pick.sort((a, b) => ORDER.indexOf(a.doc_type) - ORDER.indexOf(b.doc_type));
+  }, [s]);
+  const g = s.golden_record;
+  if (!docs.length) return <div className="empty">Upload documents to see the cross-check.</div>;
+
+  const itemOf = (d: DocumentT, gi: Item) => {
+    const items = d.fields.items ?? [];
+    return items.find((it) => norm(it.description) === norm(gi.description)) ??
+      items.find((it) => norm(it.description).includes(norm(gi.description).slice(0, 10)));
+  };
+  type Row = { label: string; gold: unknown; get: (d: DocumentT) => unknown } | { section: string };
+  const rows: Row[] = [
+    { section: "Parties & terms" },
+    { label: "Buyer / consignee", gold: g.buyer, get: (d) => d.fields.buyer?.name },
+    { label: "Seller / exporter", gold: g.seller, get: (d) => d.fields.seller?.name },
+    { label: "Currency", gold: g.currency, get: (d) => d.fields.currency },
+    { label: "Incoterm", gold: g.incoterm, get: (d) => d.fields.incoterm },
+    { label: "Payment terms", gold: g.payment_terms, get: (d) => d.fields.payment_terms },
+    { section: "Logistics" },
+    { label: "Port of loading", gold: g.port_loading, get: (d) => d.fields.port_loading },
+    { label: "Port of discharge", gold: g.port_discharge, get: (d) => d.fields.port_discharge },
+    { label: "Destination country", gold: g.destination_country, get: (d) => d.fields.destination_country },
+  ];
+  (g.items ?? []).forEach((gi, i) => {
+    rows.push({ section: `Item ${i + 1}: ${gi.description}` });
+    ([["HS code", "hs_code"], ["Quantity", "qty"], ["Unit price", "unit_price"], ["Amount", "amount"], ["Net weight (kg)", "net_wt_kg"], ["Gross weight (kg)", "gross_wt_kg"], ["Packages", "packages"]] as const)
+      .forEach(([label, k]) => { if (gi[k] != null) rows.push({ label, gold: gi[k], get: (d) => itemOf(d, gi)?.[k] }); });
+  });
+  rows.push({ section: "Totals" });
+  ([["Total value", "amount"], ["Total quantity", "qty"], ["Total net weight (kg)", "net_wt_kg"], ["Total gross weight (kg)", "gross_wt_kg"], ["Total packages", "packages"]] as const)
+    .forEach(([label, k]) => { if (g.totals?.[k] != null) rows.push({ label, gold: g.totals[k], get: (d) => d.fields.totals?.[k] }); });
+
+  return (
+    <>
+      <p className="muted" style={{ marginTop: 0 }}>Every field of every document, side by side. <Badge tone="red">red</Badge> = disagrees with the verified value, <Badge tone="green">green</Badge> = agrees. The last column is the verified value ExportSathi will use.</p>
+      <div style={{ overflowX: "auto" }}>
+        <table className="t matrix">
+          <thead><tr><th>Field</th>{docs.map((d) => <th key={d.id}>{DOC_SHORT[d.doc_type] ?? d.doc_type}<div className="faint" style={{ textTransform: "none", letterSpacing: 0 }}>{d.source_format}</div></th>)}<th>Verified value</th></tr></thead>
+          <tbody>
+            {rows.map((r, i) => "section" in r
+              ? <tr key={i} className="section"><td colSpan={docs.length + 2}>{r.section}</td></tr>
+              : <tr key={i}><td className="muted">{r.label}</td>
+                  {docs.map((d) => { const v = r.get(d); const ok = agree(v, r.gold);
+                    return <td key={d.id} className={`cell ${ok === false ? "bad" : ok ? "good" : ""}`}>{v == null || v === "" ? <span className="faint">—</span> : num(v)}</td>; })}
+                  <td className="cell gold">{num(r.gold)}</td></tr>)}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
