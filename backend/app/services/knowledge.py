@@ -70,15 +70,21 @@ def kw_hit(k: str, q: str) -> bool:
     return bool(re.search(rf"\b{re.escape(k)}(?:s|es)?\b", q))
 
 
-def hs_search(query: str, limit: int = 5) -> list[dict]:
-    """Rank tariff lines for a product description.
+@lru_cache
+def _supplement() -> tuple:
+    """The curated lines as (code, description, keywords) so the tariff search can match them too."""
+    return tuple((k, r["description"], r["keywords"].replace(";", " ; ")) for k, r in hs_master().items())
 
-    Score = fuzzy description match + keyword evidence, where a keyword shared by several lines (e.g. 'rice')
-    counts less than a distinguishing one (e.g. 'basmati'). Generic-only matches therefore stay below the
-    confidence needed to skip the clarifying question.
+
+def hs_search(query: str, limit: int = 5) -> list[dict]:
+    """Rank tariff lines for a product description (up to `limit`, best first).
+
+    The text match runs over the whole tariff plus the curated lines (see services/tariff.py). A curated line whose own keywords
+    appear in the query gets a small extra score, so reviewed lines rank above unreviewed ones with the same wording. Lines the
+    tariff has since omitted are not offered. Scores below MIN_MATCH are dropped: the app then says
+    there is no confident match instead of showing an unrelated code.
     """
-    q = re.sub(r"\([^)]*\)", " ", query.lower()).strip() or query.lower().strip()  # "(1121 golden sella)" is variety, not the product
-    thing = tariff.words(q)
+    q = query.lower().strip()
     if q.replace(".", "").isdigit():
         code = q.replace(".", "")
         found = {k: r for k, r in hs_master().items() if k.startswith(code)}
@@ -86,33 +92,20 @@ def hs_search(query: str, limit: int = 5) -> list[dict]:
             if k.startswith(code) and k not in found and ln["status"] == "current":
                 found[k] = _from_tariff(ln)
         return [dict(r, score=100) for r in found.values()][:limit]
-    choices = {k: f"{r['description']} {r['keywords'].replace(';', ' ')}" for k, r in hs_master().items()}
-    ranked = process.extract(q, choices, scorer=fuzz.WRatio, limit=max(limit, 8))
-    freq = _kw_freq()
     out = []
-    for _, sc, key in ranked:
-        row = hs_master()[key]
-        kws = [k for k in row["keywords"].split(";") if k]
-        specific = sum(1 for k in kws if kw_hit(k, q) and freq.get(k, 1) == 1)
-        generic = sum(1 for k in kws if kw_hit(k, q) and freq.get(k, 1) > 1)
-        neg = any(k.startswith("non-") and kw_hit(k[4:], q) for k in kws) and "non" not in q  # "basmati rice" is not "non-basmati"
-        omitted = row.get("line_status", "").startswith("omitted")  # legacy tariff line: keep visible, rank below current lines
-        if not specific and not generic:  # spelling similarity alone is not evidence
-            continue
-        score = sc * 0.6 + 35 * min(specific, 2) + 5 * generic - (15 if neg else 0) - (20 if omitted else 0)
-        # A product word the line does not cover ("ceramic TILES" against ceramic tableware) counts against it.
-        have = set(tariff.words(f"{row['description']} {row['keywords'].replace(';', ' ')}"))
-        if thing and tariff.known(thing[-1]) and not any(thing[-1] in h or h in thing[-1] for h in have):
-            score -= 22
-        out.append(dict(row, score=max(1, min(99, round(score)))))
-    full = tariff.search(q, max(limit + 3, 30))
-    by_code = {r["hs_code"]: r for r in out}
-    for r in full:  # a curated line also found in the full tariff keeps the higher of the two scores
-        if r["hs_code"] in by_code and r["score"] > by_code[r["hs_code"]]["score"]:
-            by_code[r["hs_code"]].update(score=r["score"], matched=r["matched"])
-    out += [dict(_from_tariff(r), score=r["score"], heading=r["heading"], heading_only=r["heading_only"], matched=r["matched"])
-            for r in full[:limit + 3] if r["hs_code"] not in by_code]
-    return sorted((r for r in out if r["score"] >= MIN_MATCH), key=lambda r: -r["score"])[:limit]
+    for r in tariff.search(q, limit + 8, _supplement()):
+        row = hs_master().get(r["hs_code"])
+        score = r["score"]
+        if row:
+            hits = sum(1 for k in row["keywords"].split(";") if k and kw_hit(k, q))
+            if hits and not r["heading_only"]:
+                score = min(99, score + 10 * min(hits, 2))
+            if row.get("line_status", "").startswith("omitted") or "legacy line" in row["description"]:
+                continue  # a line the tariff has dropped is never offered as a candidate (look it up by code instead)
+            out.append(dict(row, score=max(1, score), matched=r["matched"], heading_only=r["heading_only"]))
+        else:
+            out.append(dict(_from_tariff(r), score=score, heading=r["heading"], heading_only=r["heading_only"], matched=r["matched"]))
+    return sorted((r for r in out if r["score"] >= MIN_MATCH), key=lambda r: (-r["score"], r["hs_code"]))[:limit]
 
 
 def compliance_plan(hs_codes: list[str], destination: str | None) -> dict:
