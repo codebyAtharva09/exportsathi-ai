@@ -151,3 +151,25 @@ def test_the_eight_document_types_are_still_recognised(client):
             r = ingest.ingest(p.name, p.read_bytes())
             assert extractor.classify(r.text, p.name)[0] == want.pop(p.name[:3])
     assert not want
+
+
+def test_german_total_row():
+    _, f = read("B_po.pdf")
+    assert [i["amount"] for i in f["items"]] == [6375, 2730] and f["totals"]["amount"] == 9105 and f["currency"] == "EUR"
+
+
+HEAD = ["No.", "Description", "Qty", "Unit Price", "Amount"]
+
+
+@pytest.mark.parametrize("label", ["Total", "TOTAL EUR", "Gesamt", "Gesamtbetrag", "Gesamt / Total EUR", "Grand Total", "Sub Total", "Total FOB value (USD)", "Total 20 cartons"])
+def test_total_rows(label):
+    items, _, totals = extractor.parse_tables([[HEAD, ["1", "Steel bracket", "10", "2", "20"], ["", label, "", "", "20"]]])
+    assert len(items) == 1 and totals["amount"] == 20
+
+
+@pytest.mark.parametrize("name", ["Total Station Tripod", "Total station, surveying"])
+def test_a_product_called_total_stays_a_product(name):
+    items, _, totals = extractor.parse_tables([[HEAD, ["1", name, "10", "2", "20"], ["", "Total", "10", "", "20"]]])
+    assert [i["description"] for i in items] == [name] and totals["amount"] == 20
+    text = f"No.  Description  Qty  Unit Price  Amount\n1  {name}  10  2.00  20.00\nTotal  20.00"
+    assert [i["description"] for i in extractor.items_from_tables(extractor.tables_from_text(text))] == [name]

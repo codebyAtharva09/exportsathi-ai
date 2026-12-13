@@ -342,8 +342,17 @@ def _map_header(row: list[str]) -> dict[str, int]:
 
 
 CHARGE = re.compile(r"(?i)\b(freight|insurance|handling|forwarding|documentation|commission|discount|surcharge|courier|thc|bank charges?|packing charges?)\b")
-_TOTAL_ROW = re.compile(r"(?i)^\s*(grand\s+|sub\s?)?total\b")
 UNIT_WORDS = r"KG|KGS|MT|PCS|NOS|BAGS|CARTONS|CTN|CTNS|UNITS|SETS|PAIRS|LTR|LTRS|L|SQM|M2|MTR|MTRS|BOXES|DRUMS|ROLLS|TONS|TONNES"
+_TOTAL_WORD = r"(?:(?:grand|sub|net|order|invoice)[\s\-]*)?(?:totals?|gesamt(?:betrag|summe|wert|menge|preis)?)"
+_TOTAL_ROW = re.compile(rf"(?i)^\s*{_TOTAL_WORD}\b")
+# Nothing but words that belong to a total: "Total EUR", "Gesamt / Total EUR", "Total FOB value (USD)", "Total 20 cartons".
+_TOTAL_ONLY = re.compile(rf"(?i)^\s*{_TOTAL_WORD}(?:[\s:/.,()&\-]+(?:{_TOTAL_WORD}|{'|'.join(CURRENCIES + INCOTERMS + ['US'])}|{UNIT_WORDS}|qty|quantity|amount|value|price|weight|wt|net|gross|"
+                         r"packages|pkgs|packs|lines?|items?|in|of|for|and|all|words|incl\w*|excl\w*|freight|insurance|carried|forward|menge|betrag|summe|wert|\d[\d.,]*))*\W*$")
+
+
+def _is_total(label: str, like_a_product: bool) -> bool:
+    """A total row. 'Total Station Tripod' with a price, a code or a line number of its own is a product."""
+    return bool(_TOTAL_ONLY.match(label)) or bool(_TOTAL_ROW.match(label)) and not like_a_product
 
 
 _HS_INSIDE = re.compile(r"(?i)[\s,;(\[\-]*\b(?:ITC[\s\-]*\(?HSN?\)?|RITC|HSN|HS)(?:\s*/\s*(?:SAC|HSN?))?\s*(?:CODE)?\s*(?:NO\.?)?\s*[:\-.]?\s*(\d{4}(?:[. ]?\d{2}){1,2})(?!\d)[)\]]?")
@@ -401,8 +410,8 @@ def parse_tables(tables: list[list[list[str]]]) -> tuple[list[dict], list[dict],
         for row in body:
             desc = row[mapping["description"]] if mapping["description"] < len(row) else ""
             first = next((c for c in row if c.strip()), "")
-            if _TOTAL_ROW.match(desc or first):
-                it = _row_item(row, mapping, header)
+            it = _row_item(row, mapping, header)
+            if _is_total(desc or first, bool(it["unit_price"] or it["hs_code"] or desc and re.fullmatch(r"\d{1,4}[.)]?", first.strip()))):
                 for k, tk in [("qty", "qty"), ("amount", "amount"), ("net_wt_kg", "net_wt_kg"), ("gross_wt_kg", "gross_wt_kg"), ("packages", "packages")]:
                     if it.get(k) is not None:
                         totals[tk] = it[k]
@@ -532,13 +541,14 @@ def tables_from_text(text: str) -> list[list[list[str]]]:
                     rows[-1][m["description"]] += " " + cells[-1]
                     j += 1
                     continue
-                at = next((k for k, c in enumerate(cells[:3]) if _TOTAL_ROW.match(c)), 0)
+                at = next((k for k, c in enumerate(cells[:3]) if _TOTAL_ONLY.match(c)), 0)
                 if at and all(re.match(r"\d", c) for c in cells[:at]):  # "1800 CTNS  TOTAL  18000.00  126000.00"
                     cells = cells[at:]
-                if _TOTAL_ROW.match(cells[0]) or (CHARGE.search(cells[0]) and len(cells) <= 3):
+                total = _is_total(cells[0], sum(to_number(c) is not None for c in cells[1:]) >= 3)
+                if total or (CHARGE.search(cells[0]) and len(cells) <= 3):
                     rows.append(_summary_row(cells, m, len(header)))
                     j += 1
-                    if _TOTAL_ROW.match(cells[0]):
+                    if total:
                         break
                     continue
                 if len(cells) < max(3, len(header) - 2):
