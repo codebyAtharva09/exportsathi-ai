@@ -34,10 +34,21 @@ Shipment ─▶ reconcile across documents ──┴─▶ discrepancies + sugge
                                      incentive estimator            readiness score · audit log
 ```
 
-* **Deterministic first.** Rules decide; an LLM (free Gemini/Groq/local Ollama) is optional and only fills fields the rules miss.
+* **Deterministic first.** Rules decide; an optional LLM connection (Gemini, Groq or a local Ollama) could fill fields the rules miss. It is off by default and has not been tested.
 * **Where the AI is.** A neural OCR model (RapidOCR, ONNX, runs offline) reads scans and photos, including tilted and sideways pages. Document type and fields are found by scored keyword and layout rules, measured on layouts they were not tuned on (`backend/eval/RESULTS.md`). Comparison, rules and amounts are deterministic, so every finding can be explained and repeated. Measured: on 3 unseen synthetic sets the first run read 200 of 219 fields and caught 4 of 4 planted errors; fault injection planted 835 errors, all found, with no false alarm on 257 harmless changes (`backend/eval/INJECT.md`). All test documents are invented; real-document accuracy is not yet measured.
 * **Explainable.** Every suggestion names the documents that agree and the authority rule used.
 * **Deployment.** Runs on one machine today; the Docker files are included but have not been built or tested yet. FastAPI, SQLAlchemy (SQLite or PostgreSQL), Docker + docker-compose, health check, optional API key, OpenAPI docs.
+
+## Known limits
+
+* All test documents were made by the team; accuracy on real company documents is not measured yet.
+* No sign-in or roles: anyone using the app can approve under any name. An optional API key protects the API only.
+* Scans of boxed invoice forms may lose the header fields; they are then shown as missing, not guessed.
+* PostgreSQL and Docker are configured but untested; the PostgreSQL driver is not installed by `requirements.txt`.
+* Drawback and RoSCTL amounts are indicative (see `docs/REGULATORY_AUDIT.md`); only RoDTEP is verified and totalled.
+* Time saved has not been measured.
+
+Tests: `python -m pytest -q` runs 309 tests (all passing on 13 Dec 2026).
 
 ## Integration API
 
@@ -48,9 +59,10 @@ There is no vendor-specific connector. See [docs/API_INTEGRATION.md](docs/API_IN
 
 ## Web app
 
-React + TypeScript (Vite) in a Softlink-style enterprise theme: Dashboard, Shipments, Shipment workspace
-(Documents · Cross-check matrix · Issues & fixes · Compliance & incentives · Generate & file · History),
-Document Repository, HS Code & Compliance.
+React + TypeScript (Vite). Landing page (`#/welcome`), Overview, Shipments, and a six-step shipment workspace:
+Details · HS code · Requirements · Documents · Check and correct (with the bank check and root causes) · Approve and export plan.
+Also: Documents (repository search), HS code finder, Regulatory updates (live DGFT and ICEGATE checks), Registrations,
+Masters, Official sources and How we check. "XportPRO replica" is a mock-up built by the team, not the Softlink product.
 
 ## Run locally
 
