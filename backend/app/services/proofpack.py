@@ -134,7 +134,8 @@ def proof_pack_pdf(s: Shipment, events: list) -> bytes:
         appr = f"Approved by {st['by']}" + (f", {st['role']}" if st.get("role") else "") + f" on {_ts(st['at'])}. The data has not changed since approval."
     elif st["status"] == "superseded":
         appr = (f"Superseded. Approved by {st['by']}" + (f", {st['role']}" if st.get("role") else "") + f" on {_ts(st['at'])}, "
-                "but the data, documents or details changed after that, so the approval no longer applies.")
+                + (f"but something was changed on {_ts(st['broken_at'])}" if st.get("broken_at") else "but the data, documents or details changed after that")
+                + ", so the approval no longer applies. A person has to approve again.")
     else:
         appr = "Not approved. No one has approved the data for this shipment."
         if st.get("blockers"):
@@ -151,7 +152,7 @@ def proof_pack_pdf(s: Shipment, events: list) -> bytes:
     ], [52, 130], head=False, mono_cols=()))
     same = ap.get("fingerprint") == approval.reviewed(s) if ap else None
     story.append(Paragraph("The two fingerprints are a short code made from everything the approver reviewed (data, documents, declared details). "
-                           + ("They match, so nothing changed after approval." if same else "They differ, so something changed after approval." if same is False
+                           + ("They match, so nothing changed after approval." if same and st["status"] == "approved" else "They match again, but the data was changed in between, so the approval stays withdrawn." if same else "They differ, so something changed after approval." if same is False
                               else "There is no approval to compare against."), note))
 
     # ---- 2. Documents received

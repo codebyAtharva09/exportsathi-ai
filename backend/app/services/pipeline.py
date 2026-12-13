@@ -364,9 +364,8 @@ def analyze(db: Session, shipment: Shipment) -> dict:
                          "credit": lc_report, "root_causes": causes,
                          "incentives": inc, "readiness": ready["score"], "readiness_detail": ready}
     audit(db, shipment.id, "shipment_analyzed", readiness=ready["score"], **counts)
-    a = shipment.approval or {}
-    if a and a.get("fingerprint") != approval.reviewed(shipment) and not a.get("superseded_logged"):
-        shipment.approval = {**a, "superseded_logged": True}
+    if approval.note_change(shipment):
+        a = shipment.approval
         audit(db, shipment.id, "approval_superseded", approved_by=a.get("by"), approved_at=a.get("at"))
     return shipment.analysis
 

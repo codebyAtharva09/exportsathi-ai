@@ -70,7 +70,7 @@ export interface Golden {
   destination_country?: string; items?: Item[]; totals?: Record<string, number>; sources?: Record<string, string>;
   seller_details?: Party; buyer_details?: Party; purchase_order_doc_no?: string; commercial_invoice_doc_no?: string; [k: string]: unknown;
 }
-export interface Approval { status: "not_approved" | "approved" | "superseded"; by?: string | null; role?: string | null; at?: string | null; blockers: string[]; bank_change?: { now: string; before: string; reference: string; reason: string } | null }
+export interface Approval { status: "not_approved" | "approved" | "superseded"; by?: string | null; role?: string | null; at?: string | null; blockers: string[]; bank_change?: { now: string; before: string; reference: string; reason: string } | null; broken_at?: string | null }
 export interface Shipment extends ShipmentSummary {
   approval?: Approval;
   intake: { raw_text?: string; fields?: IntakeFields; source?: Record<string, string>; completed_actions?: string[]; hs_lines?: Record<string, string> };

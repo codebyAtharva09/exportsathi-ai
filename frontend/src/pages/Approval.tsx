@@ -51,7 +51,7 @@ export default function Approval({ s, onChange, onToast, children }: { children?
         <div className="txt" aria-live="polite">
           <h2 className="state">{approved ? "Sealed" : ap.status === "superseded" ? "Seal broken" : "Not sealed yet"}</h2>
           {approved && <p className="who">Shipment data <b className="mono">{s.reference}</b> approved by <b>{ap.by}</b>{ap.role ? `, ${ap.role}` : ""}{ap.at ? ` on ${when(ap.at)}` : ""}.<br />Any change to the documents or values withdraws this approval.</p>}
-          {ap.status === "superseded" && <p className="who">This data was approved by <b>{ap.by ?? "someone"}</b>{ap.role ? `, ${ap.role}` : ""}{ap.at ? ` on ${when(ap.at)}` : ""}, but the data has changed since. Approve again after checking the changes.</p>}
+          {ap.status === "superseded" && <p className="who">This data was approved by <b>{ap.by ?? "someone"}</b>{ap.role ? `, ${ap.role}` : ""}{ap.at ? ` on ${when(ap.at)}` : ""}, but the data was changed after that{ap.broken_at ? ` (${when(ap.broken_at)})` : ""}. Approve again after checking the changes.</p>}
           {ap.status === "not_approved" && <p className="who">Documents generated after approval carry the approver's name; before approval they are marked draft.</p>}
           {blocked && <div><b>Cannot approve yet</b><ul>{ap.blockers.map((b) => <li key={b}>{b}</li>)}</ul></div>}
           {approved && ap.bank_change && <p className="who">Bank account changed, {ap.bank_change.before} to {ap.bank_change.now}. Reason given: <b>{ap.bank_change.reason}</b></p>}
