@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class ShipmentCreate(BaseModel):
@@ -94,9 +94,17 @@ class IntakeUpdate(BaseModel):
 
 
 class ApprovalIn(BaseModel):
-    name: str = Field(min_length=2, max_length=100)
+    name: str = Field(max_length=100)
     role: str = Field(default="", max_length=100)
     bank_reason: str | None = Field(None, max_length=500)  # required when the invoice names another bank account than the last approved order
+
+    @field_validator("name")
+    @classmethod
+    def _a_name(cls, v: str) -> str:
+        v = v.strip()
+        if len(v) < 2 or not any(c.isalpha() for c in v):  # letters of any language
+            raise ValueError("Enter the approver's name (at least 2 characters).")
+        return v
 
 
 class ExchangeRate(BaseModel):

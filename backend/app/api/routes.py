@@ -176,8 +176,8 @@ def act_on_discrepancy(sid: int, did: int, body: DiscrepancyAction, db: Session 
         if body.action not in ("ignore", "reopen", "review"):
             raise HTTPException(422, "Unknown action")
         reason = (body.reason or "").strip()
-        if body.action == "ignore" and d.severity == "critical" and len(reason) < 5:
-            raise HTTPException(422, "Say why this critical difference is acceptable. The reason is kept in the history and the proof pack.")
+        if body.action == "ignore" and d.severity == "critical" and not approval.real_reason(reason):
+            raise HTTPException(422, f"Say why this critical difference is acceptable. {approval.REASON_RULE} The reason is kept in the history and the proof pack.")
         d.status = {"ignore": "ignored", "review": "review"}.get(body.action, "open")
         pipeline.audit(db, sid, f"discrepancy_{body.action}", code=d.code, field=d.field, message=d.message, **({"reason": reason} if reason else {}))
         if body.action in ("ignore", "reopen"):
@@ -222,10 +222,10 @@ def approve(sid: int, body: ApprovalIn, db: Session = Depends(get_db)):
         raise HTTPException(409, "Cannot approve yet: " + "; ".join(blockers) + ".")
     bank = history.bank_change(db, s)
     if bank:
-        reason = (body.bank_reason or "").strip()
-        if len(reason) < 5:
+        reason = approval.real_reason(body.bank_reason)
+        if not reason:
             raise HTTPException(409, f"The bank account on the invoice ({bank['now']}) is not the one on the last approved order ({bank['before']}, {bank['reference']}). "
-                                     "Check it with your accounts team, then write what was checked to approve.")
+                                     f"Check it with your accounts team, then write what was checked to approve. {approval.REASON_RULE}")
         bank["reason"] = reason
     approval.approve(s, body.name.strip(), body.role.strip(), bank)
     pipeline.audit(db, sid, "data_approved", by=body.name.strip(), role=body.role.strip(), **({"bank_change": bank} if bank else {}))

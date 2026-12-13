@@ -62,3 +62,8 @@ export function describeActivity(rows: Activity[]): ActivityLine[] {
 export const stakeText = (a?: { amount: number; currency: string; inr: number | null } | null) =>
   a ? `${a.currency} ${Math.abs(a.amount).toLocaleString("en-IN", { maximumFractionDigits: 2 })}${a.inr != null ? ` (about ₹${Math.round(Math.abs(a.inr)).toLocaleString("en-IN")})` : ""}` : "";
 export const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+
+/** Same rules as the server: a reason has at least 10 characters and 2 words, a name at least 2 characters, with letters of any language. */
+export const REASON_RULE = "At least 10 characters and two words.";
+export const realReason = (v: string) => v.trim().length >= 10 && v.trim().split(/\s+/).filter((w) => /\p{L}/u.test(w)).length >= 2;
+export const realName = (v: string) => v.trim().length >= 2 && /\p{L}/u.test(v);

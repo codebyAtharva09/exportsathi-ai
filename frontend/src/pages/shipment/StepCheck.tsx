@@ -5,7 +5,7 @@ import { Badge, Cites, Heading, Icon, Panel, Spinner } from "../../ui";
 import { agree, CrossCheck } from "./CrossCheck";
 import { BankCheck, RootCauses } from "./BankCheck";
 import { BuyerHistory } from "./BuyerHistory";
-import { stakeText } from "../../text";
+import { stakeText, realReason, REASON_RULE } from "../../text";
 import { prettyDates } from "../../text";
 
 /** What a finding rests on, so nobody has to guess whether it is law, arithmetic or just two files disagreeing. */
@@ -219,9 +219,9 @@ export function StepCheck({ s, reload, onToast, setErr }: { s: Shipment; reload:
                     <form className="form-row" style={{ marginTop: 10 }} onSubmit={(e) => { e.preventDefault(); act(d, "ignore", undefined, why.trim()); }}>
                       <label className="muted" htmlFor={`why-${d.id}`}>Why is this acceptable?</label>
                       <input id={`why-${d.id}`} className="inp" style={{ minWidth: 280 }} value={why} autoFocus maxLength={500} onChange={(e) => setWhy(e.target.value)} />
-                      <button className="btn primary sm" disabled={busy === d.id || why.trim().length < 5}>Ignore with this reason</button>
+                      <button className="btn primary sm" disabled={busy === d.id || !realReason(why)}>Ignore with this reason</button>
                       <button type="button" className="btn ghost sm" onClick={() => setExcusing(null)}>Cancel</button>
-                      <span className="faint">Kept in the history and the proof pack.</span>
+                      <span className="faint">{REASON_RULE} Kept in the history and the proof pack.</span>
                     </form>
                   )}
                   <div className="why">

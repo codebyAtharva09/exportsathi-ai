@@ -105,6 +105,7 @@ def test_changed_bank_account_needs_a_written_reason(client, orders):
     r = client.post(f"/api/shipments/{sid}/approve", json=person)
     assert r.status_code == 409 and "4444" in r.json()["detail"] and "2222" in r.json()["detail"]
     assert client.post(f"/api/shipments/{sid}/approve", json={**person, "bank_reason": "  ok "}).status_code == 409
+    assert client.post(f"/api/shipments/{sid}/approve", json={**person, "bank_reason": "....."}).status_code == 409
     r = client.post(f"/api/shipments/{sid}/approve", json={**person, "bank_reason": "New account confirmed by the accounts head"})
     assert r.status_code == 200 and r.json()["approval"]["bank_change"]["reason"].startswith("New account")
     import fitz

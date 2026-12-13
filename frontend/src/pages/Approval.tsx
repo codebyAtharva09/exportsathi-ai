@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "../api";
 import type { BuyerHistory, GeneratedDoc, Shipment } from "../api";
-import { fmtDateTime } from "../text";
+import { fmtDateTime, realName, realReason, REASON_RULE } from "../text";
 import { Seal } from "../illustrations";
 import { Badge, Heading, Icon, Panel, Spinner } from "../ui";
 
@@ -61,6 +61,7 @@ export default function Approval({ s, onChange, onToast, children }: { children?
               <label style={{ display: "block", marginTop: 8 }}>What did you check? (needed to approve)
                 <input className="inp" style={{ width: "100%" }} maxLength={500} placeholder="For example: new account confirmed by the accounts head" value={reason} onChange={(e) => setReason(e.target.value)} />
               </label>
+              {!realReason(reason) && <div className="faint">{REASON_RULE}</div>}
             </div>
           )}
           {err && <div className="error" role="alert" style={{ margin: 0 }}>{err}</div>}
@@ -68,9 +69,10 @@ export default function Approval({ s, onChange, onToast, children }: { children?
             <div className="sign">
               <label>Approver name<input className="inp" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} /></label>
               <label>Approver role<input className="inp" placeholder="Role, e.g. Export manager" value={role} onChange={(e) => setRole(e.target.value)} /></label>
-              <button className="btn primary" onClick={approve} disabled={busy || blocked || !name.trim() || !role.trim() || (!!bank && reason.trim().length < 5)}>{busy ? <Spinner /> : <Icon name="check" size={15} />}Approve data</button>
+              <button className="btn primary" onClick={approve} disabled={busy || blocked || !realName(name) || !role.trim() || (!!bank && !realReason(reason))}>{busy ? <Spinner /> : <Icon name="check" size={15} />}Approve data</button>
             </div>
           )}
+          {!approved && name !== "" && !realName(name) && <p className="note" role="alert">Enter the approver's name: at least 2 characters, with a letter.</p>}
           <p className="note">This approves the shipment data. It is not customs clearance. The name and role are typed by you and are not verified: sign-in is not built yet, so anyone using this screen can enter any name. The approval is recorded in the history tab.</p>
         </div>
       </section>

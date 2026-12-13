@@ -12,6 +12,15 @@ import json
 from ..models import Shipment, now
 
 
+REASON_RULE = "Write at least 10 characters and two words."
+
+
+def real_reason(text: str | None) -> str | None:
+    """The written reason when it says something: at least 10 characters and 2 words with letters (of any language). Otherwise None."""
+    t = (text or "").strip()
+    return t if len(t) >= 10 and sum(any(c.isalpha() for c in w) for w in t.split()) >= 2 else None
+
+
 def _digest(*parts) -> str:
     return hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
