@@ -308,8 +308,8 @@ def _line_code(lines: dict[str, str], desc: str | None) -> str | None:
 def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, confirmed_hs: str | None = None,
               confirmed_lines: dict[str, str] | None = None) -> tuple[dict, list[Finding]]:
     """declared: header/total values the exporter stated (a vote, not an override).
-    confirmed_hs: the 8-digit code the exporter confirmed for every line in its heading.
-    confirmed_lines: {goods line description: code} confirmed line by line. When given, a line in the same heading
+    confirmed_hs: the 8-digit code the exporter confirmed for the shipment. A line whose papers name another heading is a conflict.
+    confirmed_lines: {goods line description: code} confirmed line by line. When given, a line
     with no code of its own is not given another line's code: it is reported for the exporter to confirm."""
     declared = declared or {}
     confirmed_lines = confirmed_lines or {}
@@ -393,6 +393,30 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
         item_out = {"description": next(iter(group.values()))[1].get("description")}
         own = _line_code(confirmed_lines, item_out["description"]) if confirmed_lines else None
         line_hs = own or (None if confirmed_lines else confirmed_hs)
+        paper_hs = {dt: str(it["hs_code"]) for dt, (_, it) in group.items() if it.get("hs_code") and _takes_part(dt, "hs_code")}
+        name = item_out["description"] or f"item {gi + 1}"
+        if line_hs and not own and not paper_hs and len(all_groups) > 1:
+            line_hs = None  # the code was confirmed for other goods; nothing says this line is the same product
+        if (confirmed_lines or confirmed_hs) and not line_hs:
+            shared = any(v[:4] in line_headings for v in paper_hs.values())
+            findings.append(Finding("hs_line_unconfirmed", "critical", "hs_code",
+                                    f"HS code for '{name}' is not confirmed. A code was confirmed for another line"
+                                    + (" in the same heading; this line may be a different product." if shared else "."),
+                                    values=paper_hs, item_index=gi,
+                                    suggestion={"reason": "Confirm the code for this line in the HS code step. Another line's code is never copied to it."}))
+        clash = bool(line_hs) and any(v[:4] != line_hs[:4] for v in paper_hs.values())
+        if clash:  # another heading is another product: either side may be wrong, so no value is offered
+            said = list(dict.fromkeys(paper_hs.values()))
+            findings.append(Finding("item_hs_confirmed_conflict", "critical", "hs_code",
+                                    f"HS code for '{name}': " + "; ".join(f"{DOC_LABELS.get(dt)} {v}" for dt, v in paper_hs.items()) + f"; Confirmed by exporter {line_hs}. "
+                                    f"You confirmed {line_hs}, but the papers say {' and '.join(said)} for this product. Check which is right.",
+                                    values={**paper_hs, "confirmed by exporter": line_hs}, item_index=gi,
+                                    suggestion={"reason": "The two codes are for different kinds of goods. If the papers are right, confirm their code for this line in the HS code step. "
+                                                          "If the papers are wrong, correct them here.",
+                                                "apply_to": [by_type[dt].id for dt in paper_hs if dt in by_type],
+                                                "item_positions": {str(by_type[dt].id): group[dt][0] for dt in paper_hs if dt in by_type}}))
+        if line_hs and not paper_hs:
+            item_out["hs_code"] = line_hs
         for fname, kind, authority, sev in ITEM_FIELDS:
             vals = {dt: it.get(fname) for dt, (_, it) in group.items() if it.get(fname) not in (None, "") and _takes_part(dt, fname)}
             if not vals:
@@ -406,13 +430,10 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
                     source = consistent[0]
                     value = vals[source]
                     reason = f"{DOC_LABELS.get(source)} lines add up to the agreed total quantity {fmt(golden_totals['qty'])}"
-            if fname == "hs_code" and confirmed_lines and not own and any(str(v)[:4] in line_headings for v in vals.values()):
-                findings.append(Finding("hs_line_unconfirmed", "critical", "hs_code",
-                                        f"HS code for '{item_out['description'] or f'item {gi + 1}'}' is not confirmed. A code was confirmed for another line "
-                                        "in the same heading; this line may be a different product.",
-                                        values={dt: v for dt, v in vals.items()}, item_index=gi,
-                                        suggestion={"reason": "Confirm the code for this line in the HS code step. Another line's code is never copied to it."}))
-            if fname == "hs_code" and line_hs and (own or any(str(v)[:4] == line_hs[:4] for v in vals.values())):
+            if fname == "hs_code" and clash:
+                item_out[fname] = line_hs  # approval is blocked until a person settles the conflict
+                continue
+            if fname == "hs_code" and line_hs:
                 value, reason = line_hs, f"HS code {line_hs} confirmed by the exporter" + (" for this line" if own else "")
                 canon = {**canon, "_confirmed": line_hs}
                 source = "_confirmed"

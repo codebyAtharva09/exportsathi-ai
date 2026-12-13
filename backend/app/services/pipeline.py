@@ -149,20 +149,12 @@ def _declared(s: Shipment, docs: dict[str, Document]) -> dict:
     return out
 
 
-def _compare_intake(s: Shipment, golden: dict, docs: dict[str, Document]) -> list[Finding]:
+def _compare_intake(s: Shipment, golden: dict) -> list[Finding]:
     """Check uploaded documents against the shipment details the exporter declared."""
     f = (s.intake or {}).get("fields") or {}
     out: list[Finding] = []
     if not f or not golden.get("items"):
         return out
-    declared = "Shipment details (declared)"
-    if s.confirmed_hs:
-        for d in docs.values():
-            for idx, it in enumerate(d.fields.get("items") or []):
-                if it.get("hs_code") and it["hs_code"][:4] != s.confirmed_hs[:4]:
-                    out.append(Finding("hs_vs_confirmed", "warning", "hs_code",
-                                       f"{DOC_LABELS.get(d.doc_type)} lists HS {it['hs_code']} ('{it.get('description')}'), outside the confirmed heading {s.confirmed_hs[:4]}. Is this a second product?",
-                                       item_index=idx, values={d.doc_type: it["hs_code"], "declared": s.confirmed_hs}))
     v = f.get("fob_value") or {}
     ta = (golden.get("totals") or {}).get("amount")
     if v.get("amount") and ta:
@@ -305,7 +297,7 @@ def analyze(db: Session, shipment: Shipment) -> dict:
                                      declared=_declared(shipment, chosen), confirmed_hs=shipment.confirmed_hs or None,
                                      confirmed_lines=(shipment.intake or {}).get("hs_lines") or None)
         _no_removed_codes(findings)
-        findings += _compare_intake(shipment, golden, chosen)
+        findings += _compare_intake(shipment, golden)
         findings += _omitted_lines(chosen, shipment.confirmed_hs)
         several = {f.item_index for f in set_findings if f.code == "several_documents"}
         for f in findings:  # one of two invoices is not wrong for being smaller than the order: never offer to overwrite it

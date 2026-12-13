@@ -580,6 +580,12 @@ def intake_validation(sid: int, db: Session = Depends(get_db)):
     return intake.validate_fields((s.intake or {}).get("fields") or {})
 
 
+def _hs_conflicts(s: Shipment) -> set[str]:
+    """Goods lines whose papers name another heading than the confirmed code."""
+    items = (s.golden_record or {}).get("items") or []
+    return {items[d.item_index].get("description") for d in s.discrepancies if d.code == "item_hs_confirmed_conflict" and d.item_index is not None and d.item_index < len(items)}
+
+
 @router.post("/shipments/{sid}/hs/confirm", response_model=ShipmentDetail, tags=["intake"])
 def confirm_hs(sid: int, body: HsConfirm, db: Session = Depends(get_db)):
     s = _shipment(db, sid)
@@ -593,6 +599,9 @@ def confirm_hs(sid: int, body: HsConfirm, db: Session = Depends(get_db)):
     data = dict(s.intake or {})
     lines = dict(data.get("hs_lines") or {})
     if body.line:
+        if s.confirmed_hs and not lines:  # the earlier code was confirmed for every line in its heading: those lines keep it
+            lines = {i["description"]: s.confirmed_hs for i in (s.golden_record or {}).get("items") or []
+                     if i.get("description") and (i.get("hs_code") or "")[:4] == s.confirmed_hs[:4] and i["description"] not in _hs_conflicts(s)}
         lines[body.line] = body.hs_code
     else:
         lines = {}  # one code for every line in the heading, chosen as such

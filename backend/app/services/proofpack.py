@@ -167,8 +167,11 @@ def proof_pack_pdf(s: Shipment, events: list) -> bytes:
     story.append(Paragraph("2. HS code", h2))
     hs = s.confirmed_hs
     row = knowledge.hs_lookup(hs) if hs else None
+    lines = [i for i in g.get("items") or [] if i.get("hs_code")]
     pol = next((p for p in comp.get("policies") or [] if p.get("hs_code") == hs and p.get("policy") != "Omitted" and not p.get("title")), None)
     hs_rows = [["Confirmed HS code", hs or "Not confirmed"], ["Official description", (row or {}).get("description") or "not available"]]
+    if hs and {i["hs_code"] for i in lines} != {hs}:  # goods lines with codes of their own
+        hs_rows = [["HS code of each goods line", "\n".join(f"{i['hs_code']}: {i.get('description') or 'goods line'} ({(knowledge.hs_lookup(i['hs_code']) or {}).get('description') or 'no official description'})" for i in lines) or "none on the papers"]]
     if pol:
         hs_rows += [["Export policy", f"{pol['policy']}. Source: {_cite(pol.get('citations')) if pol.get('citations') else pol.get('source')}"]]
     ts = evidence.tariff_status(hs) if hs else None

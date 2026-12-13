@@ -19,7 +19,7 @@ export function StepHs({ s, onChange, onToast }: { s: Shipment; onChange: (x: Sh
   const lineHeads = items.map((i) => (i.hs_code ?? "").slice(0, 4)).filter(Boolean);
   const multi = items.length > 1 && lineHeads.length > 1 && new Set(lineHeads).size < lineHeads.length;
   const hsLines = s.intake?.hs_lines ?? {};
-  const unconfirmed = new Set(s.discrepancies.filter((d) => d.code === "hs_line_unconfirmed" && d.status === "open").map((d) => d.item_index));
+  const unconfirmed = new Set(s.discrepancies.filter((d) => (d.code === "hs_line_unconfirmed" || d.code === "item_hs_confirmed_conflict") && d.status === "open").map((d) => d.item_index));
   const replacements = [...new Set(allOmitted.flatMap((d) => (Array.isArray(d.values?.replaced_by) ? (d.values.replaced_by as string[]) : [])))];
   const lineOptions = [...new Set([...replacements, ...cands.map((c) => c.hs_code), ...(pick ? [pick] : [])])].slice(0, 4);
   const lineCode = (desc: string, idx: number) => hsLines[desc] ?? (Object.keys(hsLines).length === 0 && s.confirmed_hs && !unconfirmed.has(idx) ? s.confirmed_hs : "");
@@ -50,9 +50,9 @@ export function StepHs({ s, onChange, onToast }: { s: Shipment; onChange: (x: Sh
     );
   });
 
-  const perLine = multi && (
+  const perLine = items.length > 1 && (multi || new Set(lineHeads).size > 1 || unconfirmed.size > 0) && (
     <Panel>
-      <Heading title="One code per goods line" sub="These lines share a heading but may be different products. Confirm each one." />
+      <Heading title="One code per goods line" sub={multi ? "These lines share a heading but may be different products. Confirm each one." : "These lines are different products. Confirm each one."} />
       <div className="panel-body" style={{ overflowX: "auto" }}>
         <table className="t">
           <caption className="sr">HS code for each goods line</caption>
@@ -65,7 +65,7 @@ export function StepHs({ s, onChange, onToast }: { s: Shipment; onChange: (x: Sh
                 <td>{desc}</td>
                 <td className="mono">{it.hs_code ?? "-"}{it.hs_code && omittedCodes.has(it.hs_code) && <span className="warn-text"> (no longer valid)</span>}</td>
                 <td>{done ? <Badge tone="ok">{done}</Badge> : <Badge tone="warning">not confirmed</Badge>}</td>
-                <td><div className="form-row">{lineOptions.map((c) => (
+                <td><div className="form-row">{[...new Set([...(/^\d{8}$/.test(it.hs_code ?? "") && !omittedCodes.has(it.hs_code!) ? [it.hs_code!] : []), ...lineOptions])].map((c) => (
                   <button key={c} className={`btn sm${done === c ? "" : " success"}`} disabled={busy || done === c} onClick={() => confirm(c, desc)}>{done === c ? `${c} (confirmed)` : `Confirm ${c}`}</button>))}
                 </div></td>
               </tr>);
