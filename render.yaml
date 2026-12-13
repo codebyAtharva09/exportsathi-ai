@@ -13,3 +13,5 @@ services:
       - {key: ENVIRONMENT, value: demo}
       - {key: LLM_PROVIDER, value: none}
       - {key: MAX_UPLOAD_MB, value: "10"}
+      # Reading scans needs more memory than the free plan has (512 MB): it crashed the service. Scans stay readable on the laptop.
+      - {key: OCR_ENABLED, value: "false"}
