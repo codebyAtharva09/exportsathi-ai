@@ -791,11 +791,67 @@ def _extract_fields(text: str, tables: list[list[list[str]]], doc_type: str) -> 
             totals["amount"] = round(sum(amts) + sum(c["amount"] for c in charges), 2)
     totals = {k: v for k, v in totals.items() if v is not None}
     put("totals", totals, 0.75 if totals else 0)
+    if doc_type == "shipping_bill" and (sb := sb_checklist(text)):  # the customs broker's checklist printed from ICEGATE
+        for k, v in sb.items():
+            if k == "totals":
+                put("totals", {**(f.get("totals") or {}), **v}, 0.85)
+            else:
+                put(k, v, 0.85)
+        if "date" in sb and (d := to_date(sb["date"])):
+            put("date_iso", d.isoformat(), 0.85)
     if doc_type == "transport_document":
         for k in ("items", "charges"):  # a transport document carries one gross weight and package count, not priced lines
             f.pop(k, None)
             conf.pop(k, None)
     return f, conf
+
+
+def _weight(v: str) -> float | None:
+    """'2495,500' on a scanned checklist is 2,495.500 kg: three digits after the separator are grams, whatever the separator."""
+    m = re.fullmatch(r"(\d+)[.,](\d{3})", v)
+    return float(f"{m.group(1)}.{m.group(2)}") if m else to_number(v)
+
+
+def sb_checklist(text: str) -> dict:
+    """Fields of a Shipping Bill checklist as ICEGATE and customs brokers print it: 'SB No./Date 6484893 dt 03-Jan-2024',
+    'Port Of Discharge Jebel Ali(AEJEA)', 'Nature of contract C&F'. Empty for any other document."""
+    if not re.search(r"(?i)checklist\s+for\s+shipping\s+bill|\bSB\s*No\.?\s*/\s*Date\b", text):
+        return {}
+    out: dict = {}
+    one = lambda rx: (m.group(1).strip() if (m := re.search(rx, text)) else None)  # noqa: E731
+    if m := re.search(rf"(?i)\bSB\s*No\.?\s*/\s*Date\s*[:\-]?\s*(\d{{6,8}})\s*(?:dt\.?|dated|/)?\s*{DATE_VALUE}", text):
+        out["doc_no"], out["date"] = m.group(1), m.group(2)
+    port = lambda v: re.sub(r"(?i)\s+(?:sea|air|icd|port)$", "", re.sub(r"\s*\([A-Z0-9]{5,6}\)\s*$", "", v)).strip() if v else None  # noqa: E731
+    out["port_loading"] = port(one(r"(?im)^\W*Port\s+of\s+Loading\s+(.+?(?:\([A-Z0-9]{5,6}\))?)(?=\s{1,}Nature of Cargo|\s*$)"))
+    out["port_discharge"] = port(one(r"(?im)^\W*Port\s+of\s+Discharge\s+(.+?(?:\([A-Z0-9]{5,6}\))?)(?=\s{1,}Total Packages|\s*$)"))
+    out["destination_country"] = country_of(one(r"(?im)^\W*Country\s+of\s+Dest\w*\s+(.+)$")) or None
+    inco = one(r"(?im)\bNature\s+of\s+contract\s+([A-Z&]{3,4})\b")
+    out["incoterm"] = inco.replace("C&F", "CFR").replace("CNF", "CFR") if inco else None
+    pay, period = one(r"(?im)\bNature\s+of\s+Payment\s+([A-Z/]{1,4})\b"), one(r"(?im)\bPeriod\s+of\s+Payment\s+(\d+\s*days?)")
+    out["payment_terms"] = " ".join(p for p in (pay, period) if p) or None
+    if m := re.search(rf"(?is)\bInv\.?\s*Value\s+([A-Z]{{3}})\s*({_NUM})", text):
+        out["currency"] = m.group(1)
+        amount = to_number(m.group(2))
+    else:
+        amount = None
+    if m := re.search(r"(?i)\bExporter\s+Type\b", text):  # the exporter's name is printed just above its type
+        names = re.findall(rf"(?im)^\W*([A-Z][A-Z0-9&.,'\- ]{{2,60}}\b(?:{_CORP})\.?)\s*$", text[:m.start()])  # lines that are only a company name
+        if names:
+            out["seller"] = {"name": names[-1].strip(), "address": None}
+            others = [n.strip() for n in names[:-1] if not re.search(r"(?i)cargo|agent|logistic|forward|clearing|shipping", n)]
+            if others:
+                out["buyer"] = {"name": others[-1], "address": None, "country": out["destination_country"]}
+    totals = {}
+    for key, rx in (("gross_wt_kg", r"Gross\s+Weight"), ("net_wt_kg", r"Net\s+Weight")):
+        if v := one(rf"(?i)\b{rx}\s+(\d[\d.,]*)\s*KGS?\b"):
+            totals[key] = _weight(v)
+    if v := one(r"(?i)\bTotal\s+Packages\s+(\d+)"):
+        totals["packages"] = float(v)
+    if amount is not None:
+        totals["amount"] = amount
+    if totals:
+        out["totals"] = totals
+    return {k: v for k, v in out.items() if v not in (None, "", {})}
 
 
 REQUIRED = {
