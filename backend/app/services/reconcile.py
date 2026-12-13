@@ -456,7 +456,8 @@ def reconcile(docs: list[Doc], hs_lookup=None, declared: dict | None = None, con
             if u:
                 item_out[k] = u
         item_out["present_in"] = sorted(group)
-        missing_in = [dt for dt in present if dt in {"purchase_order", "commercial_invoice", "packing_list"} and dt not in group]
+        # only documents whose goods lines were read: a document with none read gets "missing line items" instead of one alarm per line
+        missing_in = [dt for dt in present if dt in {"purchase_order", "commercial_invoice", "packing_list"} and dt not in group and (by_type[dt].fields or {}).get("items")]
         if missing_in and len(present) > 1:
             findings.append(Finding("item_missing", "critical", "items",
                                     f"'{item_out['description']}' appears in {', '.join(DOC_LABELS[d] for d in group)} but not in {', '.join(DOC_LABELS[d] for d in missing_in)}.",
