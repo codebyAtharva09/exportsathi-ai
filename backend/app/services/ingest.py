@@ -118,21 +118,9 @@ def ingest(filename: str, data: bytes, ocr_enabled: bool = True) -> IngestResult
 
 
 # ---------------------------------------------------------------- several documents in one file
-_TITLES = {
-    "purchase_order": r"purchase order", "proforma_invoice": r"pro\s?-?forma invoice", "packing_list": r"(?:detailed )?packing list(?: and weight note)?|weight list",
-    "commercial_invoice": r"(?:commercial |export )?invoice(?: cum packing list)?", "shipping_instructions": r"shipping instructions?", "shipping_bill": r"shipping bill(?: for export)?",
-    "transport_document": r"(?:ocean )?bill of lading|air\s?way\s?bill", "supplier_invoice": r"tax invoice|supplier invoice",
-    "letter_of_credit": r"(?:irrevocable )?(?:documentary credit|letter of credit)|mt ?700.*|issue of a documentary credit",
-}
-
-
 def _title(text: str) -> str | None:
-    """The document type a page or sheet announces in its heading. Lines such as 'Purchase Order No: 12' are references, not headings."""
-    for ln in [x.strip(" .:-*_=#").lower() for x in text.splitlines() if x.strip()][:8]:
-        for kind, rx in _TITLES.items():
-            if re.fullmatch(rf"(?:original |copy |draft )?(?:{rx})(?: \((?:original|copy|draft)\))?", re.sub(r"\s+", " ", ln)):
-                return kind
-    return None
+    hit = extractor.title_of(text)
+    return hit[0] if hit else None
 
 
 def split_documents(filename: str, res: IngestResult) -> list[tuple[str, IngestResult]]:

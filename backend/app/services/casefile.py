@@ -17,7 +17,7 @@ from .reconcile import Finding
 
 _REV = re.compile(r"\b(?:amendment|amended|amd|revision|revised|rev)\b\.?\s*(?:no\.?|number|#|:)?\s*[:\-]?\s*(\d{1,2})?\b", re.I)
 _REV_TAIL = re.compile(r"[\s/\-_]*(?:rev|amd|amendment|r|a)\.?\s*\d{1,2}$", re.I)
-INVOICE_CUM_PL = re.compile(r"invoice\s*(?:cum|and|&|/|-)\s*packing\s*list", re.I)
+INVOICE_CUM_PL = re.compile(r"invoice\s*(?:cum|and|&|/|-)\s*packing\s*list", re.I)  # the spaces are often lost on a scan
 
 
 def _base_no(d: Document) -> str:

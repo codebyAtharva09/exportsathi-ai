@@ -54,6 +54,25 @@ def _score(hay: str, kws: list) -> int:
     return sum(w for k, w in kws if (re.search(k[2:], hay) if k.startswith("r:") else k in hay))
 
 
+_CUM = r"\s*(?:cum|and|&|/|-)\s*"
+_TITLES = {
+    "purchase_order": r"purchase order", "proforma_invoice": r"pro\s?-?forma invoice", "packing_list": r"(?:detailed )?packing list(?: and weight note)?|weight list",
+    "commercial_invoice": rf"(?:commercial |export )?invoice(?:{_CUM}packing list)?", "shipping_instructions": r"shipping instructions?", "shipping_bill": r"shipping bill(?: for export)?",
+    "transport_document": r"(?:ocean )?bill of lading|air\s?way\s?bill", "supplier_invoice": r"tax invoice|supplier invoice",
+    "letter_of_credit": r"(?:irrevocable )?(?:documentary credit|letter of credit)|mt ?700.*|issue of a documentary credit",
+}
+_TITLE_RX = {k: re.compile(rf"(?:original |copy |draft )?(?:{rx})(?: \((?:original|copy|draft)\))?".replace(" ", r"\s*")) for k, rx in _TITLES.items()}  # a scan can join the words
+
+
+def title_of(text: str, lines: int = 8) -> tuple[str, str] | None:
+    """(document type, heading) a page or sheet announces at its top. Lines such as 'Purchase Order No: 12' are references, not headings."""
+    for ln in [x.strip(" .:-*_=#").lower() for x in text.splitlines() if x.strip()][:lines]:
+        for kind, rx in _TITLE_RX.items():
+            if rx.fullmatch(ln):
+                return kind, ln
+    return None
+
+
 def classify(text: str, filename: str = "") -> tuple[str, float]:
     hay = f"{filename.lower().replace('_', ' ')} \n {text.lower()[:4000]}"
     scores = {t: _score(hay, kws) for t, kws in _KEYWORDS.items()}
@@ -61,6 +80,16 @@ def classify(text: str, filename: str = "") -> tuple[str, float]:
         scores["commercial_invoice"] = max(0, scores["commercial_invoice"] - 4)  # no export wording: lean to the supplier's tax invoice
     elif scores["supplier_invoice"]:
         scores["supplier_invoice"] = 0
+    title = None if text.lstrip().lower().startswith("from:") else title_of(text, 5)  # an e-mail may list its attachments by name
+    if title:
+        kind, words = title
+        if kind in ("commercial_invoice", "supplier_invoice") and re.fullmatch(r"(?:tax\s*)?invoice", words):
+            # "Invoice" and "Tax invoice" head both an export invoice and a supplier's: the wording decides between those, and nothing else is possible
+            scores = {k: v if k in ("commercial_invoice", "supplier_invoice") else 0 for k, v in scores.items()}
+            if not any(scores.values()):
+                return kind, 0.6
+        else:
+            return kind, 0.95
     best = max(scores, key=scores.get)
     total = sum(scores.values())
     if scores[best] == 0:
@@ -499,6 +528,13 @@ def tables_from_text(text: str) -> list[list[list[str]]]:
             j = i + 1
             while j < len(lines):
                 cells = _split_row(lines[j])
+                if len(rows) > 1 and len(cells) <= 2 and re.fullmatch(_HS_INSIDE.pattern, cells[-1]):  # the HS code printed under the goods
+                    rows[-1][m["description"]] += " " + cells[-1]
+                    j += 1
+                    continue
+                at = next((k for k, c in enumerate(cells[:3]) if _TOTAL_ROW.match(c)), 0)
+                if at and all(re.match(r"\d", c) for c in cells[:at]):  # "1800 CTNS  TOTAL  18000.00  126000.00"
+                    cells = cells[at:]
                 if _TOTAL_ROW.match(cells[0]) or (CHARGE.search(cells[0]) and len(cells) <= 3):
                     rows.append(_summary_row(cells, m, len(header)))
                     j += 1

@@ -104,9 +104,50 @@ NEW = {
 }
 
 
-@pytest.mark.parametrize("name", [n for n in NEW if n != "N1_invoice.pdf"])
+@pytest.mark.parametrize("name", NEW)
 def test_layouts_not_tuned_on(name):
     kind, f = read(name)
     got = (f["doc_no"], f["date_iso"], f["seller"]["name"], f["buyer"]["name"], f["port_loading"], f["port_discharge"], f["destination_country"], f["incoterm"], f["currency"],
            f["totals"]["amount"], f["payment_terms"], [i["hs_code"] for i in f["items"]])
     assert kind == "commercial_invoice" and got == NEW[name]
+
+
+def test_title_at_the_top_decides_the_type():
+    assert read("A_invoice_scan.png")[0] == "commercial_invoice"
+    body = "\nVessel: MV Test\nPort of Loading: Cochin\nPort of Discharge: Hamburg\nShipper: A\nConsignee: B\nNotify party: C\nPlace of receipt: D\nFreight prepaid"
+    for title, kind in (("INVOICE CUM PACKING LIST", "commercial_invoice"), ("INVOICECUMPACKINGLIST", "commercial_invoice"), ("Invoice & Packing List", "commercial_invoice"),
+                        ("COMMERCIALINVOICE", "commercial_invoice"), ("INVOICE", "commercial_invoice"), ("BILL OF LADING", "transport_document"), ("PACKING LIST", "packing_list")):
+        assert extractor.classify(title + body)[0] == kind, title
+    assert extractor.classify("OCEAN LINE LTD" + body)[0] == "transport_document"
+    assert extractor.classify("From: a@example.com\nPacking List\nShipping instructions: please book the container, notify party X")[0] == "shipping_instructions"
+
+
+def test_scan_of_a_boxed_invoice_gives_no_wrong_value():
+    _, f = read("A_invoice_scan.png")
+    right = {"doc_no": "MSF/EXP/0231/26-27", "port_loading": "NHAVA SHEVA", "port_discharge": "HONG KONG", "destination_country": "Hong Kong", "incoterm": "CIF", "currency": "USD"}
+    for k, v in right.items():
+        assert f.get(k, v) == v
+    assert (f.get("buyer") or {}).get("name") is None
+    assert f["totals"]["amount"] == 126000 and [i["hs_code"] for i in f["items"]] == ["03061720", "03074310"]
+
+
+def test_invoice_cum_packing_list_is_both_documents(client):
+    s = upload(client, "B_inv_cum_pl.pdf")
+    d = s["documents"][0]
+    t = d["fields"]["totals"]
+    assert d["doc_type"] == "commercial_invoice" and (t["net_wt_kg"], t["gross_wt_kg"], t["packages"], t["amount"]) == (1425, 1530, 3, 9105)
+    assert d["fields"]["currency"] == "EUR" and [i["hs_code"] for i in d["fields"]["items"]] == ["84139120", "84139120"]
+    said = " ".join(x["message"] for x in s["discrepancies"])
+    assert "No Commercial Invoice uploaded" not in said and "No Packing List uploaded" not in said and "No Purchase Order uploaded" in said
+    assert not any("commercial invoice" in b or "packing list" in b for b in s["approval"]["blockers"])
+
+
+def test_the_eight_document_types_are_still_recognised(client):
+    folder = Path(__file__).resolve().parents[1] / "sample_docs"
+    want = {"21_": "purchase_order", "22_": "proforma_invoice", "23_": "supplier_invoice", "24_": "commercial_invoice", "25_": "packing_list", "26_": "shipping_instructions",
+            "27_": "shipping_bill", "28_": "transport_document"}
+    for p in sorted(folder.iterdir()):
+        if p.name[:3] in want:
+            r = ingest.ingest(p.name, p.read_bytes())
+            assert extractor.classify(r.text, p.name)[0] == want.pop(p.name[:3])
+    assert not want

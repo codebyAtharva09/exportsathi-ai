@@ -296,6 +296,8 @@ def analyze(db: Session, shipment: Shipment) -> dict:
         golden, findings = reconcile([Doc(d.id, d.doc_type, d.fields, "ocr" in (d.extraction_method or "")) for d in chosen.values()], hs_lookup=knowledge.hs_lookup,
                                      declared=_declared(shipment, chosen), confirmed_hs=shipment.confirmed_hs or None,
                                      confirmed_lines=(shipment.intake or {}).get("hs_lines") or None)
+        have = {DOC_LABELS[k] for k in casefile.covers(docs)}  # an "invoice cum packing list" is both documents
+        findings = [f for f in findings if not (f.code == "missing_document" and any(f.message.startswith(f"No {n} uploaded") for n in have))]
         _no_removed_codes(findings)
         findings += _compare_intake(shipment, golden)
         findings += _omitted_lines(chosen, shipment.confirmed_hs)
