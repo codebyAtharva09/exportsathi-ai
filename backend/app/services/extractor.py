@@ -217,10 +217,13 @@ country of origin|country of origin of goods|country of final destination|countr
 pre carriage by|precarriage by|place of receipt|place of receipt by pre carrier|place of receipt by precarrier|place of receipt by carrier|carriage by|mode of transport|mode of shipment|dispatched through|despatched through|transport mode
 vessel|vessel flight no|vessel flight|vessel voyage no|vessel voyage|vessel name|vessel name & voyage no|vessel flight no & date|flight no|flight no & date|voyage no|vehicle no
 port of loading|loading port|port of shipment|airport of departure|port of export|port of lading|port of discharge|discharge port|port of unloading|port of destination|airport of destination|destination port|port of delivery
-terms of delivery|terms of delivery & payment|delivery terms|terms of delivery payment|terms of payment|payment terms|terms of payment & delivery|payment|delivery|incoterm|incoterms|terms|currency|terms of sale|delivery & payment terms
+terms of delivery|terms of delivery & payment|delivery terms|terms of delivery payment|terms of payment|payment terms|nature of payment|mode of payment|terms of payment & delivery|payment|delivery|incoterm|incoterms|terms|currency|terms of sale|delivery & payment terms
 marks & nos|marks & numbers|marks nos|marks & nos container no|shipping marks|container no|container nos|no & kind of pkgs|no & kind of packages|no of pkgs|no of packages|number & kind of packages|kind of pkgs|of pkgs|description of goods|description|goods description|hs code|hsn|hsn code|hs codes|itc hs|itc hs code|ritc
 quantity|qty|rate|unit price|price|amount|total|unit|net weight|gross weight|net wt|gross wt|seal no|bl no|bill of lading no|awb no|booking no|bank details|bankers|our bankers|bank account no|swift code|signature & date|authorised signatory|remarks|page no
 """
+
+
+LAYOUT_MARK = "\u2063layout"  # first row of a table read from word positions (services/layout.py), not drawn in the PDF
 
 
 def _squash(s: str) -> str:
@@ -318,7 +321,7 @@ _SERIAL = re.compile(r"(?i)\b(no|nos|number|sr|sl|s\.?\s?no|code|sku|marks?|#)\b
 def _map_header(row: list[str]) -> dict[str, int]:
     mapping: dict[str, int] = {}
     low = [c.lower() for c in row]
-    desc = next((i for i, c in enumerate(low) if "descr" in c), None)
+    desc = next((i for i, c in enumerate(low) if "descr" in c or "discr" in c), None)  # "Discription" is a common misprint
     if desc is None:  # "Goods", "Product", "Item": not a serial-number or code column
         desc = next((i for i, c in enumerate(low) if any(w in c for w in _COLS["description"]) and not _SERIAL.search(c)), None)
     if desc is not None:
@@ -599,7 +602,12 @@ def _extract_fields(text: str, tables: list[list[list[str]]], doc_type: str) -> 
     conf: dict[str, float] = {}
     from . import boxform
 
+    lay = [t[1:] for t in tables if t and t[0] == [LAYOUT_MARK]]
+    tables = [t for t in tables if not (t and t[0] == [LAYOUT_MARK])]
+    lay_goods = [t for t in lay if t and len(t[0]) > 1]
     box = boxform.header(tables, doc_type)
+    for k, v in boxform.header([t for t in lay if t and len(t[0]) == 1], doc_type).items():
+        box.setdefault(k, v)  # boxes read from word positions fill what the drawn table cells did not give
     kv = kv_lines_from_tables(tables)
     if kv:
         text = "\n".join(kv) + "\n" + text
@@ -647,10 +655,17 @@ def _extract_fields(text: str, tables: list[list[list[str]]], doc_type: str) -> 
     name, addr, c = _block(text, ["seller", "exporter", "shipper", "supplier", "vendor", "beneficiary"])
     if not name:
         head_name, head_addr = _letterhead(text)
+        buyers = {((f.get("buyer") or {}).get("name") or "").lower(), ((box.get("buyer") or {}).get("name") or "").lower()}
+        if head_name and head_name.lower() in buyers:
+            head_name = head_addr = None  # the consignee's name near the top of a form is not a letterhead
         if head_name and doc_type != "purchase_order":
             name, addr, c = head_name, head_addr, 0.6
         elif head_name and "buyer" not in f:
             put("buyer", {"name": head_name, "address": head_addr, "country": country_of(f"{head_name} {head_addr or ''}")}, 0.6)
+    if not name and doc_type != "purchase_order":  # "For M & M Enterprises / Authorised Signatory": the signature names the exporter
+        m = re.search(rf"(?im)^\W*(?:for|fop|f0r)\.?\s+(?:m/s\.?\s+)?((?:[A-Z][\w&.'\-]*\s+){{0,5}}?(?:{_CORP})\.?)\s*$", text)
+        if m and _usable(m.group(1)):
+            name, addr, c = m.group(1).strip(), None, 0.6
     if name:
         put("seller", {"name": name, "address": addr}, c)
     if "buyer" not in f and doc_type == "purchase_order":  # an order on the buyer's own letterhead
@@ -730,6 +745,12 @@ def _extract_fields(text: str, tables: list[list[list[str]]], doc_type: str) -> 
         put("incentive_claimed", v, c)
 
     items, charges, row_totals = parse_tables(tables)
+    if lay_goods:  # the goods table read by column: used when it gives more complete lines than the drawn or text table
+        li, lc, lt = parse_tables(lay_goods)
+        complete = lambda its: sum(1 for i in its for k in ("hs_code", "qty", "unit_price", "amount", "net_wt_kg", "gross_wt_kg", "packages") if i.get(k) is not None)  # noqa: E731
+        weak = not items or all(i.get("qty") is None or i.get("amount") is None and i.get("unit_price") is None for i in items)
+        if weak and complete(li) > complete(items):
+            items, charges, row_totals = li, lc or charges, lt or row_totals
     items = items or items_from_text(text)
     charges = charges or charges_from_text(text)
     put("items", items, 0.85 if items else 0)

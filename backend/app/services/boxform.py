@@ -25,7 +25,7 @@ _BOXES = {
     "country": "country of final destination|country of destination|destination country",
     "destination": "final destination|destination|place of delivery|final place of delivery",
     "terms": "terms of delivery & payment|terms of delivery payment|delivery & payment terms|terms of delivery|delivery terms|terms of payment & delivery",
-    "payment": "terms of payment|payment terms|payment",
+    "payment": "terms of payment|payment terms|payment|nature of payment|mode of payment",
     "vessel": "vessel|vessel flight no|vessel flight|vessel voyage no|vessel voyage|vessel name|vessel name & voyage no|vessel flight no & date",
 }
 _KIND = {x._squash(p): k for k, ps in _BOXES.items() for p in ps.split("|")}
@@ -48,6 +48,12 @@ def _split_cell(cell: str) -> tuple[str | None, list[str]]:
         lab, rest = ls[0].split(":", 1)
         if x.is_label(lab):
             return lab, [ln for ln in [rest.strip(), *ls[1:]] if ln]
+    if ls:  # "Invoice No. & Date 04-02-2021": the label, then a value printed beside it on the same line
+        words = ls[0].split()
+        for n in range(min(7, len(words) - 1), 1, -1):
+            lab = " ".join(words[:n])
+            if _KIND.get(x._squash(lab)) and not x.is_label(" ".join(words[n:])):
+                return lab, [" ".join(words[n:]), *ls[1:]]
     return None, ls
 
 
@@ -101,7 +107,8 @@ def number_and_date(lines: list[str]) -> tuple[str | None, str | None]:
         hits += [m] if good else []
         pos = m.end() if good else m.start() + 1
     when = hits[-1].group(1) if hits else None
-    t = t[:hits[-1].start()] if hits else t
+    if hits:  # the number is before the date; on some forms the date is printed first and the number under it
+        t = t[:hits[-1].start()] if t[:hits[-1].start()].strip(" ,;:.-&|") else t[hits[-1].end():]
     t = re.sub(r"(?i)[\s,;:.\-&|]*\b(?:dt|dtd|dated?)\b[\s.:,\-]*$", "", t).strip(" ,;:.-&|")
     t = re.sub(r"\s*/\s*", "/", t)
     m = re.fullmatch(r"(?i)(?:no\.?\s*)?([A-Z0-9][A-Z0-9\-/.]*(?: [A-Z0-9\-/.]+)?)", t)

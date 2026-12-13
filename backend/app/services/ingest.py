@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from email import policy
 from pathlib import Path
 
-from . import extractor
+from . import extractor, layout
 
 log = logging.getLogger(__name__)
 
@@ -161,6 +161,10 @@ def _pdf(data: bytes, ocr_enabled: bool) -> IngestResult:
             res.tables += ruled
             if not any(len(extractor._map_header(r)) >= 3 for t in ruled for r in t[:20]):  # table without ruling lines: read it from the page layout
                 res.tables += extractor.tables_from_text(_cell_lines(page))
+            try:  # a boxed form whose boxes are not table cells (scans with a text layer, forms without ruling lines)
+                res.tables += layout.read_page(page)
+            except Exception:  # never lose a document over the layout reading
+                log.exception("layout reading failed on page %s", pno)
             res.sections.append((f"page {pno}", texts[-1], res.tables[first:]))
     res.text = "\n".join(texts).strip()
     if len(res.text) < 40 and ocr_enabled:  # scanned PDF: rasterise and OCR
