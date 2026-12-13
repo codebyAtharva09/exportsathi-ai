@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from ..models import Shipment
-from . import approval, evidence
+from . import approval, casefile, evidence
 
 LABELS = {"commercial_invoice": "commercial invoice", "packing_list": "packing list"}
 
@@ -35,7 +35,7 @@ def next_step(s: Shipment) -> tuple[str, str]:
         return "documents", "Upload a readable export document"
     if _hs_open(s):
         return "hs", ("Confirm the HS code for each goods line" if s.confirmed_hs else "Confirm the HS code")
-    have = {d.doc_type for d in s.documents}
+    have = casefile.covers(s.documents)  # an "invoice cum packing list" is both
     missing = [LABELS[k] for k in LABELS if k not in have]
     if missing:
         return "documents", "Upload the " + " and the ".join(missing)

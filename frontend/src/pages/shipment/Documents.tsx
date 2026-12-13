@@ -90,7 +90,7 @@ export function Documents({ s, reload, onToast }: { s: Shipment; reload: () => v
             <div className="row" onClick={() => setSel(d.id)}>
               <span className={`fmt ${d.source_format}`}>{d.source_format === "excel" ? "XLS" : d.source_format === "email" ? "EML" : d.source_format === "image" ? "IMG" : d.source_format === "word" ? "DOC" : d.source_format.toUpperCase()}</span>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div className="fname" title={d.filename}>{d.filename}</div>
+                <div className="fname" title={d.filename} role="button" tabIndex={0} aria-pressed={sel === d.id} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel(d.id); } }}>{d.filename}</div>
                 <div className="row" style={{ marginTop: 4, flexWrap: "wrap", gap: 6 }}>
                   <Badge tone="blue">{DOC_LABEL[d.doc_type] ?? d.doc_type}{UN_CODE[d.doc_type] ? ` · UN ${UN_CODE[d.doc_type]}` : ""}</Badge>
                   <Badge>{d.extraction_method}</Badge>
@@ -131,6 +131,7 @@ const shown = (v: unknown) => (v == null || v === "" ? "blank" : typeof v === "n
 
 function DocDetail({ d }: { d: DocumentT }) {
   const [text, setText] = useState<string | null>(null);
+  const [textErr, setTextErr] = useState("");
   const [prov, setProv] = useState<Record<string, string>>({});
   const [page, setPage] = useState<number | undefined>();
   const [focusKey, setFocusKey] = useState<string | null>(null);
@@ -189,8 +190,9 @@ function DocDetail({ d }: { d: DocumentT }) {
         )}
         {cs && cs.length > 0 && <div className="note" style={{ marginTop: 12 }}>{cs.length} value(s) corrected from the suggested fixes. The uploaded file itself is never changed.</div>}
         <div style={{ marginTop: 16 }}>
-          {text === null ? <button className="btn sm" onClick={() => api.docText(d.id).then((r) => setText(r.text))}><Icon name="doc" size={14} />Show text read from the file</button>
+          {text === null ? <button className="btn sm" onClick={() => { setTextErr(""); api.docText(d.id).then((r) => setText(r.text)).catch((e) => setTextErr(`The text could not be loaded: ${(e as Error).message}`)); }}><Icon name="doc" size={14} />Show text read from the file</button>
             : <pre className="srcbox mono">{text || "(no text)"}</pre>}
+          {textErr && <div className="error" role="alert">{textErr}</div>}
         </div>
       </div>
     </Panel>

@@ -76,7 +76,7 @@ export interface Shipment extends ShipmentSummary {
   intake: { raw_text?: string; fields?: IntakeFields; source?: Record<string, string>; completed_actions?: string[]; hs_lines?: Record<string, string> };
   hs_recommendation: HsRecommendation; confirmed_hs: string;
   golden_record: Golden;
-  analysis: { counts?: Record<string, number>; documents_used?: Record<string, number>; compliance?: Compliance; incentives?: Incentives; readiness?: number; readiness_detail?: Readiness; credit?: CreditReport | null; root_causes?: RootCauseReport | null };
+  analysis: { counts?: Record<string, number>; documents_used?: Record<string, number>; compliance?: Compliance; incentives?: Incentives; readiness?: number; readiness_detail?: Readiness; credit?: CreditReport | null; root_causes?: RootCauseReport | null; covers?: string[] };
   documents: DocumentT[]; discrepancies: Discrepancy[];
 }
 export interface CreditReport {
@@ -137,7 +137,7 @@ export interface XJob extends XRow {
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(BASE + path, init);
+  const r = await fetch(BASE + path, init).catch(() => { throw new Error("the LogiSEAL server could not be reached"); });
   if (!r.ok) {
     let msg = r.statusText;
     try { msg = (await r.json()).detail ?? msg; } catch { /* not json */ }

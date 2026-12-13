@@ -40,7 +40,7 @@ export default function Passport() {
       {msg && <div className="okbox">{msg}</div>}
       <Panel>
         <Heading title="Registrations on file" />
-        {!p ? <div className="empty"><Spinner dark /></div> : p.registrations.length === 0 ? <div className="empty">No registrations entered yet. Add one below.</div> : (
+        {!p ? <div className="empty">{err ? "Not loaded." : <Spinner dark />}</div> : p.registrations.length === 0 ? <div className="empty">No registrations entered yet. Add one below.</div> : (
           <table className="t">
             <thead><tr><th>Registration</th><th>Number</th><th>Valid until</th><th className="num">Days left</th><th>Status</th><th /></tr></thead>
             <tbody>{p.registrations.map((r) => (

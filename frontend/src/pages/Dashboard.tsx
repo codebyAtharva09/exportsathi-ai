@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, fmtDate } from "../api";
 import type { Passport, RadarEvent, ShipmentSummary } from "../api";
 import { go } from "../App";
@@ -29,8 +29,17 @@ export default function Dashboard() {
     api.passport().then(setPass).catch(() => undefined);
   }, []);
 
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { // the menu closes with Escape or a click elsewhere
+    if (!menu) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
+    const out = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setMenu(false); };
+    document.addEventListener("keydown", key); document.addEventListener("mousedown", out);
+    return () => { document.removeEventListener("keydown", key); document.removeEventListener("mousedown", out); };
+  }, [menu]);
+
   const load = async (set: string) => {
-    setBusy(set); setMenu(false);
+    setBusy(set); setMenu(false); setErr("");
     try { const r = await api.seed(set); go(`/shipments/${r.shipment_id}`); } catch (e) { setErr(`The sample could not be loaded: ${(e as Error).message}`); setBusy(""); }
   };
 
@@ -43,7 +52,7 @@ export default function Dashboard() {
   const dueSoon = (pass?.registrations ?? []).filter((r) => r.status === "expiring" || r.status === "expired");
 
   const sampleMenu = (
-    <div className="menu">
+    <div className="menu" ref={box}>
       <button className="btn" aria-expanded={menu} onClick={() => setMenu(!menu)} disabled={!!busy}>{busy ? <Spinner dark /> : null}Load sample shipment ▾</button>
       {menu && <div className="pop">{SAMPLES.map((x) => <button key={x.set} onClick={() => load(x.set)}>{x.label}<span className="faint">{x.note}</span></button>)}</div>}
     </div>

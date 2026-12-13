@@ -36,10 +36,12 @@ export default function Approval({ s, onChange, onToast, children }: { children?
     before.current = ap.status;
   }, [ap.status]);
 
+  const sending = useRef(false); // two clicks in the same instant must not approve twice
   const approve = async () => {
-    setBusy(true); setErr("");
+    if (sending.current) return;
+    sending.current = true; setBusy(true); setErr("");
     try { onChange(await api.approve(s.id, name.trim(), role.trim(), bank ? reason.trim() : undefined)); onToast("Data approved"); }
-    catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+    catch (e) { setErr((e as Error).message); } finally { sending.current = false; setBusy(false); }
   };
   if (!s.documents.length) return <div className="empty">Upload documents first.</div>;
   const blocked = ap.blockers.length > 0;

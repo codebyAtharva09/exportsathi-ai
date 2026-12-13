@@ -32,6 +32,15 @@ export default function Workspace({ id }: { id: number }) {
     }
   }).catch((e) => setErr(`Could not load this shipment: ${e.message}. Check the server is running, then reload the page.`)), [id]);
   useEffect(() => { load(); }, [load]);
+  // A link to another step of the shipment that is already open.
+  useEffect(() => {
+    const on = () => {
+      if (!window.location.hash.startsWith(`#/shipments/${id}`)) return;
+      setPick(toStep(hashParams().get("step")) ?? toStep(hashParams().get("tab"))); setHistory(hashParams().get("tab") === "audit");
+    };
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, [id]);
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(""), 4200); return () => clearTimeout(t); } }, [toast]);
   // Keep the toast mounted briefly so it can fade out.
   const [shownToast, setShownToast] = useState("");

@@ -563,6 +563,8 @@ def update_intake(sid: int, body: IntakeUpdate, db: Session = Depends(get_db)):
     s = _shipment(db, sid)
     data = dict(s.intake or {})
     fields = {**(data.get("fields") or {}), **body.fields}
+    if isinstance(body.fields.get("quantity"), dict):
+        fields["quantity"] = intake.with_kg(body.fields["quantity"])
     data["fields"] = fields
     data["source"] = {**(data.get("source") or {}), **{k: "edited by exporter" for k in body.fields}}
     s.intake = data

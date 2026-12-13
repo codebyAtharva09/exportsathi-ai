@@ -14,7 +14,7 @@ export default function Masters() {
     <>
       <div className="page-head"><div><h1>Masters</h1><p>Customers, exporters and products taken from approved shipments only.</p></div></div>
       {err && <div className="error">{err}</div>}
-      {!m ? <div className="empty"><Spinner dark /></div> : (
+      {!m ? !err && <div className="empty"><Spinner dark /></div> : (
         <div className="grid">
           <Panel>
             <Heading title={`Customers (${m.customers.length})`} />

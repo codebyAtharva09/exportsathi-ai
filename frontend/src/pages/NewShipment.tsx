@@ -52,6 +52,7 @@ export default function NewShipment() {
       if (id != null) { // the shipment exists; open it so nothing is lost
         setUpErr(`Upload refused: ${(e as Error).message}`); setBusy("");
         if (window.confirm(`${(e as Error).message}\n\nThe empty shipment was created. Open it to try other files?`)) go(`/shipments/${id}?step=documents`);
+        else api.deleteShipment(id).catch(() => undefined); // not wanted: do not leave an empty shipment in the list
       } else { setUpErr(`The shipment was not created: ${(e as Error).message}`); setBusy(""); }
     }
   };

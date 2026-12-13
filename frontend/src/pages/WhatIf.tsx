@@ -143,7 +143,7 @@ function RequirementMap({ s, w, category }: { s: Shipment; w: WhatIfT; category:
           <select className="inp" aria-label="Destination" value={dest} onChange={(e) => setDest(e.target.value)}>{w.markets.map((m) => <option key={m.destination}>{m.destination}</option>)}</select>
         </>} />
       <div className="panel-body">
-        {!hs ? <div className="empty">No HS code on this shipment yet. Confirm one in the Readiness tab or upload documents that carry one.</div>
+        {!hs ? <div className="empty">No HS code on this shipment yet. Confirm one in step 2 or upload documents that carry one.</div>
           : err ? <div className="error">{err}</div>
           : !map || !layout ? <div className="empty"><Spinner dark /></div>
           : map.nodes.length === 0 ? <div className="empty">No requirements found for {hs} to {dest}.</div> : (

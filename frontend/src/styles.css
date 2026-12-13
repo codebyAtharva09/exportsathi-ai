@@ -38,6 +38,7 @@ mark { background: #FCE9A9; padding: 0 1px; }
 .brand { padding: 16px 16px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--navy-3); }
 .brand .name { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; font: 600 21px/1.1 var(--display); color: #fff; }
 .brand .name small { grid-column: 2; font: 400 13px/1.3 var(--body); color: #C4D4DD; }
+.brand a.name:hover { text-decoration: none; }
 .brand .mark { flex: none; grid-row: span 2; }
 .menu-btn { display: none; border: 1px solid var(--navy-3); background: transparent; color: #fff; height: 34px; padding: 0 12px; border-radius: var(--radius); }
 .nav { padding: 10px 0; display: flex; flex-direction: column; }

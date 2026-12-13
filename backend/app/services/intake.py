@@ -84,6 +84,15 @@ def _place(text: str, table: dict, after: str) -> str | None:
     return None
 
 
+def with_kg(q: dict) -> dict:
+    """The weight in kilograms always follows the value and the unit, also after the exporter edits them."""
+    q = {k: v for k, v in q.items() if k != "kg"}
+    unit = QTY_UNITS.get(str(q.get("unit") or "").strip().lower(), q.get("unit"))
+    if isinstance(q.get("value"), (int, float)) and unit in ("MT", "KG"):
+        q.update(unit=unit, kg=q["value"] * (1000 if unit == "MT" else 1))
+    return q
+
+
 def parse(text: str, memory: list[dict] | None = None) -> dict:
     t = " ".join(text.split())
     out: dict = {"raw_text": text, "fields": {}, "source": {}}

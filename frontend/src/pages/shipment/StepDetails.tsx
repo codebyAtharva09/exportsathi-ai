@@ -26,7 +26,7 @@ function Editor({ s, k, onSaved, onDone }: { s: Shipment; k: keyof IntakeFields;
     setBusy(true); setErr("");
     try {
       let val: unknown = a.trim();
-      if (k === "quantity") { const n = Number(a); if (!(n > 0) || !b.trim()) throw new Error("Enter a quantity above zero and a unit."); val = { ...(q && q.unit === b.trim() ? q : {}), value: n, unit: b.trim() }; }
+      if (k === "quantity") { const n = Number(a); if (!(n > 0) || !b.trim()) throw new Error("Enter a quantity above zero and a unit."); val = { value: n, unit: b.trim() }; }
       if (k === "fob_value") { const n = Number(a); if (!(n > 0)) throw new Error("Enter a value above zero."); val = { ...(fob ?? {}), amount: n, currency: b.trim().toUpperCase() || null, inr: undefined }; }
       if (val === "") throw new Error("Enter a value, or cancel.");
       onSaved(await api.updateIntake(s.id, { [k]: val } as Partial<IntakeFields>)); onDone();

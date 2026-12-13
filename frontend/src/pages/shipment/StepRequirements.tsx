@@ -4,6 +4,7 @@ import { api, inr } from "../../api";
 import type { Citation, Shipment, StepKey } from "../../api";
 import { Badge, Cites, Heading, Panel } from "../../ui";
 import WhatIf from "../WhatIf";
+import { hasDocType } from "./steps";
 import { prettyDates } from "../../text";
 
 type Status = "Done" | "Action needed" | "No action needed" | "Not verified";
@@ -42,7 +43,7 @@ export function buildRows(s: Shipment): Row[] {
   });
   const uploaded: Record<string, string> = { "Commercial Invoice": "commercial_invoice", "Packing List": "packing_list" };
   c.documents.forEach((d, i) => {
-    const have = !!uploaded[d.name] && s.documents.some((x) => x.doc_type === uploaded[d.name]);
+    const have = !!uploaded[d.name] && hasDocType(s, uploaded[d.name]);
     rows.push({ key: `x${i}`, group: "Documents", title: d.name, status: have ? "Done" : "Action needed", reason: (have ? "Uploaded and checked in step 5. " : "") + (d.note ?? d.scope),
       next: have ? "None" : "Prepare this document", source: d.scope });
   });

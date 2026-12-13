@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api } from "../api";
 import type { Compliance, HsGuided, HsHit } from "../api";
 import { Badge, Heading, Icon, Panel, Spinner } from "../ui";
@@ -11,12 +11,15 @@ export default function HsFinder() {
   const [hits, setHits] = useState<HsHit[] | null>(null);
   const [guide, setGuide] = useState<HsGuided | null>(null);
   const [mark, setMark] = useState("");
-  const [plan, setPlan] = useState<{ hs: string; c: Compliance } | null>(null);
+  const [plan, setPlan] = useState<{ hs: string; dest: string; c: Compliance } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const run = async () => { setBusy(true); setPlan(null); setErr(""); try { const g = await api.hsGuided(q); setGuide(g); setHits(g.results); setMark(""); } catch (e) { setErr((e as Error).message); setHits(null); setGuide(null); } finally { setBusy(false); } };
-  const pick = async (hs: string) => {
-    try { setPlan({ hs, c: await api.compliance(hs, dest) }); setErr(""); } catch (e) { setErr((e as Error).message); }
+  const turn = useRef(0);
+  const pick = async (hs: string, to = dest) => {
+    const me = ++turn.current; // only the newest request may fill the panel
+    try { const c = await api.compliance(hs, to); if (me === turn.current) { setPlan({ hs, dest: to, c }); setErr(""); } }
+    catch (e) { if (me === turn.current) { setPlan(null); setErr((e as Error).message); } }
   };
   return (
     <>
@@ -25,7 +28,7 @@ export default function HsFinder() {
       <Panel>
         <div className="panel-body searchbar">
           <input className="inp" aria-label="Search" placeholder="e.g. golden sella basmati rice, cotton t-shirts, frozen shrimp, paracetamol tablets" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && run()} />
-          <select className="inp" aria-label="Destination" value={dest} onChange={(e) => setDest(e.target.value)}>{DESTS.map((d) => <option key={d}>{d}</option>)}</select>
+          <select className="inp" aria-label="Destination" value={dest} onChange={(e) => { setDest(e.target.value); if (plan) pick(plan.hs, e.target.value); }}>{DESTS.map((d) => <option key={d}>{d}</option>)}</select>
           <button className="btn primary" onClick={run} disabled={busy || q.length < 2}>{busy ? <Spinner /> : <Icon name="tag" />}Find HS code</button>
         </div>
       </Panel>
@@ -47,7 +50,7 @@ export default function HsFinder() {
             <table className="t">
               <thead><tr><th>HS code</th><th>Description</th><th>Policy</th><th className="num">Match</th></tr></thead>
               <tbody>{hits.map((h) => (
-                <tr key={h.hs_code} className="click" style={mark === h.hs_code ? { background: "var(--blue-bg)" } : undefined} onClick={() => { setMark(h.hs_code); pick(h.hs_code); }}>
+                <tr key={h.hs_code} className="click" style={mark === h.hs_code ? { background: "var(--blue-bg)" } : undefined} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") { setMark(h.hs_code); pick(h.hs_code); } }} onClick={() => { setMark(h.hs_code); pick(h.hs_code); }}>
                   <td className="mono"><b>{h.hs_code}</b></td><td>{h.description}<div className="faint">{[h.epc, h.rodtep_rate ? `RoDTEP ${h.rodtep_rate}%` : "", h.drawback_rate ? `DBK ${h.drawback_rate}%` : ""].filter(Boolean).join(" · ")}</div>
                   {h.memory && <div><Badge tone="ok">Used before</Badge> <span className="faint">{h.memory.label}</span></div>}
                   {h.heading_only && <div className="faint">Heading only: the full 8-digit line is not identified.</div>}</td>
@@ -57,7 +60,7 @@ export default function HsFinder() {
           )}
         </Panel>
         <Panel>
-          <Heading title={plan ? `Compliance plan · ${plan.hs} → ${dest}` : "Compliance plan"} sub={plan?.c.fta ? `FTA: ${plan.c.fta}` : undefined} />
+          <Heading title={plan ? `Compliance plan · ${plan.hs} → ${plan.dest}` : "Compliance plan"} sub={plan?.c.fta ? `FTA: ${plan.c.fta}` : undefined} />
           {!plan ? <div className="empty">Select an HS code.</div> : (
             <ul className="checklist panel-body">
               {plan.c.policies.map((p) => <li key={p.hs_code}><Badge tone={p.severity === "action" ? "warning" : "ok"}>{p.policy}</Badge><div><b>{p.description}</b><div className="faint">{p.note || "No restrictions"} · {p.source}</div></div></li>)}

@@ -30,6 +30,10 @@ function useRoute() {
 }
 export const go = (path: string) => { window.location.hash = path; };
 
+/* Embedded view: ?embed=1, or embed=1 in the hash. The hash changes with every page, so keep the flag in the address itself. */
+const EMBED = /[?&]embed=1(&|$)/.test(window.location.search) || window.location.hash.includes("embed=1");
+if (EMBED && !/[?&]embed=1(&|$)/.test(window.location.search)) window.history.replaceState(null, "", `?embed=1${window.location.hash}`);
+
 const NAV = [
   { path: "/", label: "Overview", icon: "home" },
   { path: "/shipments", label: "Shipments", icon: "ship" },
@@ -53,9 +57,10 @@ export default function App() {
   const m = route.match(/^\/shipments\/(\d+)/);
   const job = route.match(/^\/xport\/(\d+)/);
   let page = <Dashboard />, crumb = "Overview";
-  if (m) { page = <Workspace id={Number(m[1])} />; crumb = "Shipments / Shipment"; }
+  if (route !== "/") { page = <div className="page-head"><div><h1>Page not found</h1><p>There is no page at this address. <a href="#/">Go to the overview</a></p></div></div>; crumb = "Not found"; }
+  if (m) { page = <Workspace key={m[1]} id={Number(m[1])} />; crumb = "Shipments / Shipment"; }
   else if (route.startsWith("/shipments")) { page = <Shipments />; crumb = "Shipments"; }
-  else if (job) { page = <XportJob id={Number(job[1])} />; crumb = "XportPRO replica / Job"; }
+  else if (job) { page = <XportJob key={job[1]} id={Number(job[1])} />; crumb = "XportPRO replica / Job"; }
   else if (route.startsWith("/xport")) { page = <XportRegister />; crumb = "XportPRO replica"; }
   else if (route.startsWith("/new")) { page = <NewShipment />; crumb = "New shipment"; }
   else if (route.startsWith("/repository")) { page = <Repository />; crumb = "Documents"; }
@@ -71,14 +76,14 @@ export default function App() {
   if (route.startsWith("/welcome")) return <Welcome />;
 
   // Embedded in another page: no sidebar or top bar.
-  if (window.location.hash.includes("embed=1")) return <main className="content embed">{page}</main>;
+  if (EMBED) return <main className="content embed">{page}</main>;
 
   const active = (p: string) => (p === "/" ? route === "/" : route.startsWith(p) || (p === "/sources" && route.startsWith("/quality")));
   return (
     <div className="shell">
       <aside className={`sidebar ${menu ? "open" : ""}`}>
         <div className="brand">
-          <div className="name"><BrandMark size={34} />LogiSEAL<small>No seal, no sail.</small></div>
+          <a className="name" href="#/" aria-label="LogiSEAL, go to the overview"><BrandMark size={34} />LogiSEAL<small>No seal, no sail.</small></a>
           <button className="menu-btn" aria-expanded={menu} aria-controls="main-nav" onClick={() => setMenu(!menu)}>{menu ? "Close menu" : "Menu"}</button>
         </div>
         <nav className="nav" id="main-nav" aria-label="Main">

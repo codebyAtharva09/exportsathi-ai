@@ -361,7 +361,7 @@ def analyze(db: Session, shipment: Shipment) -> dict:
     shipment.status = ("verified" if chosen and counts["critical"] == 0 and counts["warning"] == 0
                        else "review" if chosen or shipment.confirmed_hs else "draft")
     shipment.analysis = {"counts": counts, "documents_used": {k: v.id for k, v in used.items()}, "compliance": plan,
-                         "credit": lc_report, "root_causes": causes,
+                         "credit": lc_report, "covers": sorted(casefile.covers(docs)), "root_causes": causes,
                          "incentives": inc, "readiness": ready["score"], "readiness_detail": ready}
     audit(db, shipment.id, "shipment_analyzed", readiness=ready["score"], **counts)
     if approval.note_change(shipment):

@@ -20,8 +20,8 @@ export default function Radar() {
       <div style={{ marginBottom: 16 }}><DgftWatch /></div>
       <Panel className="zone">
         <Heading title={`Changes already applied (${events?.length ?? 0})`} sub="Stored here: read by a person from the official documents and used in the checks." />
-        {!events ? <div className="empty"><Spinner dark /></div> : events.length === 0 ? <div className="empty">No changes recorded in the loaded official documents.</div> : (
-          <table className="t">
+        {!events ? <div className="empty">{err ? "Not loaded." : <Spinner dark />}</div> : events.length === 0 ? <div className="empty">No changes recorded in the loaded official documents.</div> : (
+          <div style={{ overflowX: "auto" }}><table className="t">
             <thead><tr><th>Effective</th><th>Type</th><th>What changed</th><th>Chapters</th><th className="num">Shipments affected</th><th className="num">Impact (₹)</th></tr></thead>
             <tbody>
               {events.map((ev) => {
@@ -60,7 +60,7 @@ export default function Radar() {
                 );
               })}
             </tbody>
-          </table>
+          </table></div>
         )}
       </Panel>
       <p className="note"><Badge>note</Badge> Impact is shown only where the contract value can be tied to a verified RoDTEP estimate; otherwise it is left blank, not guessed.</p>
