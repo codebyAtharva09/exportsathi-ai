@@ -175,14 +175,61 @@ def country_of(text: str | None) -> str | None:
     return None
 
 
+# The printed labels of export forms, as whole phrases. Compared without spaces and punctuation, because scans join words.
+_FORM_LABELS = """
+invoice no|invoice number|invoice no & date|invoice number & date|invoice no date|invoice date|invoice no and dt|tax invoice no|commercial invoice no|export invoice no|proforma invoice no
+packing list no|packing list no & date|packing list date|date|dated|date of issue|date of invoice|no & date|number & date
+exporter|exporters|exporter name|exporter name & address|name & address of exporter|exporter shipper|shipper|shipper exporter|shipper name & address|seller|supplier|vendor|beneficiary|manufacturer|manufacturer exporter
+exporters ref|exporter ref|exporters reference|exporters ref no|exporter reference|iec|iec no|iec code|iec code no|gstin|gstin no|pan|pan no|lut no|ad code|ad code no|cin
+buyers order no & date|buyers order no|buyers order number|buyers order number & date|buyers order|buyers order date|buyer order no|buyer order no & date|order no|order no & date|order number|order date|purchase order no|purchase order no & date|po no|po no & date|po date|po number|contract no|contract no & date
+other reference|other references|other reference s|reference|reference no|references|our ref|your ref|ref no
+consignee|consignee name & address|name & address of consignee|consigned to|buyer|buyer if other than consignee|buyer other than consignee|if other than consignee|buyers name & address|buyer name & address|importer|customer|bill to|billed to|sold to|ship to|shipped to|deliver to|delivery address|notify|notify party|notify party name & address|also notify
+country of origin|country of origin of goods|country of final destination|country of destination|destination country|final destination|destination|place of delivery|final place of delivery
+pre carriage by|precarriage by|place of receipt|place of receipt by pre carrier|place of receipt by precarrier|place of receipt by carrier|carriage by|mode of transport|mode of shipment|dispatched through|despatched through|transport mode
+vessel|vessel flight no|vessel flight|vessel voyage no|vessel voyage|vessel name|vessel name & voyage no|vessel flight no & date|flight no|flight no & date|voyage no|vehicle no
+port of loading|loading port|port of shipment|airport of departure|port of export|port of lading|port of discharge|discharge port|port of unloading|port of destination|airport of destination|destination port|port of delivery
+terms of delivery|terms of delivery & payment|delivery terms|terms of delivery payment|terms of payment|payment terms|terms of payment & delivery|payment|delivery|incoterm|incoterms|terms|currency|terms of sale|delivery & payment terms
+marks & nos|marks & numbers|marks nos|marks & nos container no|shipping marks|container no|container nos|no & kind of pkgs|no & kind of packages|no of pkgs|no of packages|number & kind of packages|kind of pkgs|of pkgs|description of goods|description|goods description|hs code|hsn|hsn code|hs codes|itc hs|itc hs code|ritc
+quantity|qty|rate|unit price|price|amount|total|unit|net weight|gross weight|net wt|gross wt|seal no|bl no|bill of lading no|awb no|booking no|bank details|bankers|our bankers|bank account no|swift code|signature & date|authorised signatory|remarks|page no
+"""
+
+
+def _squash(s: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", re.sub(r"\band\b", "&", str(s).lower()).replace("'", "").replace("’", "").replace("&", "and"))
+
+
+FORM_LABELS = {_squash(p) for ln in _FORM_LABELS.strip().splitlines() for p in ln.split("|")}
+_LONG_LABELS = sorted((re.sub(r"\s+", " ", p.strip()) for ln in _FORM_LABELS.strip().splitlines() for p in ln.split("|") if len(p.split()) >= 3), key=len, reverse=True)
+_LABEL_START = re.compile("(?i)^(?:" + "|".join(r"\W+".join({"&": "(?:&|and)", "buyers": "buyer['’]?s", "exporters": "exporter['’]?s"}.get(w, w) for w in p.split()) for p in _LONG_LABELS) + r")\b")
+SAME_PARTY = re.compile(r"(?i)^\W*(?:the\s*)?same\s*(?:as\s*(?:the\s*)?)?(?:above\s*)?(?:consignee|buyer|above)?\W*$")
+
+
+def is_label(value: Any) -> bool:
+    """True when a value is itself printed form text: one label or several in a row ('Port of Loading', 'Invoice No. & Date Exporter's Ref.').
+    Whole phrases only, so a company such as 'Global Port Services Ltd' is not a label."""
+    s = _squash(value or "")
+    if not s or len(s) > 160:
+        return False
+    ends = {0}
+    for i in range(1, len(s) + 1):
+        if any(s[j:i] in FORM_LABELS for j in ends if i - j <= 45):
+            ends.add(i)
+    return len(s) in ends
+
+
+def _usable(value: str | None) -> bool:
+    """A value that can be data: not a label, and not a line that starts with a long label because two boxes were read as one."""
+    v = (value or "").strip(" .,;|:-")
+    return bool(v) and not is_label(v) and not is_label(re.split(r"\s{2,}|\|", v)[0]) and not _LABEL_START.match(v)
+
+
 def _label(text: str, labels: list[str], value: str = r"(.+)") -> tuple[str | None, float]:
     for lab in labels:
-        m = re.search(rf"(?im)^\W*(?:{lab})\s*(?:no\.?|number|#)?\s*[:\-]\s*{value}$", text)
-        if m:
-            return m.group(m.lastindex).strip(" .,;|"), 0.85
-        m = re.search(rf"(?i)\b(?:{lab})\s*(?:no\.?|number|#)?\s*[:\-]\s*{value}", text)
-        if m:
-            return m.group(m.lastindex).strip(" .,;|"), 0.7
+        for rx, c in ((rf"(?im)^\W*(?:{lab})\s*(?:no\.?|number|#)?\s*[:\-]\s*{value}$", 0.85), (rf"(?i)\b(?:{lab})\s*(?:no\.?|number|#)?\s*[:\-]\s*{value}", 0.7)):
+            for m in re.finditer(rx, text):
+                v = m.group(m.lastindex).strip(" .,;|")
+                if _usable(v):
+                    return v, c
     return None, 0.0
 
 
@@ -199,11 +246,13 @@ def _block(text: str, labels: list[str]) -> tuple[str | None, str | None, float]
             following = []
             for ln in lines[i + 1:i + 4]:
                 ln = ln.strip()
-                if not ln or ":" in ln or len(re.split(r"\s{2,}", ln)) >= 3 or re.match(r"(?i)(s\.?no|sr\.?|description|item)\b", ln):
+                if not ln or ":" in ln or is_label(ln) or len(re.split(r"\s{2,}", ln)) >= 3 or re.match(r"(?i)(s\.?no|sr\.?|description|item)\b", ln):
                     break
                 following.append(ln)
             name = rest or (following.pop(0) if following else "")
             name = re.split(r"\s{2,}|\|", name)[0].strip(" ,")
+            if not _usable(name) or SAME_PARTY.match(name):  # "same as consignee": the consignee line names the company
+                continue
             addr_parts = following[:2]
             if "," in name:
                 first, rest = name.split(",", 1)
@@ -393,7 +442,7 @@ def kv_lines_from_tables(tables: list[list[list[str]]]) -> list[str]:
             i = 0
             while i < len(cells) - 1:
                 lab, val = cells[i], cells[i + 1]
-                if lab and val and len(lab) <= 40 and len(lab.split()) <= 5 and _LABEL_WORDS.search(lab) and not re.search(r"\d{3,}", lab):
+                if lab and val and not is_label(val) and len(lab) <= 40 and len(lab.split()) <= 5 and _LABEL_WORDS.search(lab) and not re.search(r"\d{3,}", lab):
                     out.append(f"{lab.rstrip(':.')}: {val}")
                     i += 2
                 else:
@@ -473,7 +522,7 @@ def _letterhead(text: str) -> tuple[str | None, str | None]:
     """The company printed at the top of a document without any 'Exporter:' label."""
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()][:6]
     for i, ln in enumerate(lines):
-        if ":" not in ln and 2 <= len(ln.split()) <= 8 and re.search(rf"(?i)\b({_CORP})\.?$", ln) and not re.search(r"(?i)invoice|packing|purchase|order", ln):
+        if ":" not in ln and _usable(ln) and 2 <= len(ln.split()) <= 8 and re.search(rf"(?i)\b({_CORP})\.?$", ln) and not re.search(r"(?i)invoice|packing|purchase|order", ln):
             nxt = lines[i + 1] if i + 1 < len(lines) and ":" not in lines[i + 1] else None
             return ln, nxt
     return None, None
