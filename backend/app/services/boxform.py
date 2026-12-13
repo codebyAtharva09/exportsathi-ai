@@ -110,6 +110,7 @@ def number_and_date(lines: list[str]) -> tuple[str | None, str | None]:
     if hits:  # the number is before the date; on some forms the date is printed first and the number under it
         t = t[:hits[-1].start()] if t[:hits[-1].start()].strip(" ,;:.-&|") else t[hits[-1].end():]
     t = re.sub(r"(?i)[\s,;:.\-&|]*\b(?:dt|dtd|dated?)\b[\s.:,\-]*$", "", t).strip(" ,;:.-&|")
+    t = re.sub(r"(?i)(?<=\d)(?:dt|dtd|dated)\.?$", "", t)  # a scan joins the number and "DT."
     t = re.sub(r"\s*/\s*", "/", t)
     m = re.fullmatch(r"(?i)(?:no\.?\s*)?([A-Z0-9][A-Z0-9\-/.]*(?: [A-Z0-9\-/.]+)?)", t)
     return (m.group(1) if m and re.search(r"\d", m.group(1)) and len(m.group(1)) >= 2 else None), when

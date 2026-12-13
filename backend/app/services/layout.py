@@ -115,11 +115,14 @@ def boxes(page_words: list[dict], page_width: float) -> list[tuple[str, list[str
         value: list[str] = []
         inline = [w for k, w in enumerate(line) if k >= lab["i"] + lab["n"] and (lab["line"], k) not in used and w["x0"] < right - 1]
         inline = inline[:next((k for k in range(1, len(inline)) if _gap(inline[k - 1], inline[k]) > 6 * h), len(inline))]
+        if inline and inline[0]["x0"] - lab["x1"] > 5 * max(h, 8):
+            inline = []  # far to the right, level with the label: a line of the next box
         if inline:
             value.append(" ".join(w["text"] for w in inline))
         last_bottom = lab["bottom"]
         for li in range(lab["line"] + 1, len(lines)):
-            ws = [w for k, w in enumerate(lines[li]) if (li, k) not in used and w["x0"] >= left and w["x1"] <= right + 4 and w["top"] < bottom - 1]
+            ws = [w for k, w in enumerate(lines[li]) if (li, k) not in used and w["x0"] >= left and w["x1"] <= right + 4 and w["top"] < bottom - 1
+                  and (w["top"] + w["bottom"]) / 2 > lab["bottom"] - 1]  # under the label, not a line of the box above that runs level with it
             if not ws:
                 if lines[li][0]["top"] >= bottom - 1:
                     break
@@ -204,7 +207,10 @@ def goods_table(page_words: list[dict]) -> list[list[str]]:
             if k:
                 cells.setdefault(k, []).append(w["text"])
         nums = {k: " ".join(v) for k, v in cells.items() if k in numeric and x.to_number(" ".join(v)) is not None}
-        desc = " ".join(cells.get("description", []))
+        lead = cells.get("description", [])
+        while lead and re.fullmatch(rf"(?i)[\d.,\-/]+|{x.UNIT_WORDS}|CTN|PKGS?|PACKAGES", lead[0]):
+            lead = lead[1:]  # "1200 CTNS" of the packages column printed close to the goods
+        desc = " ".join(lead)
         h = line[0]["bottom"] - line[0]["top"]
         near = rows and last_bottom is not None and line[0]["top"] - last_bottom <= 1.8 * max(h, 6)
         wt = _WT.search(desc) if near else None
@@ -241,11 +247,33 @@ def goods_table(page_words: list[dict]) -> list[list[str]]:
 
 def read_page(page) -> list[list[list[str]]]:
     """Layout tables of one pdfplumber page: the header boxes (one box per row) and the goods table."""
-    words = page.extract_words(x_tolerance=1.5)
+    return read_words(page.extract_words(x_tolerance=1.5), float(page.width))
+
+
+def ocr_words(result, image_width: float) -> tuple[list[dict], float]:
+    """Text recognition boxes as words in points of an A4-wide page, so the distances above mean the same as in a PDF.
+    A box holds a phrase; its words are spread over the box by their length."""
+    scale = 595.0 / max(image_width, 1)
+    words = []
+    for pts, txt, *_ in result or []:
+        xs, ys = [p[0] * scale for p in pts], [p[1] * scale for p in pts]
+        x0, x1, top, bottom = min(xs), max(xs), min(ys), max(ys)
+        parts = str(txt).split()
+        total = sum(len(t) for t in parts) + max(len(parts) - 1, 0)
+        cur = 0
+        for t in parts:
+            a = x0 + (x1 - x0) * cur / max(total, 1)
+            b = x0 + (x1 - x0) * (cur + len(t)) / max(total, 1)
+            words.append({"text": t, "x0": a, "x1": b, "top": top, "bottom": bottom})
+            cur += len(t) + 1
+    return words, 595.0
+
+
+def read_words(words: list[dict], width: float) -> list[list[list[str]]]:
     if len(words) < 20:
         return []
     out = []
-    bx = boxes(words, float(page.width))
+    bx = boxes(words, width)
     if bx:
         out.append([[MARK]] + [["\n".join([label, *value])] for label, value in bx])
     gt = goods_table(words)

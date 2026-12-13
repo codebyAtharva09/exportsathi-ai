@@ -171,12 +171,15 @@ def _pdf(data: bytes, ocr_enabled: bool) -> IngestResult:
         import fitz
 
         doc = fitz.open(stream=data, filetype="pdf")
-        ocr_texts = []
+        ocr_texts, ocr_tables = [], []
         for page in doc:
             pix = page.get_pixmap(dpi=220)
-            ocr_texts.append(_ocr_bytes(pix.tobytes("png")))
+            t, tb = _ocr_full(pix.tobytes("png"))
+            ocr_texts.append(t)
+            ocr_tables.append(tb)
         res.text = "\n".join(ocr_texts).strip()
-        res.sections = [(f"page {i}", t, []) for i, t in enumerate(ocr_texts, 1)]
+        res.tables = [t for tb in ocr_tables for t in tb]
+        res.sections = [(f"page {i}", t, tb) for i, (t, tb) in enumerate(zip(ocr_texts, ocr_tables), 1)]
         res.used_ocr = True
     return res
 
@@ -311,11 +314,25 @@ def _read(img):
 
 
 def _ocr_bytes(img: bytes) -> str:
+    return _ocr_full(img)[0]
+
+
+def _ocr_full(img: bytes) -> tuple[str, list]:
+    """(text, layout tables) of a picture: the text in reading order, and the form read from the boxes' positions."""
     from PIL import Image, ImageOps
 
-    _, result = _read(ImageOps.exif_transpose(Image.open(io.BytesIO(img))).convert("RGB"))
+    pic, result = _read(ImageOps.exif_transpose(Image.open(io.BytesIO(img))).convert("RGB"))
     if not result:
-        return ""
+        return "", []
+    tables = []
+    try:
+        tables = layout.read_words(*layout.ocr_words(result, pic.width))
+    except Exception:  # never lose a document over the layout reading
+        log.exception("layout reading of a picture failed")
+    return _rows_text(result), tables
+
+
+def _rows_text(result) -> str:
     # cluster boxes into rows by vertical centre, then read each row left-to-right
     boxes = []
     for pts, txt, *_ in result:
@@ -332,7 +349,8 @@ def _ocr_bytes(img: bytes) -> str:
 
 
 def _image(data: bytes) -> IngestResult:
-    return IngestResult("image", text=_ocr_bytes(data), used_ocr=True)
+    text, tables = _ocr_full(data)
+    return IngestResult("image", text=text, tables=tables, used_ocr=True)
 
 
 # ---------------------------------------------------------------- Email

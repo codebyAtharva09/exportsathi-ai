@@ -123,12 +123,12 @@ def test_title_at_the_top_decides_the_type():
     assert extractor.classify("From: a@example.com\nPacking List\nShipping instructions: please book the container, notify party X")[0] == "shipping_instructions"
 
 
-def test_scan_of_a_boxed_invoice_gives_no_wrong_value():
-    _, f = read("A_invoice_scan.png")
-    right = {"doc_no": "MSF/EXP/0231/26-27", "port_loading": "NHAVA SHEVA", "port_discharge": "HONG KONG", "destination_country": "Hong Kong", "incoterm": "CIF", "currency": "USD"}
-    for k, v in right.items():
-        assert f.get(k, v) == v
-    assert (f.get("buyer") or {}).get("name") is None
+def test_scan_of_a_boxed_invoice_reads_its_header():
+    _, f = read("A_invoice_scan.png")  # the boxes are read from where the recognised text stands on the picture
+    right = {"doc_no": "MSF/EXP/0231/26-27", "date_iso": "2026-12-02", "port_loading": "NHAVA SHEVA", "port_discharge": "HONG KONG",
+             "destination_country": "Hong Kong", "incoterm": "CIF", "currency": "USD"}
+    assert {k: f.get(k) for k in right} == right
+    assert f["seller"]["name"].startswith("MERIDIAN SEAFOODS") and f["buyer"]["name"].startswith("PACIFIC HARVEST")
     assert f["totals"]["amount"] == 126000 and [i["hs_code"] for i in f["items"]] == ["03061720", "03074310"]
 
 

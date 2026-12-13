@@ -140,3 +140,45 @@ def test_a_label_word_inside_a_value_is_not_a_label(value):
         words.append({"text": w, "x0": x, "x1": x + 6 * len(w), "top": 100, "bottom": 108})
         x += 6 * len(w) + 3
     assert layout._find_labels(layout._lines(words)) == []
+
+
+def test_a_picture_of_a_boxed_invoice_is_read_from_the_boxes():
+    import fitz
+
+    png = fitz.open(stream=_pdf(drawn_invoice), filetype="pdf")[0].get_pixmap(dpi=200).tobytes("png")
+    r = ingest.ingest("invoice_photo.png", png)
+    kind, _ = extractor.classify(r.text, "invoice_photo.png")
+    f = extractor.extract_fields(r.text, r.tables, kind)[0]
+    assert kind == "commercial_invoice"
+    assert (f["doc_no"], f["date_iso"], f["incoterm"]) == ("NPL/EXP/00112/26-27", "2026-12-02", "FOB")
+    assert f["seller"]["name"].replace(" ", "") == "NORTHLINEPLASTICS" and f["buyer"]["name"].replace(" ", "") == "LAKESIDEHOUSEWARESGMBH"
+    assert (f["port_loading"], f["destination_country"]) == ("NHAVA SHEVA", "Germany")
+    assert [(i["qty"], i["amount"]) for i in f["items"]] == [(500, 1000), (300, 1200)]
+
+
+def test_shipping_bill_checklist_as_brokers_print_it():
+    text = """CLEARWAY CARGO AGENT
+Checklist for Shipping Bill 1/3
+SB No./Date 7123456 dt 05-Dec-2026 Party Ref
+EXPORTER DETAILS
+CONSIGNEE
+AAKCK1234M GSTIN: 27AAKCK1234M1Z2
+HARBOUR LINE TRADING LLC
+KESAR TEXTILE EXPORTS LLP
+Exporter Type: Manufacturer Exporter
+Port Of Loading Nhava Sheva Sea(INNSA1) Nature of Cargo C- Containerised
+Port Of Discharge Jebel Ali(AEJEA) Total Packages 40 PKG
+Country of Dest UNITED ARAB EMIRATES
+Gross Weight 1210.500 KGS
+Net Weight 1105,250 KGS
+Nature of contract C&F
+Inv. Value
+USD 9000.00 (INR 828000.00)
+Nature Of Payment DA
+Marks & Nos Period Of Payment 90 days"""
+    f = extractor.extract_fields(text, [], "shipping_bill")[0]
+    assert (f["doc_no"], f["date_iso"], f["incoterm"], f["currency"], f["payment_terms"]) == ("7123456", "2026-12-05", "CFR", "USD", "DA 90 days")
+    assert (f["seller"]["name"], f["buyer"]["name"]) == ("KESAR TEXTILE EXPORTS LLP", "HARBOUR LINE TRADING LLC")
+    assert (f["port_loading"], f["port_discharge"], f["destination_country"]) == ("Nhava Sheva", "Jebel Ali", "UAE")
+    assert f["totals"] == {"packages": 40, "gross_wt_kg": 1210.5, "net_wt_kg": 1105.25, "amount": 9000}
+    assert extractor.sb_checklist("COMMERCIAL INVOICE\nPort of Loading: Nhava Sheva") == {}
