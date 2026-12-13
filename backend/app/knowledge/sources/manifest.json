@@ -1,7 +1,7 @@
 {
   "manifest_version": "2026-12-12c",
   "retrieved_on": "2026-12-12",
-  "policy": "Only documents downloaded from official government hosts (content.dgft.gov.in, apeda.gov.in, egazette.gov.in) are indexed. Dates are taken from the document text itself; where the document does not state a date it is null. Entries with status 'unavailable' were needed but could not be retrieved from an official host and are NOT used for any answer.",
+  "policy": "Only documents downloaded from official government hosts (content.dgft.gov.in, apeda.gov.in, egazette.gov.in) are indexed. Dates are taken from the document text itself; where the document does not state a date it is null. Entries with status 'unavailable' were needed but could not be retrieved from an official host and are NOT used for any answer. One exception, marked official_host=false: a secondary copy of the RoSCTL rates Gazette, used only for figures labelled indicative.",
   "documents": [
     {
       "id": "itchs_schedule2_export_policy",
@@ -411,6 +411,22 @@
       "pages": 377,
       "text_layer": "text",
       "retrieved_on": "2026-12-12"
+    },
+    {
+      "id": "rosctl_rates_2019",
+      "file": "MoT_RoSCTL_Rates_08032019_copy.pdf",
+      "title": "Ministry of Textiles Notification No. 14/26/2016-IT (Vol.II), 8 March 2019 - RoSCTL rates, Schedules 1 to 4 (Gazette of India, Extraordinary, Part I, Sec. 1)",
+      "authority": "Ministry of Textiles - published in the Gazette of India",
+      "url": "https://abcaus.in/wp-content/uploads/2019/03/rosctl-rates-notification-abcaus.pdf",
+      "publication_date": "2019-03-08",
+      "effective_date": "2019-03-07",
+      "status": "available",
+      "notes": "SECONDARY COPY: a copy of the Gazette pages hosted by abcaus.in, not an official host (no official copy could be retrieved). Used only for INDICATIVE figures, never for verified ones. PIB (1 Apr 2026) and later reports state the scheme continues at existing rates up to 31.12.2026; that continuation notification is not in the source set.",
+      "sha256": "cf855291407fb025d8c9fae8baf1e79258c192d4f3e50cb5782ab3f38b3a1bbb",
+      "pages": 48,
+      "text_layer": "text",
+      "retrieved_on": "2026-12-13",
+      "official_host": false
     }
   ],
   "unavailable": [
@@ -418,7 +434,7 @@
       "id": "cbic_drawback_amendments",
       "title": "Amendments to Notification 77/2023-Customs (N.T.) (reported: 55/2024, 26/2025, 21/2026, 64/2026)",
       "authority": "CBIC",
-      "reason": "Not retrieved from an official host (cbic.gov.in TLS error; taxinformation.cbic.gov.in returned 403). Needed to confirm current Drawback rates.",
+      "reason": "Not retrieved from an official host (cbic.gov.in TLS error; taxinformation.cbic.gov.in returned 403). Needed to confirm current Drawback rates. Amendments seen in published texts on 13.12.2026 (26/2025, 21/2026 from egazette.gov.in, 85/2026 as reported) change Chapter 71 jewellery rows only; 55/2024, 67/2025, 41/2026 and 64/2026 were not read, so other rows are not confirmed. Drawback figures are therefore indicative.",
       "status": "unavailable"
     },
     {

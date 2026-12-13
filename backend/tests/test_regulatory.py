@@ -102,3 +102,15 @@ def test_rice_policy_conditions_by_destination():
     assert any(p.get("name", "") and "Certificate of Inspection" in p["name"] for p in plan["policies"])
     plan = knowledge.compliance_plan(["10063012"], "UAE")
     assert not any(p.get("name") and "Certificate of Inspection" in p["name"] for p in plan["policies"])
+
+
+def test_drawback_and_rosctl_are_indicative_with_verified_pages():
+    from app.services import evidence
+    d = evidence.drawback("61091000", None, None, date(2026, 12, 8), fob_inr=994980, pieces=3000, description="Men's cotton crew-neck T-shirt")
+    assert d["status"] == "indicative" and d["indicative_inr"] == 30844 and d["benefit_inr"] is None
+    assert all(c["verification"] == "verified_on_page" for c in d["citations"])
+    r = evidence.rosctl("61091000", 994980, 3000, "Men's cotton crew-neck T-shirt")
+    assert r["status"] == "indicative" and r["indicative_inr"] == 48754 and r["benefit_inr"] is None  # 2.9% state (cap 13.8/pc) + 2.0% central
+    assert evidence.rosctl("61091000", 994980, 3000, "polyester lycra T-shirt")["status"] == "rate_found_not_applied"
+    rice = evidence.drawback("10063012", 20000, 25, date(2026, 12, 8))
+    assert rice["indicative_inr"] == 150 and "plastic" in rice["message"]

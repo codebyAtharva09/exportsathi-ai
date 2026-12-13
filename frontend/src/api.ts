@@ -32,7 +32,7 @@ export interface Compliance {
   destination_rules: { name: string; severity: string; source: string }[];
 }
 export interface Citation { doc_id: string; title: string; authority?: string; page: number; url: string; effective_date?: string | null; publication_date?: string | null; verification: "verified_on_page" | "not_found_on_page" | "source_unavailable"; missing?: string[] }
-export interface Scheme { scheme: string; appendix?: string | null; status: "estimated" | "needs_input" | "rate_found_not_applied" | "rate_unavailable"; rate_pct: number | null; rate_text?: string; benefit_inr: number | null; basis: string; message?: string; reason?: string; source?: string | null; effective_date?: string | null; citations?: Citation[] }
+export interface Scheme { scheme: string; appendix?: string | null; status: "estimated" | "needs_input" | "rate_found_not_applied" | "rate_unavailable" | "indicative"; rate_pct: number | null; rate_text?: string; benefit_inr: number | null; basis: string; message?: string; reason?: string; source?: string | null; effective_date?: string | null; citations?: Citation[] }
 export interface SourceDoc { id: string; file: string; title: string; authority: string; url: string; publication_date: string | null; effective_date: string | null; status: string; notes: string; pages?: number; text_layer?: string; sha256?: string }
 export interface SourcesInfo { manifest_version: string; policy: string; index: { status: string; pages?: number; chunks?: number; ocr_pages?: number; retrieval: string; embeddings: string; error?: string | null }; documents: SourceDoc[]; unavailable: { id: string; title: string; authority: string; reason: string }[] }
 export interface SourceHit extends Citation { score: number; snippet: string; file: string }

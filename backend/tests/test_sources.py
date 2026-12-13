@@ -16,7 +16,8 @@ OFFICIAL_HOSTS = ("https://content.dgft.gov.in/", "https://apeda.gov.in/", "http
 def test_manifest_points_to_official_files():
     m = rag.manifest()
     for d in m["documents"]:
-        assert d["url"].startswith(OFFICIAL_HOSTS), d["id"]
+        # A copy from another host must say so; it may feed only figures labelled indicative (see evidence.rosctl).
+        assert d["url"].startswith(OFFICIAL_HOSTS) or (d.get("official_host") is False and "SECONDARY COPY" in d["notes"]), d["id"]
         f = rag.SRC / d["file"]
         assert f.exists() and f.read_bytes()[:4] == b"%PDF", d["file"]
     assert all(u["status"] == "unavailable" and u["reason"] for u in m["unavailable"])

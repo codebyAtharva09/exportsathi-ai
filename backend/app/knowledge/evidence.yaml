@@ -183,3 +183,20 @@ drawback:
     cites:
       - {doc: cbic_drawback_77_2023, page: 159, tokens: ["1006", "Rice", "100601", "₹20", "100602", "₹15", "100603", "₹10.50"]}
       - {doc: cbic_drawback_77_2023, page: 160, tokens: ["100604", "more than 20 Kg net weight", "₹7.50", "100699", "Nil"]}
+  "6109":
+    unit: "% of FOB, capped per piece"
+    items:
+      - {item: "610901", packing: "T-shirts, singlets and vests, knitted: of cotton", match: "cotton", rate_pct: 3.1, cap_inr_per_piece: 12}
+    cites:
+      - {doc: cbic_drawback_77_2023, page: 208, tokens: ["6109", "T-shirts, singlets", "610901", "3.1%"]}
+
+# RoSCTL (apparel and made-ups, Chapters 61-63). Schedule 1 = State levies (capped per piece), Schedule 2 = Central levies.
+# Source is a secondary copy of the Gazette (see manifest), so figures are indicative only.
+rosctl:
+  valid_note: "Rates of 8 March 2019; the scheme is reported continued at existing rates up to 31.12.2026 (PIB, 1 Apr 2026; extension of 30 Sep 2026 reported). Exports under Special Advance Authorisation use Schedules 3 and 4 instead."
+  "6109":
+    items:
+      - {item: "610901", desc: "T-shirts, knitted: of cotton", match: "cotton", state_pct: 2.90, state_cap_inr_per_piece: 13.8, central_pct: 2.00}
+    cites:
+      - {doc: rosctl_rates_2019, page: 4, tokens: ["6109", "610901", "Of Cotton", "2.90", "13.8"]}
+      - {doc: rosctl_rates_2019, page: 17, tokens: ["6109", "610901", "Of Cotton", "2.00"]}

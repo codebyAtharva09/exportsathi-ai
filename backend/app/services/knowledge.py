@@ -295,11 +295,10 @@ def incentives(items: list[dict], currency: str | None, fx_to_inr: float | None 
         hs = it.get("hs_code") if hs_master().get(it.get("hs_code") or "") or tariff.get(it.get("hs_code")) else row["hs_code"]
         amount = it.get("amount") or ((it.get("qty") or 0) * (it.get("unit_price") or 0))
         fob_inr = amount * fx if (amount and fx) else None
+        pieces = it.get("qty") if str(it.get("unit") or "").lower() in {"pcs", "pc", "piece", "pieces", "nos", "no", "units"} else None
         qty_kg = it.get("net_wt_kg") or (it.get("qty") if str(it.get("unit") or "").lower() in {"kg", "kgs"} else None)
         if row["chapter"] in {"61", "62", "63"}:
-            first = {"scheme": "RoSCTL", "basis": SCHEME_BASIS["RoSCTL"], "status": "rate_unavailable", "message": evidence.UNAVAILABLE,
-                     "reason": "The RoSCTL schedule is not in the verified source set.", "rate_pct": None, "benefit_inr": None,
-                     "citations": [], "source": None, "effective_date": None}
+            first = evidence.rosctl(hs, fob_inr, pieces, it.get("description"))
         else:
             first = evidence.rodtep(hs, fob_inr, on, exporter_category)
             term = str((golden or {}).get("incoterm") or "FOB").upper()
@@ -307,7 +306,7 @@ def incentives(items: list[dict], currency: str | None, fx_to_inr: float | None 
                 first.update(status="rate_found_not_applied", benefit_inr=None,
                              message=f"Rate {first['rate_pct']}% verified, but the invoice value is on {term} terms. RoDTEP is a % of FOB value; "
                                      "enter the FOB value (without freight and insurance) to calculate the benefit.")
-        schemes = [first, evidence.drawback(hs, qty_kg, bag, on)]
+        schemes = [first, evidence.drawback(hs, qty_kg, bag, on, fob_inr, pieces, it.get("description") or row["description"])]
         for sc in schemes:
             if sc["status"] == "estimated":
                 total += sc["benefit_inr"]

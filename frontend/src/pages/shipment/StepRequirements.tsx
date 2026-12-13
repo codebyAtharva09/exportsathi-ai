@@ -51,7 +51,7 @@ export function buildRows(s: Shipment): Row[] {
     const st: Status = sc.status === "estimated" ? "Done" : sc.status === "needs_input" ? "Action needed" : "Not verified";
     rows.push({ key: `i${li}-${si}`, group: "Incentives", title: `${sc.scheme}, ${l.description || l.hs_code}`, status: st,
       reason: sc.benefit_inr != null ? `Estimate ${inr(sc.benefit_inr)}${sc.rate_pct != null ? ` at ${sc.rate_pct}%` : ""}. ${sc.basis}` : (sc.status === "rate_unavailable" ? sc.reason : sc.message) ?? sc.basis,
-      next: st === "Action needed" ? "Choose your exporter category in step 1" : st === "Not verified" ? "No amount is shown until the rate is verified" : "Note it for your filing", source: sc.basis, cites: sc.citations });
+      next: st === "Action needed" ? "Choose your exporter category in step 1" : sc.status === "indicative" ? "Indicative amount: confirm the rate with your customs broker before claiming" : st === "Not verified" ? "No amount is shown until the rate is verified" : "Note it for your filing", source: sc.basis, cites: sc.citations });
   }));
   inc?.other_schemes.forEach((o, i) => rows.push({ key: `o${i}`, group: "Incentives", title: o.name, status: "Not verified", reason: `No amount worked out. ${o.basis}`, next: "Assess with your CHA or consultant", source: o.source }));
   return rows;

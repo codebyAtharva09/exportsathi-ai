@@ -47,3 +47,10 @@ These figures were recorded at ₹84 per USD. The app now uses the customs expor
 2. **No other rate change for these lines between June 2025 and September 2026.** This rests on the DGFT notifications list as read on 12.12.2026 (which shows only 60, 66, 06 and 15 as rate or schedule changes in that window) and on the checks above. Notification 06/2026-27 (description of HS 73181500) was not downloaded.
 3. **Which basmati line is parboiled.** 10063012 sits in the 1006 30 1x range, where 10063010 used to be "Rice, parboiled". The exporter must confirm the line.
 4. **Embedded text layers.** For 41/2026-27, 74/2025-26 and 60/2025-26 the embedded text is unreliable. They are indexed with a fresh OCR pass as well. In the Effect paragraph of 74/2025-26, the embedded text says "01.03.2026" where the OCR reads "31.03.2026"; the app relies on para 2 ("as applicable on March 31, 2026").
+
+
+## Indicative Drawback and RoSCTL amounts (13 Dec 2026)
+
+- **Drawback:** an amount is shown for rice (by bag size, if plastic bags) and cotton T-shirts (610901: 3.1% of FOB, at most ₹12 a piece), from 77/2023 pp.159-160 and 208, each page re-checked. Amendments read on 13.12.2026 (26/2025 and 21/2026 from egazette.gov.in; 85/2026 as reported) change Chapter 71 jewellery rows only; 55/2024, 67/2025, 41/2026 and 64/2026 were not read. So the amount is labelled **indicative** and is not added to the total.
+- **RoSCTL:** cotton T-shirts (610901): State levies 2.90% capped at ₹13.8 a piece (Schedule 1) plus Central levies 2.00% (Schedule 2), from the 8 March 2019 notification. The copy used is from abcaus.in, **not an official host**, so the amount is indicative. PIB (1 Apr 2026) says the scheme continues without change; the later extension to 31.12.2026 is reported but not in the source set.
+- Other garment lines and other headings show no amount until their rows are added to `evidence.yaml`.

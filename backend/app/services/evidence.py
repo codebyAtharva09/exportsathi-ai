@@ -268,11 +268,21 @@ def rodtep(hs: str, fob_inr: float | None, on: date, category: str | None = None
                          + (" ".join(notes) + " " if notes else "") + "No per-unit value cap is printed on the cited row."))
 
 
-def drawback(hs: str, qty_kg: float | None, bag_kg: float | None, on: date) -> dict:
-    """Duty Drawback (AIR) under 77/2023. Rates depend on packing, so the matching item is shown with its citation.
-    Calculation stays disabled while amendments to 77/2023 are not in the source set."""
+INDICATIVE = ("Indicative only, not added to the total: the cited rate is as first notified, and later amendments to this schedule "
+              "are not all in the source set. Confirm with your customs broker before claiming.")
+
+
+def _pieces(desc: str | None, items: list[dict]) -> dict | None:
+    d = (desc or "").lower()
+    return next((it for it in items if it.get("match") and it["match"] in d and not re.search(r"spandex|lycra|elastane|blend", d)), None)
+
+
+def drawback(hs: str, qty_kg: float | None, bag_kg: float | None, on: date, fob_inr: float | None = None, pieces: float | None = None,
+             description: str | None = None) -> dict:
+    """Duty Drawback (AIR) under 77/2023. The matching schedule item is shown with its citation and, when the inputs are known,
+    an indicative amount. It never becomes a verified figure while amendments to 77/2023 are not all in the source set."""
     base = {"scheme": "Duty Drawback (AIR)", "basis": "All Industry Rate per the CBIC Drawback Schedule (Notification 77/2023-Customs (N.T.))",
-            "benefit_inr": None, "rate_pct": None, "citations": [], "source": None, "effective_date": None}
+            "benefit_inr": None, "indicative_inr": None, "rate_pct": None, "citations": [], "source": None, "effective_date": None}
     blk = (register().get("drawback") or {}).get((hs or "")[:4])
     if not blk:
         return dict(base, status="rate_unavailable", message=UNAVAILABLE,
@@ -284,23 +294,60 @@ def drawback(hs: str, qty_kg: float | None, bag_kg: float | None, on: date) -> d
                 effective_date=sch["valid_from"])
     if any(c["verification"] != "verified_on_page" for c in cites):
         return dict(base, status="rate_unavailable", message=UNAVAILABLE, reason="A cited Drawback page could not be verified.")
+    base["candidate_items"] = blk["items"]
+    if "rate_pct" in blk["items"][0]:  # % of FOB with a per-piece cap (garments)
+        it = _pieces(description, blk["items"])
+        if not it:
+            return dict(base, status="rate_found_not_applied", message="The Drawback item depends on the fabric; it could not be matched from the description.")
+        base.update(matched_item=it, rate_pct=it["rate_pct"], rate_text=f"{it['rate_pct']}% of FOB, at most ₹{it['cap_inr_per_piece']:g} per piece (item {it['item']})")
+        if not (fob_inr and pieces):
+            return dict(base, status="rate_found_not_applied", message=f"Item {it['item']}: {base['rate_text']}. FOB value in ₹ and the number of pieces are needed for an amount.")
+        amt = min(fob_inr * it["rate_pct"] / 100, it["cap_inr_per_piece"] * pieces)
+        capped = amt < fob_inr * it["rate_pct"] / 100
+        return dict(base, status="indicative", indicative_inr=round(amt),
+                    message=f"About ₹{round(amt):,} (item {it['item']}: {it['rate_pct']}% of FOB{', limited by the cap of ₹' + format(it['cap_inr_per_piece'], 'g') + ' per piece' if capped else ''}). " + INDICATIVE)
     match = None
     if bag_kg:
         for it in blk["items"]:
-            if "max_kg" in it or "min_kg" in it:
-                if (bag_kg > it.get("min_kg", 0)) and (bag_kg <= it.get("max_kg", 1e9)):
-                    match = it
-                    break
-    base["candidate_items"] = blk["items"]
+            if ("max_kg" in it or "min_kg" in it) and bag_kg > it.get("min_kg", 0) and bag_kg <= it.get("max_kg", 1e9):
+                match = it
+                break
     base["matched_item"] = match
-    if match:
-        base["rate_text"] = f"₹{match['rate_inr_per_mt']:g} {blk['unit']} (item {match['item']}: {match['packing']})"
-    msg = (f"Candidate item {match['item']} at ₹{match['rate_inr_per_mt']:g} per MT applies only if the {bag_kg:g} kg bags are plastic "
-           f"(incl. laminated) bags. " if match else "The Drawback rate for rice depends on bag size and material; packing not determined. ")
-    if not sch.get("amendments_reviewed"):
-        msg += "Rates are as originally notified (in force from 30.10.2023); later amendments are not in the source set, so no benefit is calculated."
-        return dict(base, status="rate_found_not_applied", message=msg)
-    return dict(base, status="rate_found_not_applied", message=msg)
+    if not match:
+        return dict(base, status="rate_found_not_applied", message="The Drawback rate for rice depends on bag size and material; packing not determined.")
+    base["rate_text"] = f"₹{match['rate_inr_per_mt']:g} {blk['unit']} (item {match['item']}: {match['packing']})"
+    if not qty_kg:
+        return dict(base, status="rate_found_not_applied", message=f"Item {match['item']} at ₹{match['rate_inr_per_mt']:g} per MT if the {bag_kg:g} kg bags are plastic; the weight is needed for an amount.")
+    amt = qty_kg / 1000 * match["rate_inr_per_mt"]
+    return dict(base, status="indicative", indicative_inr=round(amt),
+                message=f"About ₹{round(amt):,} if the {bag_kg:g} kg bags are plastic (item {match['item']}: ₹{match['rate_inr_per_mt']:g} per MT × {qty_kg / 1000:g} MT). " + INDICATIVE)
+
+
+def rosctl(hs: str, fob_inr: float | None, pieces: float | None, description: str | None) -> dict:
+    """RoSCTL for garments: State levies (capped per piece) plus Central levies, from a secondary copy of the 2019 Gazette. Indicative only."""
+    base = {"scheme": "RoSCTL", "basis": "Ministry of Textiles RoSCTL rates (Schedules 1 and 2, 8 March 2019)", "benefit_inr": None, "indicative_inr": None,
+            "rate_pct": None, "citations": [], "source": None, "effective_date": "2019-03-07"}
+    reg = register().get("rosctl") or {}
+    blk = reg.get((hs or "")[:4])
+    if not blk:
+        return dict(base, status="rate_unavailable", message=UNAVAILABLE, reason="This line's RoSCTL rate is not in the evidence register yet.")
+    cites = [cite(c) for c in blk["cites"]]
+    base.update(citations=cites, source="Ministry of Textiles notification of 8 March 2019 (secondary copy, not an official host), pp." + ", ".join(str(c["page"]) for c in cites))
+    if any(c["verification"] != "verified_on_page" for c in cites):
+        return dict(base, status="rate_unavailable", message=UNAVAILABLE, reason="A cited RoSCTL page could not be verified.")
+    it = _pieces(description, blk["items"])
+    if not it:
+        return dict(base, status="rate_found_not_applied", message="The RoSCTL item depends on the fabric; it could not be matched from the description.")
+    base.update(matched_item=it, rate_pct=round(it["state_pct"] + it["central_pct"], 2),
+                rate_text=f"State {it['state_pct']}% (at most ₹{it['state_cap_inr_per_piece']:g} per piece) + Central {it['central_pct']}% of FOB (item {it['item']})")
+    if not (fob_inr and pieces):
+        return dict(base, status="rate_found_not_applied", message=base["rate_text"] + ". FOB value in ₹ and the number of pieces are needed for an amount.")
+    state = min(fob_inr * it["state_pct"] / 100, it["state_cap_inr_per_piece"] * pieces)
+    amt = state + fob_inr * it["central_pct"] / 100
+    return dict(base, status="indicative", indicative_inr=round(amt),
+                message=f"About ₹{round(amt):,}: State levies ₹{round(state):,} ({it['state_pct']}%, at most ₹{it['state_cap_inr_per_piece']:g} per piece) + Central levies "
+                        f"₹{round(fob_inr * it['central_pct'] / 100):,} ({it['central_pct']}%). Indicative only, not added to the total: taken from a copy of the 2019 Gazette that is not "
+                        f"on an official host. {reg.get('valid_note', '')}")
 
 
 def line_evidence(hs: str, on: date | None = None) -> dict:
