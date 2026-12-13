@@ -127,7 +127,7 @@ function SampleHint() {
 
 /** Find the correction recorded for a field path (exact path, or a path below it such as buyer.name). */
 const findCorr = (cs: Correction[] | undefined, path: string) => cs?.find((c) => c.path === path || c.path.startsWith(path + "."));
-const shown = (v: unknown) => (v == null || v === "" ? "blank" : typeof v === "number" ? num(v) : String(v));
+const shown = (v: unknown) => (v == null || v === "" ? "empty" : typeof v === "number" ? num(v) : String(v));
 
 function DocDetail({ d }: { d: DocumentT }) {
   const [text, setText] = useState<string | null>(null);

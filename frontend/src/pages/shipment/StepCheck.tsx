@@ -28,7 +28,7 @@ const FIELD: Record<string, string> = {
 const fieldName = (f: string) => FIELD[f] ?? f.replace(/^totals\./, "total ").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 const isOpen = (d: Discrepancy) => d.status === "open" || d.status === "review";
-const cellText = (v: unknown) => (v == null || v === "" ? "blank" : Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : num(v));
+const cellText = (v: unknown) => (v == null || v === "" ? "not found" : Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : num(v));
 
 function CorrectionRequest({ s }: { s: Shipment }) {
   const types = [...new Set(s.documents.map((d) => d.doc_type))].filter((t) => t !== "unknown");
