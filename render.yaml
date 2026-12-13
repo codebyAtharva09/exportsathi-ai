@@ -1,9 +1,9 @@
 # One-click deploy on Render: New > Blueprint > pick this repository.
-# SQLite and uploads live on the instance disk, so demo data resets when the service restarts.
+# SQLite and uploads live on the instance disk, so demo data resets when the service restarts or sleeps. Public demo: no sign-in, sample data only.
 # For permanent data add a PostgreSQL database and set DATABASE_URL.
 services:
   - type: web
-    name: exportsathi
+    name: logiseal
     runtime: docker
     plan: free
     region: singapore
