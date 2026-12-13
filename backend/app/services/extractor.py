@@ -179,7 +179,7 @@ def country_of(text: str | None) -> str | None:
 _FORM_LABELS = """
 invoice no|invoice number|invoice no & date|invoice number & date|invoice no date|invoice date|invoice no and dt|tax invoice no|commercial invoice no|export invoice no|proforma invoice no
 packing list no|packing list no & date|packing list date|date|dated|date of issue|date of invoice|no & date|number & date
-exporter|exporters|exporter name|exporter name & address|name & address of exporter|exporter shipper|shipper|shipper exporter|shipper name & address|seller|supplier|vendor|beneficiary|manufacturer|manufacturer exporter
+exporter|exporters|exporter name|exporter name & address|name & address of exporter|exporter shipper|shipper|shipper exporter|shipper name & address|seller|supplier|vendor|beneficiary|manufacturer|manufacturer exporter|manufacturer & exporter|merchant exporter|exporter & manufacturer
 exporters ref|exporter ref|exporters reference|exporters ref no|exporter reference|iec|iec no|iec code|iec code no|gstin|gstin no|pan|pan no|lut no|ad code|ad code no|cin
 buyers order no & date|buyers order no|buyers order number|buyers order number & date|buyers order|buyers order date|buyer order no|buyer order no & date|order no|order no & date|order number|order date|purchase order no|purchase order no & date|po no|po no & date|po date|po number|contract no|contract no & date
 other reference|other references|other reference s|reference|reference no|references|our ref|your ref|ref no
@@ -225,7 +225,9 @@ def _usable(value: str | None) -> bool:
 
 def _label(text: str, labels: list[str], value: str = r"(.+)") -> tuple[str | None, float]:
     for lab in labels:
-        for rx, c in ((rf"(?im)^\W*(?:{lab})\s*(?:no\.?|number|#)?\s*[:\-]\s*{value}$", 0.85), (rf"(?i)\b(?:{lab})\s*(?:no\.?|number|#)?\s*[:\-]\s*{value}", 0.7)):
+        # a hyphen is a separator only next to a space, or right after "No.": in "Purchase Order PO-HK-7781" it belongs to the number
+        sep = r"(?:\s*(?:no\.?|number|#)\s*[:\-]|\s*:|\s+-|-(?=\s))\s*"
+        for rx, c in ((rf"(?im)^\W*(?:{lab}){sep}{value}$", 0.85), (rf"(?i)\b(?:{lab}){sep}{value}", 0.7)):
             for m in re.finditer(rx, text):
                 v = m.group(m.lastindex).strip(" .,;|")
                 if _usable(v):
@@ -315,16 +317,28 @@ _TOTAL_ROW = re.compile(r"(?i)^\s*(grand\s+|sub\s?)?total\b")
 UNIT_WORDS = r"KG|KGS|MT|PCS|NOS|BAGS|CARTONS|CTN|CTNS|UNITS|SETS|PAIRS|LTR|LTRS|L|SQM|M2|MTR|MTRS|BOXES|DRUMS|ROLLS|TONS|TONNES"
 
 
+_HS_INSIDE = re.compile(r"(?i)[\s,;(\[\-]*\b(?:ITC[\s\-]*\(?HSN?\)?|RITC|HSN|HS)(?:\s*/\s*(?:SAC|HSN?))?\s*(?:CODE)?\s*(?:NO\.?)?\s*[:\-.]?\s*(\d{4}(?:[. ]?\d{2}){1,2})(?!\d)[)\]]?")
+
+
+def _hs_in_description(desc: str) -> tuple[str, str | None]:
+    """'FROZEN SHRIMP / HS CODE: 03061720' -> the goods, and the code printed under them."""
+    m = _HS_INSIDE.search(desc)
+    if m:
+        desc = f"{desc[:m.start()]} {desc[m.end():]}"
+    return re.sub(r"\s+", " ", desc).strip(" ,;"), norm_hs(m.group(1)) if m else None
+
+
 def _row_item(row: list[str], mapping: dict[str, int], header: list[str]) -> dict:
     get = lambda k: row[mapping[k]] if k in mapping and mapping[k] < len(row) else ""  # noqa: E731
     qty_raw = get("qty")
-    hq = re.search(r"\(([A-Za-z]{2,6})\)|/\s*([A-Za-z]{2,6})\b", header[mapping["qty"]]) if "qty" in mapping else None
+    hq = re.search(rf"\(([A-Za-z]{{2,6}})\)|/\s*([A-Za-z]{{2,6}})\b|(?i:\b({UNIT_WORDS})\.?$)", header[mapping["qty"]].strip()) if "qty" in mapping else None
     unit = get("unit") or (re.sub(r"[\d.,\s]", "", qty_raw) or None) or (next(g for g in hq.groups() if g) if hq else None)
-    header_unit = re.search(r"\((\w+)\)", header[mapping["net_wt"]]) if "net_wt" in mapping else None
-    wunit = header_unit.group(1) if header_unit else "kg"
+    header_unit = re.search(r"\((\w+)\)|\b(KGS?|MT|TONN?E?S?|LBS?|GMS?)\.?$", header[mapping["net_wt"]].strip(), re.I) if "net_wt" in mapping else None
+    wunit = next(g for g in header_unit.groups() if g) if header_unit else "kg"
+    desc, hs_inside = _hs_in_description(get("description"))
     return {
-        "description": get("description"),
-        "hs_code": norm_hs(get("hs_code")),
+        "description": desc,
+        "hs_code": norm_hs(get("hs_code")) or hs_inside,
         "qty": to_number(qty_raw),
         "unit": (unit or "").upper() or None,
         "unit_price": to_number(get("unit_price")),
@@ -367,6 +381,10 @@ def parse_tables(tables: list[list[list[str]]]) -> tuple[list[dict], list[dict],
             if not desc:
                 continue
             item = _row_item(row, mapping, header)
+            if not item["description"]:  # only the HS code of the line above
+                if items and not items[-1]["hs_code"] and item["hs_code"] and item["qty"] is None and item["amount"] is None:
+                    items[-1]["hs_code"] = item["hs_code"]
+                continue
             if CHARGE.search(desc) and item["qty"] is None and not item["hs_code"] and item["amount"] is not None:
                 charges.append({"description": desc, "amount": item["amount"]})
             elif any(v is not None for k, v in item.items() if k not in {"description", "unit"}):
@@ -531,6 +549,9 @@ def _letterhead(text: str) -> tuple[str | None, str | None]:
 def _extract_fields(text: str, tables: list[list[list[str]]], doc_type: str) -> tuple[dict, dict]:
     f: dict[str, Any] = {}
     conf: dict[str, float] = {}
+    from . import boxform
+
+    box = boxform.header(tables, doc_type)
     kv = kv_lines_from_tables(tables)
     if kv:
         text = "\n".join(kv) + "\n" + text
@@ -557,6 +578,9 @@ def _extract_fields(text: str, tables: list[list[list[str]]], doc_type: str) -> 
         "transport_document": ["bill of lading", "b/l", "air waybill", "airway bill", "awb", "mawb", "hawb"],
     }.get(doc_type, ["invoice", "order", "ref(?:erence)?", "document"])
     v, c = _label(text, [rf"{lab}\s*(?:no\.?|number|#)" for lab in no_labels] + no_labels, r"([A-Z0-9][A-Z0-9\-/\.]{2,30})")
+    if not v:  # the number printed after the title: "PURCHASE ORDER PO-HK-7781"
+        m = re.search(rf"(?im)^(?:[^\W\d][\w ]{{2,30}} / )?(?:{no_labels[0]})[ \t]+(?:no\.?[ \t]*)?((?=[A-Z0-9\-/.]*\d)[A-Z0-9][A-Z0-9\-/.]{{2,30}})[ \t]*$", text)
+        v, c = (m.group(1), 0.75) if m else (None, 0.0)
     put("doc_no", v, c)
     date_labels = ["invoice date", "date of (?:order|invoice|issue)", "order date", "po date", "date", "dated"]
     if doc_type == "shipping_bill":
@@ -581,6 +605,20 @@ def _extract_fields(text: str, tables: list[list[list[str]]], doc_type: str) -> 
             put("buyer", {"name": head_name, "address": head_addr, "country": country_of(f"{head_name} {head_addr or ''}")}, 0.6)
     if name:
         put("seller", {"name": name, "address": addr}, c)
+    if "buyer" not in f and doc_type == "purchase_order":  # an order on the buyer's own letterhead
+        head_name, head_addr = _letterhead(text)
+        if head_name and head_name.lower() != ((f.get("seller") or {}).get("name") or "").lower():
+            put("buyer", {"name": head_name, "address": head_addr, "country": country_of(f"{head_name} {head_addr or ''}")}, 0.6)
+    if box:
+        for k in ("doc_no", "date"):  # on a form, a number found loosely in the joined text may belong to another box
+            if k not in box and conf.get(k, 1) < 0.8:
+                f.pop(k, None), conf.pop(k, None)
+        if "date" not in f:
+            f.pop("date_iso", None), conf.pop("date_iso", None)
+        for k in ("doc_no", "date", "seller", "buyer"):
+            put(k, box.get(k), 0.9)
+        if d := to_date(box.get("date")):
+            put("date_iso", d.isoformat(), 0.9)
     iec, c = _label(text, ["iec(?: code| no\\.?)?", "importer exporter code"], r"(\d{1,10}|[0-9A-Z]{10})\b")
     if iec and iec.isdigit():
         iec = iec.zfill(10)  # a spreadsheet dropped the leading zeros
@@ -622,12 +660,15 @@ def _extract_fields(text: str, tables: list[list[list[str]]], doc_type: str) -> 
     put("destination_country", dest, c)
     v, c = _label(text, ["payment terms?", "terms of payment", "payment"])
     put("payment_terms", v, c)
+    for k in ("incoterm", "port_loading", "port_discharge", "destination_country", "payment_terms"):
+        put(k, box.get(k), 0.9)
 
     if doc_type == "transport_document":
         name, _, c = _block(text, ["notify party", "notify"])
         put("notify_party", name, c)
         v, c = _label(text, ["vessel\\s*/\\s*voyage", "vessel(?: name)?", "flight(?: no\\.?)?(?:\\s*/\\s*date)?"])
         put("vessel", re.split(r"\s{2,}|\|", v)[0] if v else None, c)
+        put("vessel", box.get("vessel"), 0.9)
         m = re.search(r"(?i)\bfreight\s*[:\-]?\s*(prepaid|collect)\b", text)
         put("freight_terms", m.group(1).lower() if m else None, 0.8)
         v, c = _label(text, ["description of goods", "goods description", "description of packages and goods", "description"])
