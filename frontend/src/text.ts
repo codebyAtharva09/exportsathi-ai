@@ -15,7 +15,7 @@ export const fmtDateTime = (iso?: string | null) => {
 export const prettyDates = (t?: string | null) =>
   (t ?? "").replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (m, y, mo, d) => (+mo >= 1 && +mo <= 12 ? `${+d} ${MONTHS[+mo - 1]} ${y}` : m));
 
-export const readinessWord = (v: number) => (v >= 90 ? "Ready to hand off" : v >= 60 ? "Nearly ready" : "Not ready");
+export const readinessWord = (v: number, blocked = false) => (blocked && v >= 90 ? "Not ready yet" : v >= 90 ? "Ready to hand off" : v >= 60 ? "Nearly ready" : "Not ready");
 
 const niceFile = (f: string) => f.replace(/\.[a-z0-9]+$/i, "").replace(/^\d+[_\- ]+/, "").replace(/[_]+/g, " ").trim();
 const docWord = (t?: unknown) => (typeof t === "string" ? (DOC_LABEL[t] ?? t.replace(/_/g, " ")).toLowerCase() : "");

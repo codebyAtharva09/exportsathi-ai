@@ -59,6 +59,7 @@ def test_the_planted_errors_are_still_found(client):
     assert seen["item_qty_mismatch"]["commercial_invoice"] == 6000 and seen["item_qty_mismatch"]["packing_list"] == 5600
     assert any({600, 560} <= set(d["values"].values()) for d in s["discrepancies"] if d["field"] == "packages")
     assert not [d["message"] for d in s["discrepancies"] if d["code"] == "missing_field" and "Purchase Order" not in d["message"]]
+    assert "total_qty_mismatch" in seen and seen["total_qty_mismatch"]["purchase_order"] == 18000
     assert not {"buyer_mismatch", "seller_mismatch", "port_discharge_mismatch", "destination_country_mismatch"} & set(seen)
 
 
@@ -173,3 +174,16 @@ def test_a_product_called_total_stays_a_product(name):
     assert [i["description"] for i in items] == [name] and totals["amount"] == 20
     text = f"No.  Description  Qty  Unit Price  Amount\n1  {name}  10  2.00  20.00\nTotal  20.00"
     assert [i["description"] for i in extractor.items_from_tables(extractor.tables_from_text(text))] == [name]
+
+
+def test_a_money_total_is_never_read_as_a_quantity():
+    _, f = read("A_po.pdf")
+    assert (f["totals"]["qty"], f["totals"]["amount"]) == (18000, 122400) and [i["amount"] for i in f["items"]] == [90000, 32400]
+    rows = "Item  Description  Qty (kg)  Unit price  Line sum\n10  Frozen shrimp  12,000  7.50  90,000.00\nOrder total (USD)  90,000.00"
+    assert "qty" not in extractor.parse_tables(extractor.tables_from_text(rows))[2]
+
+
+def test_scan_with_joined_words_matches_the_same_goods(client):
+    s = upload(client, "A_po.pdf", "A_invoice_scan.png", "A_packing.pdf")
+    assert not [d["message"] for d in s["discrepancies"] if d["code"] == "item_missing"]
+    assert any(d["code"] == "item_unit_price_mismatch" for d in s["discrepancies"])

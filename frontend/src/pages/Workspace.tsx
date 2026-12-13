@@ -119,7 +119,7 @@ export default function Workspace({ id }: { id: number }) {
             <Gauge value={s.readiness_score} size={72} />
             <div>
               <div className="lbl">Readiness {Math.round(s.readiness_score)} out of 100</div>
-              <div className="word">{readinessWord(s.readiness_score)}</div>
+              <div className="word">{readinessWord(s.readiness_score, s.discrepancies.some((d) => d.severity === "critical" && (d.status === "open" || d.status === "review")))}</div>
               <div className="row" style={{ flexWrap: "wrap", gap: 6, marginTop: 4 }}>
                 <Badge tone={critical ? "critical" : "neutral"}>{critical} critical open</Badge>
                 <Badge tone={warnings ? "warning" : "neutral"}>{warnings} warning{warnings === 1 ? "" : "s"} open</Badge>

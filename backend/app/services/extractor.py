@@ -305,7 +305,7 @@ _COLS = {
     "qty": ["qty", "quantity"],
     "unit": ["unit", "uom"],
     "unit_price": ["rate", "unit price", "price", "unit cost", "cost"],
-    "amount": ["amount", "value", "total"],
+    "amount": ["amount", "value", "total", "extended", "extension"],
     "net_wt": ["net"],
     "gross_wt": ["gross"],
     "packages": ["packages", "pkgs", "cartons", "bags", "no. of", "boxes"],
@@ -515,6 +515,8 @@ def _summary_row(cells: list[str], mapping: dict[str, int], width: int) -> list[
     row = [""] * width
     row[mapping["description"]] = cells[0]
     nums = [c for c in cells[1:] if to_number(c) is not None]
+    if "amount" not in mapping and re.search(rf"(?i)\b(?:{'|'.join(CURRENCIES)}|amount|value|price)\b", cells[0]):
+        nums = []  # "Order total (USD) 122,400.00" under a table without an amount column is money, not a quantity
     roles = [k for _, k in sorted((i, k) for k, i in mapping.items() if k in {"qty", "amount", "net_wt", "gross_wt", "packages"})]
     for k, c in zip(roles[-len(nums):] if nums else [], nums):
         row[mapping[k]] = c

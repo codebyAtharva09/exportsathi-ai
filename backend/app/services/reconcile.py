@@ -280,7 +280,10 @@ def _match_items(docs: list[Doc]) -> list[dict[str, tuple[int, dict]]]:
                 if d.doc_type in g:
                     continue
                 ref = next(iter(g.values()))[1]
-                score = fuzz.token_set_ratio(_canon(ref.get("description"), "text") or "", _canon(it.get("description"), "text") or "")
+                a, b = _canon(ref.get("description"), "text") or "", _canon(it.get("description"), "text") or ""
+                score = fuzz.token_set_ratio(a, b)
+                if min(len(a), len(b)) >= 10 and (len(a.split()) <= 2) != (len(b.split()) <= 2):  # a scan that lost the spaces between the words
+                    score = max(score, fuzz.ratio(a.replace(" ", ""), b.replace(" ", "")))
                 if ref.get("hs_code") and it.get("hs_code") and ref["hs_code"][:6] == it["hs_code"][:6]:
                     score += 25
                 if score > best_score:
