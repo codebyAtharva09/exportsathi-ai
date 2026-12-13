@@ -41,14 +41,17 @@ Shipment ─▶ reconcile across documents ──┴─▶ discrepancies + sugge
 
 ## Known limits
 
-* All test documents were made by the team; accuracy on real company documents is not measured yet.
+* The test sets were made by the team. Real papers tried so far: XportPRO's published sample invoice and packing list, and a scanned
+  invoice and packing list from a public customs record. Their boxes and goods are read from word positions (`services/layout.py`);
+  a badly scanned packing list still loses its goods lines and some header fields, which are then shown as missing. Accuracy on real
+  company documents at scale is not measured yet.
 * No sign-in or roles: anyone using the app can approve under any name. An optional API key protects the API only.
 * Scans of boxed invoice forms may lose the header fields; they are then shown as missing, not guessed.
 * PostgreSQL and Docker are configured but untested; the PostgreSQL driver is not installed by `requirements.txt`.
 * Drawback and RoSCTL amounts are indicative (see `docs/REGULATORY_AUDIT.md`); only RoDTEP is verified and totalled.
 * Time saved has not been measured.
 
-Tests: `python -m pytest -q` runs 309 tests (all passing on 13 Dec 2026).
+Tests: `python -m pytest -q` runs 314 tests (all passing on 13 Dec 2026).
 
 ## Integration API
 
